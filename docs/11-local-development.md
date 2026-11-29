@@ -79,13 +79,12 @@ Plus the `Makefile` help texts, the README and these docs. The dev port goes on 
 
 - **When it runs:** `.github/workflows/audit.yml` runs it on GitHub every Monday at 06:00 UTC, on every push, to any branch, that changes `package.json`, `pnpm-lock.yaml` or `pnpm-workspace.yaml`, and by hand from the Actions tab (the schedule is kept enabled by the size check's workflow, [13.9](13-deployment.md#139-watching-the-databases-size)). The branch's own push counts: a vulnerable version added on a branch fails its run there, next to the CI, before it can reach production. The pull request `pnpm merge:main` opens reads that run, so a failed audit stops the script and nothing is merged; a pull request from a fork, whose branch is not pushed here, is audited on its own (`pull_request`), while one from a branch here skips that second run.
 - **When it fails:** a new advisory fails the run, and GitHub emails you about a failed scheduled run; its job summary also lists the outdated packages. Then, on a branch: `pnpm update` when the fix is within the ranges (an indirect dependency included, e.g. `pnpm update serialize-javascript`), or a version change as in steps 1–3.
-- **When no fix is within reach** and the issue cannot be exploited here, list the advisory under `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` with its reason and the condition to remove it, and dismiss its Dependabot alert (*Security → Dependabot*) with the same reason, as "Vulnerable code is not actually used" or "Risk is tolerable", so the repository and GitHub tell the same story. These three are left out today:
+- **When no fix is within reach** and the issue cannot be exploited here, list the advisory under `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` with its reason and the condition to remove it, and dismiss its Dependabot alert (*Security → Dependabot*) with the same reason, as "Vulnerable code is not actually used" or "Risk is tolerable", so the repository and GitHub tell the same story. These two are left out today:
 
 | Advisory | Package | Why it is left out | Remove when |
 |---|---|---|---|
-| GHSA-3g3m-2fjr-6pw4 (moderate) | `glob` 10, 11 and 13, via `archiver-utils`, `workbox-build`, `@vercel/nft`, `js-beautify` | Build and test tools walking the project's own files, with no abort signal; fixed in `glob` 14 only, and every one of them is at its latest | they move to `glob` ≥14.0.2 |
-| GHSA-g3hv-75wg-m249 (moderate) | `minimatch` 5, 9 and 10, via ESLint, `glob`, `filelist`, `readdir-glob` | Lint and build tools matching the project's own patterns, never a user's; fixed in `minimatch` 11 only | they move to `minimatch` ≥11.0.1 |
-| GHSA-g7r4-m6w7-qqqr (low) | `esbuild` 0.27, via `@nuxt/ui` → `@nuxt/fonts` 0.14 → `fontless` 0.2 | The flaw is in esbuild's own dev server on Windows; fontless only calls `transform`, at build time | `@nuxt/ui` moves to `@nuxt/fonts` 1.x |
+| GHSA-3g3m-2fjr-6pw4 (moderate) | `glob` 11 and 13, via `workbox-build` (the PWA's build) and `js-beautify` (under `@vue/test-utils`) | Build and test tools walking the project's own files, with no abort signal; fixed in `glob` 14 only, and both are at their latest | they move to `glob` ≥14.0.2 |
+| GHSA-g3hv-75wg-m249 (moderate) | `minimatch` 5 and 10, via `glob`, `filelist` (under `jake`), `editorconfig` (under `js-beautify`), `readdir-glob` (under `archiver`) | Build and test tools matching the project's own patterns, never a user's; fixed in `minimatch` 11 only | they move to `minimatch` ≥11.0.1 |
 
 None of these packages reaches the production build (`.output`).
 
@@ -100,11 +99,12 @@ None of these packages reaches the production build (`.output`).
 
 **Peer warnings accepted on purpose** (`peerDependencyRules` in `pnpm-workspace.yaml`, so `pnpm install` stays quiet): `@vercel/analytics` 2.0.1, the latest stable, declares `vue-router ^4`, while Nuxt 4 brings vue-router 5. The part the app uses (`injectAnalytics`) only calls Nuxt's router (`useRouter`, `useRoute`, `afterEach`), unchanged in 5, and Vercel's own 2.1 betas already accept `^4 || ^5`; whether page views are counted can only be seen on the Vercel deployment ([7.16](07-data-flows.md#716-statistics)). When a stable `@vercel/analytics` declares vue-router 5, update it and remove the rule. `pnpm peers check` lists any other mismatch (today: "No peer dependency issues found").
 
-**Major versions held back on purpose** (as of October 2026):
+**Major versions held back on purpose** (as of November 2026):
 
 | Package | Stays on | Why |
 |---|---|---|
 | `typescript` | 6 (`~6.0.3`) | TypeScript 7, the native rewrite, drops the internal files tools load: `vue-tsc` (3.3) fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` (`typescript/lib/tsc`), so `pnpm typecheck` cannot run. Move when `vue-tsc` supports it |
+| `@vite-pwa/nuxt` | 1 | Version 2 rebuilds the module on `unplugin-pwa`: its 2.0.0 was published broken, and five fixes followed in two weeks. The service worker decides what an installed app loads, so a regression there reaches every phone with the app installed. Move once 2.x has gone a few weeks without a fix, checking the e2e tests and that an installed app still picks up a new deployment |
 | `h3` | 1 | Nitro, Nuxt 4's server, runs on h3 1 (`^1.15.11`) and the server code uses its helpers (`createError`, `H3Event`); an h3 2 copy next to it would make errors Nitro does not recognise (500s). Move with Nuxt |
 
 ## 11.7 The README's screenshots

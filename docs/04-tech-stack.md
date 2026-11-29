@@ -2,9 +2,9 @@
 
 | Layer | Technology | Notes |
 |---|---|---|
-| Framework | **Nuxt 4.6** (Vue 3.5, Vite, Nitro) | Frontend and backend in one project; `app/` is the source directory |
+| Framework | **Nuxt 4.7** (Vue 3.5, Vite, Nitro) | Frontend and backend in one project; `app/` is the source directory |
 | Language | **TypeScript 6** (strict) | Database types generated from the schema (`pnpm db:types`) |
-| UI | **Nuxt UI 4** + Tailwind CSS 4 | Accessible components (Reka UI), Lucide icons via Iconify, light/dark mode, the Chronovault colours as custom scales ([5.6](05-architecture.md#56-brand-and-theme)) |
+| UI | **Nuxt UI 4** + Tailwind CSS 4 | Accessible components (Reka UI), Lucide icons (and the Google mark from Logos) via Iconify, light/dark mode, the Chronovault colours as custom scales ([5.6](05-architecture.md#56-brand-and-theme)) |
 | Fonts | **Inter** (text) + **Cinzel** (the name) | Served by the app itself through `@nuxt/fonts`, which Nuxt UI enables |
 | State | **Pinia 4** | One store: the player |
 | Utilities | **VueUse 15** (+ `@vueuse/integrations` with **SortableJS**) | Event listeners, drag-and-drop reordering |
