@@ -57,19 +57,14 @@ peerDependencyRules:
 auditConfig:
   ignoreGhsas:
     # glob 9 to 14.0.1, AbortSignal cancellation bypass (moderate). Fixed in
-    # glob 14 only; archiver-utils 5 (glob 10), workbox-build 7 (glob 11),
-    # @vercel/nft and js-beautify (glob 13), all at their latest, are build
-    # and test tools walking the project's own files with no abort signal.
+    # glob 14 only; workbox-build 7 (glob 11, the PWA's build) and
+    # js-beautify 2 (glob 13, under @vue/test-utils), both at their latest,
+    # walk the project's own files with no abort signal.
     # Remove once they move to glob 14.0.2 or later.
     - GHSA-3g3m-2fjr-6pw4
     # minimatch <11.0.1, denial of service through crafted patterns
-    # (moderate). Fixed in minimatch 11 only; ESLint, glob, filelist and
-    # readdir-glob (lint and build tools) use 5, 9 and 10 with the project's
-    # own patterns, never one from a user. Remove once they move to 11.0.1.
+    # (moderate). Fixed in minimatch 11 only; glob, filelist (under jake),
+    # editorconfig (under js-beautify) and readdir-glob (under archiver),
+    # build and test tools, use 5 and 10 with the project's own patterns,
+    # never one from a user. Remove once they move to 11.0.1.
     - GHSA-g3hv-75wg-m249
-    # esbuild <0.28.1, arbitrary file read through esbuild's own dev server
-    # on Windows (low). Only fontless (fonts of @nuxt/ui, at build time) uses
-    # esbuild here, and only its `transform`, never that server. @nuxt/ui
-    # 4.12 still pins @nuxt/fonts 0.14 → fontless 0.2 → esbuild ^0.27.
-    # Remove once @nuxt/ui moves to @nuxt/fonts 1.x (fontless 1.x).
-    - GHSA-g7r4-m6w7-qqqr
