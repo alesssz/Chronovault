@@ -27,13 +27,12 @@ import { ariaShortcut } from '~/lib/keyboard-shortcuts'
  *
  * `bar`: the same controls as a bar fixed at the bottom of the screen, the
  * whole width, in one row (previous / play / next, time, waveform, duration,
- * volume, then the page's `actions` slot: the track page's Download, and the
- * full-screen button when asked for). Both share pages use it from `md`,
- * where it is always in view, so it brings no mini player. The track page
- * asks for no full-screen button: the full-screen view has that page's own
- * layout there, so it would only open the same thing again (the F key still
- * opens it). The playlist page does: there the view shows the track playing
- * large, which the page itself does not.
+ * volume, and the full-screen button when asked for). Both share pages use
+ * it from `md`, where it is always in view, so it brings no mini player. The
+ * track page asks for no full-screen button: the full-screen view has that
+ * page's own layout there, so it would only open the same thing again (the
+ * F key still opens it). The playlist page does: there the view shows the
+ * track playing large, which the page itself does not.
  */
 const props = defineProps<{
   /** The player holds this page's track (or a track of this page's playlist). */
@@ -155,7 +154,6 @@ onBeforeUnmount(() => {
           compact
           class="shrink-0 lg:hidden"
         />
-        <slot name="actions" />
         <!-- The full-screen view: the track playing, large, with its lyrics (the playlist page) -->
         <IconButton
           v-if="fullScreen"

@@ -66,7 +66,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 **Options.**
 - A) **"Shared with me" for friends' accounts.**
   - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only.
-  - **Downloads:** none (FEAT-6); whether a signed-in friend may download what was sent to them is decided then, in its own entry.
+  - **Downloads:** none, as on the share pages; whether a signed-in friend may download what was sent to them is decided in an entry of its own.
   - **Revoking:** *Unsend* removes one item; removing the friend (FEAT-7) removes everything.
 - B) **A page per friend reached by a link** (`/f/<code>`), without accounts: one link to keep instead of many, but it can still be lost, and an installed app opens on the sign-in page, which such a friend cannot pass. Set aside once FEAT-7 showed that accounts need neither an email service nor open sign-ups.
 - C) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only, and the friend still keeps a link.
@@ -95,36 +95,6 @@ This page is not a numbered section of the docs: it changes all the time, and it
 - B) **Keep browser ids and only fill in the vote's name:** less to change, but one friend still counts twice on two devices.
 
 **Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
-
-### FEAT-6 Anyone with a link can download the file: downloads should need the owner's sign-in
-
-**Priority:** medium · **Kind:** sharing, change to a feature · **Found:** 2026-11-30
-
-**What is wrong.**
-- **Today:** the share pages offer **Download** to anyone holding the link ([7.14](07-data-flows.md#714-sharing)): an unlisted track on its page, and every track of a shared playlist or group of versions except public ones, private tracks included.
-- **The decision:** a link is for listening. Only the owner, signed in, downloads files, from the library; friends' accounts (FEAT-4) get none either, until decided otherwise.
-- **What it does not do:** taking the button away does not make the file impossible to save. The player still receives the audio's address (6 hours), which the browser's developer tools can save. Downloading stops being an ordinary action; it is not a protection, and the docs should say so rather than promise one.
-
-**Where.**
-- **Pages:** the Download in `SharePlayer` (`pages/t/[id].vue`) and on each row of a shared playlist (`PlaylistTrackRow.vue`, `pages/p/[id].vue`).
-- **API:** `downloadable` and `fileExtension` leave `SharedTrack` and `SharedPlaylist` (`server/mappers/track.ts`, `shared/types/`).
-- **Texts that promise downloads:** the visibility cards (`app/utils/visibility.ts`: "listen and download") and the playlist's share box (`ShareLinkBox.vue`).
-- **Database:** `get_shared_playlist_tracks` returns each track's visibility only for that decision (`20261106000000_shared_track_downloads.sql`).
-- **Tests:** `sharing.spec.ts`, the mappers' tests; the owner's download (`download.spec.ts`) stays.
-- **Docs:** 7.14 (the table's download column), [01-features.md](01-features.md) (Download, Sharing), [09-api-reference.md](09-api-reference.md), [8.3](08-data-model-and-security.md#83-database-functions), [15.1](15-limitations-and-next-steps.md#151-known-limitations).
-
-**Options.**
-- A) **No download on any page without a session** (`/t`, `/p`). Visibility then decides who listens and whether search engines list the page, nothing else. A new migration takes the visibility back out of `get_shared_playlist_tracks` (applied migrations are never edited), so it no longer leaves the database for nothing.
-- B) **Downloads kept on links, none for friends' accounts:** a plain link would then give more than a friend's own account.
-
-**Recommended.** A). It can be done before FEAT-4, which then starts without downloads. Done when:
-- no share page shows a Download, on a track or in a playlist or group, private tracks included;
-- the shared API returns neither `downloadable` nor `fileExtension`;
-- the visibility cards and the share box no longer mention downloading;
-- the owner still downloads from the library and the edit page (`download.spec.ts` passes);
-- pgTAP shows `get_shared_playlist_tracks` without the visibility.
-
-**Later.** With friends' accounts (FEAT-4) the question comes back: whether a signed-in friend may download what was sent to them is decided in an entry of its own.
 
 ### FEAT-7 Friends cannot have an account: no listener role, no invitations
 

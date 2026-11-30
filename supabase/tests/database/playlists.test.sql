@@ -227,12 +227,12 @@ select isnt_empty(
   'shared playlists return each track''s draft/final status ("Work in progress" marks)'
 );
 
-select isnt_empty(
+select is_empty(
   $$ select 1
      from pg_proc p, unnest(p.proargnames) as arg(name)
      where p.oid = 'public.get_shared_playlist_tracks(uuid)'::regprocedure
-       and arg.name = 'visibility' $$,
-  'shared playlists return each track''s visibility (public tracks are never offered for download)'
+       and arg.name in ('visibility', 'audio_path') $$,
+  'shared playlists return neither a track''s visibility nor its storage path (nothing is downloaded from a link)'
 );
 
 select is_empty(

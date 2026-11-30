@@ -111,8 +111,8 @@ const UNSAFE_FILE_CHARS = /[<>:"/\\|?*\u0000-\u001F]/g
 /**
  * Name of the downloaded file: "Composers - Title.ext" (or "Title.ext"),
  * with characters that file systems refuse replaced, at most 150 characters
- * before the extension. `extension` is the stored file's (from its path for
- * the owner, `fileExtension` on a share page); `audio` when it has none.
+ * before the extension. `extension` is the stored file's, from its path;
+ * `audio` when it has none.
  */
 export function downloadFileName(track: Pick<TrackDetail, 'title' | 'composers'>, extension: string): string {
   return `${safeBaseName(track)}.${extension || 'audio'}`

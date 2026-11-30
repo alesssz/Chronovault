@@ -110,12 +110,7 @@ export type SharedPlaylistRow = Database['public']['Functions']['get_shared_play
 /** Row returned by the get_shared_playlist_tracks() database function. */
 export type SharedPlaylistTrackRow = Database['public']['Functions']['get_shared_playlist_tracks']['Returns'][number]
 
-/**
- * One track of a shared playlist: shareable fields only. The row's
- * `audio_path` is used by the service to sign playback URLs; only its
- * extension reaches the response (the visitor's download), and of its
- * `visibility` only whether it may be downloaded.
- */
+/** One track of a shared playlist: shareable fields only. */
 export function toSharedPlaylistTrack(row: SharedPlaylistTrackRow, signed: SignedUrls): SharedTrackContent {
   // Same shareable fields as a shared track's page (drafts show as "Work in progress").
   return toSharedTrackContent(row, signed(row.cover_path ?? null))

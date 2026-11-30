@@ -1,5 +1,4 @@
-import type { PlaybackSource, SharedTrackContent } from '~~/shared/types/track'
-import { AUDIO_EXTENSIONS, getExtension } from '~~/shared/utils/audio-files'
+import { getExtension } from '~~/shared/utils/audio-files'
 import { hasText } from '~~/shared/utils/text'
 import { concatBytes } from '~/lib/bytes'
 import { toJpeg } from '~/lib/image'
@@ -12,15 +11,12 @@ import { getErrorMessage } from '~/utils/errors'
 
 /**
  * "Download" of a track: the stored audio file with the track's metadata
- * written into it. Two entry points share the same steps:
- *   - useTrackDownload: the owner's library and playlist menus, edit page;
- *   - useSharedTrackDownload: the public share pages (/t/:id, /p/:id), for
- *     anyone with the link of an unlisted or public track or playlist.
+ * written into it, from the owner's library and playlist menus and the edit
+ * page. Share pages offer none: a link is for listening.
  *
  * Everything happens in the browser, because the file is far larger than a
  * Vercel function may return:
- *   1. track data and a fresh streaming URL (owner: from the API; share
- *      pages: the data is already on the page, only the URL is asked for)
+ *   1. track data and a fresh streaming URL, from the API
  *   2. the file from storage (Cloudflare R2), with a progress toast
  *   3. the cover, re-encoded as JPEG (best effort: no cover rather than no download)
  *   4. tags written (FLAC, MP3, WAV; other formats are saved as stored)
@@ -33,13 +29,13 @@ import { getErrorMessage } from '~/utils/errors'
  */
 const PROGRESS_TOAST_DELAY = 700
 
-/** What step 1 gathers: everything the steps after it need, whoever the visitor is. */
+/** What step 1 gathers: everything the steps after it need. */
 interface DownloadSource {
   /** The fields written as tags (title, artist, lyrics…). */
   track: TaggableTrack
   /** The genre's most specific name (the subgenre, else the genre), or null. */
   genre: string | null
-  /** The cover's address (the app's /api/covers, or a signed one on share pages), or null. */
+  /** The cover's address (the app's /api/covers), or null. */
   coverUrl: string | null
   /** The stored file's type, which picks the tag system. */
   mimeType: string
@@ -61,7 +57,7 @@ export function useTrackDownload() {
       const [track, source] = await Promise.all([tracksApi.get(trackId), tracksApi.playback(trackId)])
       return {
         track,
-        // The most specific name, as the share pages give it: the upload reads it back to both.
+        // The most specific name: the upload reads it back to the genre and subgenre.
         genre: trackGenreLabel(track),
         coverUrl: track.coverUrl,
         mimeType: track.mimeType,
@@ -75,38 +71,8 @@ export function useTrackDownload() {
 }
 
 /**
- * The download action of the share pages: `download(track)` with the track
- * as the page already has it, and `isDownloading(trackId)` for its spinner.
- * `playback` asks for the streaming address the page's own player uses
- * (the track's, or the track's through its playlist), so a download reaches
- * exactly what the visitor can already listen to, nothing more. It never
- * calls the owner's API (genres, tracks), which a visitor cannot use.
- */
-export function useSharedTrackDownload(playback: (trackId: string) => Promise<PlaybackSource>) {
-  const { run, isDownloading } = useDownloadSteps()
-
-  /** Downloads a shared track with its tags; feedback through toasts. */
-  function download(track: SharedTrackContent): Promise<void> {
-    return run(track.id, async () => ({
-      track,
-      // Shared data already carries the genre's name and a signed cover address.
-      genre: track.genre,
-      coverUrl: track.coverUrl,
-      // The type the file was stored with, from its extension (only the extension is shared);
-      // an unknown one is saved as stored.
-      mimeType: AUDIO_EXTENSIONS[track.fileExtension] ?? 'application/octet-stream',
-      extension: track.fileExtension,
-      url: (await playback(track.id)).url,
-    }))
-  }
-
-  return { download, isDownloading }
-}
-
-/**
  * Steps 2 to 5, with the progress and outcome toasts: `run(trackId, prepare)`
- * where `prepare` is step 1. Not exported: the two composables above are the
- * entry points.
+ * where `prepare` is step 1.
  */
 function useDownloadSteps() {
   const toast = useToast()
