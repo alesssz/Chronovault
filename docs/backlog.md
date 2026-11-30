@@ -42,6 +42,97 @@ This page is not a numbered section of the docs: it changes all the time, and it
 **Recommended.** Which option, why, and how to check it is done.
 ```
 
+## Features (FEAT)
+
+### FEAT-4 What was sent to a friend is only as safe as each link: no page per person
+
+**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30
+
+**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. Accounts would solve it but cost far more (see **Later** below); a friend has no password today and needs none.
+
+**Where.**
+- A migration:
+  - `friends`: owner, name (1–60, unique per owner), `link_id` (random UUID, unique), created;
+  - `friend_items`: friend, a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
+  - RLS: the owner only, and only their own tracks and playlists can be sent.
+  - A `security definer` function reading a friend's page by `link_id`, with the same shareable fields as `get_shared_*` and nothing for an unknown link; one signing the audio of that friend's items only, as the playlist share does ([7.14](07-data-flows.md#714-sharing)).
+  - pgTAP tests.
+- **Server:** repository, service and routes for the owner (friends, sending, removing) and public routes by `link_id` (`/api/friend/…`).
+- **Pages:**
+  - `/f/<link_id>`: a public layout, `noindex`, left out of the auth middleware;
+  - a playlist or group opens inside it, at `/f/<link_id>/p/<id>`, reusing the share pages' components (`SharePlayer`, `TrackShowcase`, the playlist list, the hearts).
+- **Owner's side:**
+  - **Send to…** in a track's menu, on the playlist page and on a group's page (the friends, then *New friend…*);
+  - a **Friends** page: per friend, Copy link, New link, Remove, and what they were sent, each with *Unsend*.
+- **Docs:** [7.14](07-data-flows.md#714-sharing), [8.1](08-data-model-and-security.md#81-entities), [8.5](08-data-model-and-security.md#85-security-guarantees), [01-features.md](01-features.md), [06-project-structure.md](06-project-structure.md).
+
+**Options.**
+- A) **A page per friend, without accounts.**
+  - **The friend's side:** one link per friend, saved once, which lists everything sent, newest first. A track plays in place; a playlist or group opens inside the page.
+  - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only. Nothing on it can be downloaded (FEAT-6).
+  - **Revoking:** *New link* replaces `link_id`, and the old link answers `404` at once (audio addresses already handed out last their 6 hours, as in 7.14). *Unsend* removes one item.
+- B) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only (no playlists, no groups of versions inside) and stays the friend's only if they keep that link.
+- C) **Accounts for friends now:** see **Later**. Every friend needs a sign-in, and the work is several times A's.
+
+**Recommended.** A). It keeps what works (a link, no password), and the friend now keeps one link instead of one per item.
+- **`link_id` is not the friend's id**, so a new link keeps what was sent, and an account can later be tied to the same friend.
+- **Done when** the following hold:
+  - pgTAP shows the page function returning only that friend's items and only shareable fields (never `suno_prompt` or `mastered`), and nothing for an unknown link;
+  - pgTAP shows that an owner can neither send another owner's track nor add to another owner's friend;
+  - the e2e tests send a private track, a playlist and a group to a friend. In a context without a session, `/f/<link>` lists the three newest first; the track plays, with no Download; the group opens inside the page and takes a vote; after *New link* the old link answers `404`.
+
+**Later.** FEAT-5 adds the friend's name to their plays and votes. **Accounts for friends** ([15.2](15-limitations-and-next-steps.md#152-next-steps)) start from these two: a friend row gains the user who signs in, and the friend's page becomes their "Shared with me". This entry, and FEAT-5, come first.
+
+### FEAT-5 Plays and votes through a friend's page are anonymous
+
+**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30 · **Needs:** FEAT-4
+
+**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. On a friend's page (FEAT-4) the link itself says who is listening, but the counts would still be per browser and the name typed by hand.
+
+**Where.**
+- **A migration:**
+  - `plays.listener` gains `friend`, with `listener_id` the friend's id; `version_votes.voter_id` likewise. `cast_version_vote` and the play recording learn both.
+  - The current caps (100 visitors per track a day, 50 votes per group) count a friend once.
+- **Statistics** ([7.16](07-data-flows.md#716-statistics)): a breakdown by friend.
+- **The Versions page's feedback** ([7.17](07-data-flows.md#717-draft-versions-and-feedback)): the friend's name on their vote.
+- **Docs:** 7.16, 7.17, 8.1, 15.1.
+
+**Options.**
+- A) **Plays and votes through `/f/<link>` count as that friend:** one listener on any device, the name already known (the vote panel shows it instead of asking). A forwarded link counts as the friend it belongs to, which is how a link already works.
+- B) **Keep browser ids and only fill in the vote's name** from the friend: less to change, but one friend still counts twice on two devices.
+
+**Recommended.** A). Done when, in the e2e tests, a friend playing a track on their page in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
+
+### FEAT-6 Anyone with a link can download the file: downloads should need the owner's sign-in
+
+**Priority:** medium · **Kind:** sharing, change to a feature · **Found:** 2026-11-30
+
+**What is wrong.**
+- **Today:** the share pages offer **Download** to anyone holding the link ([7.14](07-data-flows.md#714-sharing)): an unlisted track on its page, and every track of a shared playlist or group of versions except public ones, private tracks included.
+- **The decision:** a link is for listening. Only a signed-in user, the owner from the library, downloads files, so the friend pages of FEAT-4 offer none either.
+- **What it does not do:** taking the button away does not make the file impossible to save. The player still receives the audio's address (6 hours), which the browser's developer tools can save. Downloading stops being an ordinary action; it is not a protection, and the docs should say so rather than promise one.
+
+**Where.**
+- **Pages:** the Download in `SharePlayer` (`pages/t/[id].vue`) and on each row of a shared playlist (`PlaylistTrackRow.vue`, `pages/p/[id].vue`).
+- **API:** `downloadable` and `fileExtension` leave `SharedTrack` and `SharedPlaylist` (`server/mappers/track.ts`, `shared/types/`).
+- **Texts that promise downloads:** the visibility cards (`app/utils/visibility.ts`: "listen and download") and the playlist's share box (`ShareLinkBox.vue`).
+- **Database:** `get_shared_playlist_tracks` returns each track's visibility only for that decision (`20261106000000_shared_track_downloads.sql`).
+- **Tests:** `sharing.spec.ts`, the mappers' tests; the owner's download (`download.spec.ts`) stays.
+- **Docs:** 7.14 (the table's download column), [01-features.md](01-features.md) (Download, Sharing), [09-api-reference.md](09-api-reference.md), [8.3](08-data-model-and-security.md#83-database-functions), [15.1](15-limitations-and-next-steps.md#151-known-limitations).
+
+**Options.**
+- A) **No download on any page without a session** (`/t`, `/p`, and `/f` once it exists). Visibility then decides who listens and whether search engines list the page, nothing else. A new migration takes the visibility back out of `get_shared_playlist_tracks` (applied migrations are never edited), so it no longer leaves the database for nothing.
+- B) **Only the friend pages without download**, `/t` and `/p` keeping it: a plain link would then give more than a friend's own page.
+
+**Recommended.** A). It can be done before FEAT-4, which then has nothing to leave out. Done when:
+- no share page shows a Download, on a track or in a playlist or group, private tracks included;
+- the shared API returns neither `downloadable` nor `fileExtension`;
+- the visibility cards and the share box no longer mention downloading;
+- the owner still downloads from the library and the edit page (`download.spec.ts` passes);
+- pgTAP shows `get_shared_playlist_tracks` without the visibility.
+
+**Later.** With accounts for friends ([15.2](15-limitations-and-next-steps.md#152-next-steps)) the question comes back: whether a signed-in friend may download what was sent to them is decided there.
+
 ## Database (DATA)
 
 ### DATA-1 Plays are kept forever, though the statistics read 30 days
