@@ -88,8 +88,8 @@ test.describe('download with tags', () => {
     expect(common.artist).toBe('Ada Lovelace')
     expect(common.album).toBe('Notturni')
     expect(common.year).toBe(2026)
-    expect(common.genre).toEqual(['Ambient'])
-    expect(common.comment?.[0]?.text).toBe('Written on a rainy night.')
+    expect(common.genres).toEqual(['Ambient'])
+    expect(common.comments?.[0]?.text).toBe('Written on a rainy night.')
     expect(common.lyrics?.[0]?.text).toBe('[Verse 1]\nFirst line\nSecond line')
     expect(common.picture?.[0]?.format).toBe('image/jpeg')
     // Personal notes never end up in the file.

@@ -13,7 +13,7 @@
 | Supabase integration | **@nuxtjs/supabase 2** | Session in cookies, readable on the server; route protection |
 | Audio storage | **Cloudflare R2** (S3-compatible) | Free egress for streaming; presigned URLs signed with **aws4fetch**. Locally, Supabase's S3 endpoint stands in for it |
 | Waveform | **wavesurfer.js 8** (+ Regions plugin) | Stored peaks for the player; full decoding only in the sync editor |
-| Audio tags | **music-metadata 12** | Read in the browser |
+| Audio tags | **music-metadata 13** | Read in the browser |
 | Tag writing | **browser-id3-writer 6** (MP3) + own FLAC and WAV writers | Tags written into downloaded files, in the browser |
 | WAV → FLAC | **libflacjs** (libFLAC 1.3.4, WebAssembly) + **hash-wasm** (MD5) | Reference encoder in a Web Worker, verified bit for bit |
 | Validation | **Zod 4** | The same schemas for client forms and API bodies |

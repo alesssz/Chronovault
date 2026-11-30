@@ -2,7 +2,8 @@
  * Tags written into downloaded files (app/lib/tags): FLAC, MP3 and WAV.
  * Every written file is read back with music-metadata (an independent
  * parser, as used by other players and tools) and the audio part is checked to
- * be byte-identical to the original. Also file names and format detection.
+ * be byte-identical to the original. Also the tags read back on upload,
+ * file names and format detection.
  */
 import { parseBuffer, TimestampFormat, type ILyricsTag } from 'music-metadata'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -11,7 +12,7 @@ import { parseWav } from '~/lib/flac/wav'
 import { readFlacBlocks, writeFlacTags } from '~/lib/tags/flac-tags'
 import { writeMp3Tags } from '~/lib/tags/id3-tags'
 import { downloadFileName, lrcFileName, tagFormatOf, type TrackTags } from '~/lib/tags/track-tags'
-import { lyricsFromTags } from '~/lib/audio-analysis'
+import { analyzeAudioFile, lyricsFromTags } from '~/lib/audio-analysis'
 import { readWavChunks, writeWavTags } from '~/lib/tags/wav-tags'
 import { buildWav, testSignal } from './wav-fixtures'
 
@@ -83,11 +84,11 @@ describe('FLAC tags', () => {
 
     expect(common.title).toBe('Città di notte')
     expect(common.artist).toBe('Chronovault, Ada')
-    expect(common.composer).toEqual(['Chronovault, Ada'])
+    expect(common.composers).toEqual(['Chronovault, Ada'])
     expect(common.album).toBe('Notturni')
     expect(common.year).toBe(2026)
-    expect(common.genre).toEqual(['Ambient'])
-    expect(common.comment?.[0]?.text).toBe('Written on a rainy night.')
+    expect(common.genres).toEqual(['Ambient'])
+    expect(common.comments?.[0]?.text).toBe('Written on a rainy night.')
     expect(common.lyrics?.[0]?.text).toBe('[Verse 1]\nFirst line\nSecond line')
     expect(common.picture?.[0]?.format).toBe('image/jpeg')
     expect(Array.from(common.picture![0]!.data)).toEqual(Array.from(FAKE_JPEG))
@@ -119,7 +120,7 @@ describe('FLAC tags', () => {
     const tagged = writeFlacTags(await makeFlac(), { ...tags, album: null, genre: '  ', lyrics: null })
     const { common } = await parseBuffer(tagged, { mimeType: 'audio/flac' })
     expect(common.album).toBeUndefined()
-    expect(common.genre).toBeUndefined()
+    expect(common.genres).toBeUndefined()
     expect(common.lyrics).toBeUndefined()
   })
 
@@ -138,8 +139,8 @@ describe('MP3 tags', () => {
     expect(common.artist).toBe('Chronovault, Ada')
     expect(common.album).toBe('Notturni')
     expect(common.year).toBe(2026)
-    expect(common.genre).toEqual(['Ambient'])
-    expect(common.comment?.[0]?.text).toBe('Written on a rainy night.')
+    expect(common.genres).toEqual(['Ambient'])
+    expect(common.comments?.[0]?.text).toBe('Written on a rainy night.')
     expect(common.lyrics?.[0]?.text).toBe('[Verse 1]\nFirst line\nSecond line')
     expect(common.picture?.[0]?.format).toBe('image/jpeg')
     // The MPEG frames come right after the new tag, unchanged, and nothing follows them.
@@ -172,8 +173,8 @@ describe('WAV tags', () => {
     expect(common.title).toBe('Città di notte') // Latin-1 covers Italian accents
     expect(common.artist).toBe('Chronovault, Ada')
     expect(common.album).toBe('Notturni')
-    expect(common.genre).toEqual(['Ambient'])
-    expect(common.comment?.[0]?.text).toBe('Written on a rainy night.')
+    expect(common.genres).toEqual(['Ambient'])
+    expect(common.comments?.[0]?.text).toBe('Written on a rainy night.')
   })
 
   it('replaces the old INFO list, keeps the audio data and fixes the RIFF size', () => {
@@ -253,6 +254,41 @@ describe('synced lyrics in downloaded files', () => {
     const { common } = await parseBuffer(tagged, { mimeType: 'audio/flac' })
 
     expect(lyricsFromTags(common.lyrics)).toEqual({ lyrics: tags.lyrics, lyricsSynced: null })
+  })
+})
+
+describe('tags read on upload (analyzeAudioFile)', () => {
+  // Node has no OfflineAudioContext: the file gets no waveform, the tags are read all the same.
+
+  it('reads every field of a tagged FLAC', async () => {
+    const tagged = writeFlacTags(await makeFlac(), tags)
+    const analysis = await analyzeAudioFile(new File([tagged], 'night.flac', { type: 'audio/flac' }))
+
+    expect(analysis).toMatchObject({
+      mimeType: 'audio/flac',
+      title: 'Città di notte',
+      composers: 'Chronovault, Ada',
+      album: 'Notturni',
+      year: 2026,
+      genre: 'Ambient',
+      lyrics: '[Verse 1]\nFirst line\nSecond line',
+      peaks: null,
+    })
+    expect(analysis.cover?.type).toBe('image/jpeg')
+  })
+
+  it('falls back to the artist when there is no composer tag', async () => {
+    // RIFF INFO has an artist field and none for the composer.
+    const tagged = writeWavTags(buildWav({ samples: testSignal(1000, 1, 16), channels: 1, bitsPerSample: 16 }), tags)
+    const analysis = await analyzeAudioFile(new File([tagged], 'night.wav', { type: 'audio/wav' }))
+
+    expect(analysis.composers).toBe('Chronovault, Ada')
+    expect(analysis.genre).toBe('Ambient')
+  })
+
+  it('takes the title from the file name when the tags have none', async () => {
+    const analysis = await analyzeAudioFile(new File([await makeFlac()], 'Rainy night.flac', { type: 'audio/flac' }))
+    expect(analysis).toMatchObject({ title: 'Rainy night', composers: null, genre: null })
   })
 })
 

@@ -90,7 +90,7 @@ test.describe('public sharing', () => {
     const file = await readFile((await download.path())!)
     const { common } = await parseBuffer(file, { mimeType: 'audio/flac' })
     expect(common.title).toBe(title)
-    expect(common.comment?.[0]?.text).toBe('Written on a rainy night.')
+    expect(common.comments?.[0]?.text).toBe('Written on a rainy night.')
     expect(file.includes(Buffer.from(secretPrompt))).toBe(false)
 
     // --- Public: still playable, never downloadable ---
