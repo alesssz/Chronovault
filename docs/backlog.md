@@ -44,64 +44,57 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 ## Features (FEAT)
 
-### FEAT-4 What was sent to a friend is only as safe as each link: no page per person
+### FEAT-4 What was sent to a friend is only as safe as each link: no "Shared with me"
 
-**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30
+**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30 · **Needs:** FEAT-7
 
-**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. Accounts would solve it but cost far more (see **Later** below); a friend has no password today and needs none.
-
-**Where.**
-- A migration:
-  - `friends`: owner, name (1–60, unique per owner), `link_id` (random UUID, unique), created;
-  - `friend_items`: friend, a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
-  - RLS: the owner only, and only their own tracks and playlists can be sent.
-  - A `security definer` function reading a friend's page by `link_id`, with the same shareable fields as `get_shared_*` and nothing for an unknown link; one signing the audio of that friend's items only, as the playlist share does ([7.14](07-data-flows.md#714-sharing)).
-  - pgTAP tests.
-- **Server:** repository, service and routes for the owner (friends, sending, removing) and public routes by `link_id` (`/api/friend/…`).
-- **Pages:**
-  - `/f/<link_id>`: a public layout, `noindex`, left out of the auth middleware;
-  - a playlist or group opens inside it, at `/f/<link_id>/p/<id>`, reusing the share pages' components (`SharePlayer`, `TrackShowcase`, the playlist list, the hearts).
-- **Owner's side:**
-  - **Send to…** in a track's menu, on the playlist page and on a group's page (the friends, then *New friend…*);
-  - a **Friends** page: per friend, Copy link, New link, Remove, and what they were sent, each with *Unsend*.
-- **Docs:** [7.14](07-data-flows.md#714-sharing), [8.1](08-data-model-and-security.md#81-entities), [8.5](08-data-model-and-security.md#85-security-guarantees), [01-features.md](01-features.md), [06-project-structure.md](06-project-structure.md).
-
-**Options.**
-- A) **A page per friend, without accounts.**
-  - **The friend's side:** one link per friend, saved once, which lists everything sent, newest first. A track plays in place; a playlist or group opens inside the page.
-  - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only. Nothing on it can be downloaded (FEAT-6).
-  - **Revoking:** *New link* replaces `link_id`, and the old link answers `404` at once (audio addresses already handed out last their 6 hours, as in 7.14). *Unsend* removes one item.
-- B) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only (no playlists, no groups of versions inside) and stays the friend's only if they keep that link.
-- C) **Accounts for friends now:** see **Later**. Every friend needs a sign-in, and the work is several times A's.
-
-**Recommended.** A). It keeps what works (a link, no password), and the friend now keeps one link instead of one per item.
-- **`link_id` is not the friend's id**, so a new link keeps what was sent, and an account can later be tied to the same friend.
-- **Done when** the following hold:
-  - pgTAP shows the page function returning only that friend's items and only shareable fields (never `suno_prompt` or `mastered`), and nothing for an unknown link;
-  - pgTAP shows that an owner can neither send another owner's track nor add to another owner's friend;
-  - the e2e tests send a private track, a playlist and a group to a friend. In a context without a session, `/f/<link>` lists the three newest first; the track plays, with no Download; the group opens inside the page and takes a vote; after *New link* the old link answers `404`.
-
-**Later.** FEAT-5 adds the friend's name to their plays and votes. **Accounts for friends** ([15.2](15-limitations-and-next-steps.md#152-next-steps)) start from these two: a friend row gains the user who signs in, and the friend's page becomes their "Shared with me". This entry, and FEAT-5, come first.
-
-### FEAT-5 Plays and votes through a friend's page are anonymous
-
-**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30 · **Needs:** FEAT-4
-
-**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. On a friend's page (FEAT-4) the link itself says who is listening, but the counts would still be per browser and the name typed by hand.
+**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. With FEAT-7 a friend has an account: what is sent to them should be there when they sign in, on any device, the installed app included.
 
 **Where.**
 - **A migration:**
-  - `plays.listener` gains `friend`, with `listener_id` the friend's id; `version_votes.voter_id` likewise. `cast_version_vote` and the play recording learn both.
+  - `friend_items`: the friend (FEAT-7's `friends`), a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
+  - RLS: the owner adds and removes rows for their own friends and their own items only.
+  - `security definer` functions for a listener, keyed on the signed-in user (`friends.user_id = auth.uid()`, set when they accepted the invitation, FEAT-7): the items sent to them, by any owner, with the same shareable fields as `get_shared_*` and never `suno_prompt` or `mastered`; one playlist or group sent to them, with its tracks; the audio path of a track reached that way, so the server signs only what was sent ([7.14](07-data-flows.md#714-sharing)).
+  - pgTAP tests.
+- **Server:** repository, service and routes for the owner (sending, unsending) and for the listener (`/api/shared-with-me/…`), behind FEAT-7's role checks.
+- **Pages:**
+  - the listener's **Shared with me** (FEAT-7's empty page), newest first, by owner;
+  - a track plays in place; a playlist or group opens at `/shared/p/<id>`, signed in, reusing the share pages' components (`SharePlayer`, `TrackShowcase`, the playlist list, the hearts).
+- **Owner's side:** **Send to…** in a track's menu, on the playlist page and on a group's page (the friends of FEAT-7); on the Friends page, what each friend was sent, each with *Unsend*.
+- **Docs:** [7.14](07-data-flows.md#714-sharing), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), [8.5](08-data-model-and-security.md#85-security-guarantees), [01-features.md](01-features.md), [06-project-structure.md](06-project-structure.md).
+
+**Options.**
+- A) **"Shared with me" for friends' accounts.**
+  - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only.
+  - **Downloads:** none (FEAT-6); whether a signed-in friend may download what was sent to them is decided then, in its own entry.
+  - **Revoking:** *Unsend* removes one item; removing the friend (FEAT-7) removes everything.
+- B) **A page per friend reached by a link** (`/f/<code>`), without accounts: one link to keep instead of many, but it can still be lost, and an installed app opens on the sign-in page, which such a friend cannot pass. Set aside once FEAT-7 showed that accounts need neither an email service nor open sign-ups.
+- C) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only, and the friend still keeps a link.
+
+**Recommended.** A). Done when:
+- pgTAP shows a listener reading only the items sent to them, only shareable fields, and nothing of another friend's;
+- pgTAP shows that an owner can neither send another owner's track nor send to another owner's friend;
+- the e2e tests have an owner send a private track, a playlist and a group to a friend. The friend's account lands on Shared with me with the three, newest first; the track plays, with no Download; the group opens and takes a vote; after *Unsend* the item is gone, and its `/shared/p/<id>` answers `404`.
+
+### FEAT-5 Plays and votes by friends are counted per browser
+
+**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30 · **Needs:** FEAT-4
+
+**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. A friend signed in through FEAT-4 is known, yet would still count once per device and type their name by hand.
+
+**Where.**
+- **A migration:**
+  - `plays.listener` gains `friend`, with `listener_id` the friend's user id; `version_votes.voter_id` the same, and its name the friend's (FEAT-7). `cast_version_vote` and the play recording learn both.
   - The current caps (100 visitors per track a day, 50 votes per group) count a friend once.
 - **Statistics** ([7.16](07-data-flows.md#716-statistics)): a breakdown by friend.
 - **The Versions page's feedback** ([7.17](07-data-flows.md#717-draft-versions-and-feedback)): the friend's name on their vote.
 - **Docs:** 7.16, 7.17, 8.1, 15.1.
 
 **Options.**
-- A) **Plays and votes through `/f/<link>` count as that friend:** one listener on any device, the name already known (the vote panel shows it instead of asking). A forwarded link counts as the friend it belongs to, which is how a link already works.
-- B) **Keep browser ids and only fill in the vote's name** from the friend: less to change, but one friend still counts twice on two devices.
+- A) **Plays and votes from Shared with me count as that friend:** one listener on any device, the name already known (the vote panel shows it instead of asking). Plays through a plain link stay per browser.
+- B) **Keep browser ids and only fill in the vote's name:** less to change, but one friend still counts twice on two devices.
 
-**Recommended.** A). Done when, in the e2e tests, a friend playing a track on their page in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
+**Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
 
 ### FEAT-6 Anyone with a link can download the file: downloads should need the owner's sign-in
 
@@ -109,7 +102,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **What is wrong.**
 - **Today:** the share pages offer **Download** to anyone holding the link ([7.14](07-data-flows.md#714-sharing)): an unlisted track on its page, and every track of a shared playlist or group of versions except public ones, private tracks included.
-- **The decision:** a link is for listening. Only a signed-in user, the owner from the library, downloads files, so the friend pages of FEAT-4 offer none either.
+- **The decision:** a link is for listening. Only the owner, signed in, downloads files, from the library; friends' accounts (FEAT-4) get none either, until decided otherwise.
 - **What it does not do:** taking the button away does not make the file impossible to save. The player still receives the audio's address (6 hours), which the browser's developer tools can save. Downloading stops being an ordinary action; it is not a protection, and the docs should say so rather than promise one.
 
 **Where.**
@@ -121,17 +114,72 @@ This page is not a numbered section of the docs: it changes all the time, and it
 - **Docs:** 7.14 (the table's download column), [01-features.md](01-features.md) (Download, Sharing), [09-api-reference.md](09-api-reference.md), [8.3](08-data-model-and-security.md#83-database-functions), [15.1](15-limitations-and-next-steps.md#151-known-limitations).
 
 **Options.**
-- A) **No download on any page without a session** (`/t`, `/p`, and `/f` once it exists). Visibility then decides who listens and whether search engines list the page, nothing else. A new migration takes the visibility back out of `get_shared_playlist_tracks` (applied migrations are never edited), so it no longer leaves the database for nothing.
-- B) **Only the friend pages without download**, `/t` and `/p` keeping it: a plain link would then give more than a friend's own page.
+- A) **No download on any page without a session** (`/t`, `/p`). Visibility then decides who listens and whether search engines list the page, nothing else. A new migration takes the visibility back out of `get_shared_playlist_tracks` (applied migrations are never edited), so it no longer leaves the database for nothing.
+- B) **Downloads kept on links, none for friends' accounts:** a plain link would then give more than a friend's own account.
 
-**Recommended.** A). It can be done before FEAT-4, which then has nothing to leave out. Done when:
+**Recommended.** A). It can be done before FEAT-4, which then starts without downloads. Done when:
 - no share page shows a Download, on a track or in a playlist or group, private tracks included;
 - the shared API returns neither `downloadable` nor `fileExtension`;
 - the visibility cards and the share box no longer mention downloading;
 - the owner still downloads from the library and the edit page (`download.spec.ts` passes);
 - pgTAP shows `get_shared_playlist_tracks` without the visibility.
 
-**Later.** With accounts for friends ([15.2](15-limitations-and-next-steps.md#152-next-steps)) the question comes back: whether a signed-in friend may download what was sent to them is decided there.
+**Later.** With friends' accounts (FEAT-4) the question comes back: whether a signed-in friend may download what was sent to them is decided in an entry of its own.
+
+### FEAT-7 Friends cannot have an account: no listener role, no invitations
+
+**Priority:** medium · **Kind:** accounts, sign-in · **Found:** 2026-11-30
+
+**What is wrong.** Every account is an owner, with a library and uploads, and sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)): a friend can only be given links. For FEAT-4 a friend needs an account that receives what is sent to them and can do nothing else. The owner does not know which Google account each friend uses, so the friend has to choose it.
+
+**Where.**
+- **A migration:**
+  - `profiles`: one row per user, `role` `owner` or `listener`, made by a trigger on every new `auth.users` row as **listener**. The migration makes every account that already exists an owner (in production, yours). An account that starts as a listener can never upload, whoever lets it in. Users can read their own row and write none (no `insert`/`update` grant), and the role is never read from `user_metadata`, which every user can edit through `updateUser`.
+  - `friends`: owner, name (1–60), the invitation (a random code of at least 128 bits, so it cannot be guessed, valid 7 days, used once), the user who accepted it (empty until then), created. Only the owner reads their rows.
+  - `accept_invitation(code)` (`security definer`): ties the signed-in listener to that friend and spends the code; an unknown, expired or used code changes nothing.
+  - RLS and storage rules: writing tracks, playlists, covers and audio needs the owner role (`is_owner()`), on top of `user_id = auth.uid()`.
+  - Supabase's *Before User Created* hook, a Postgres function: refuses a new account that does not come from Google, so the password and emailed-link sign-ups stay shut while sign-ups are on.
+  - pgTAP tests.
+- **Supabase settings (production):** **Allow new users to sign up** on; the hook on (Authentication → Hooks); [13.4](13-deployment.md#134-after-the-first-deploy) and [13.10](13-deployment.md#1310-signing-in-with-google) rewritten to match.
+- **Server, refusing by default:** `requireAuth` reads the role and refuses a listener (`403`), so every route that has a session today, and every new one, is the owner's unless it says otherwise. The listener's routes (FEAT-4's `/api/shared-with-me/…`) use a separate helper that admits them. The routes without a session (`/api/shared/…`, `/api/plays`, `/api/stream`, health, keepalive) stay as they are. The route that signs uploads to R2 (`/api/tracks/upload-url`, `…/audio/upload-url`) matters most: R2 does not know Supabase's users, so this check is the only one in front of it.
+- **App:**
+  - **`/invite/<code>`:** the invitation, by the name the owner gave the friend ("Marco, you have music waiting"), then **Continue with Google**. Back from Google, the page accepts the code and opens Shared with me.
+  - **For a listener:** a shell with **Shared with me** only (empty until FEAT-4): no library, upload, playlists, versions, statistics or storage. `/` leads there, so the installed app opens on it after sign-in.
+  - **For the owner, a Friends page:**
+    - **Invite:** a name, then the link to send (Copy, or the share sheet on phones).
+    - **Per friend:** "invited, not joined" or the Google address that joined, a new link for an invitation not yet accepted, and Remove.
+  - **The sign-in page:** "Sign up" leaves it, since only Google makes accounts.
+- **Local stack and tests:**
+  - the seed makes the demo user an owner (the seed runs after the migrations, so the migration does not reach it);
+  - the hook stays off locally, so the e2e tests keep signing up by email;
+  - the e2e helpers make the accounts they sign up owners through the local database, as `test-accounts.ts` already deletes them; a listener's account is made the same way.
+- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection), [8.1](08-data-model-and-security.md#81-entities), [8.5](08-data-model-and-security.md#85-security-guarantees), 13.4, 13.10, [01-features.md](01-features.md).
+
+**Options.**
+- A) **An invitation link, accounts with Google, sign-ups open to Google only.**
+  - **How the friend gets in:** they open the link, sign in with whichever Google account they like, and the code ties that account to them.
+  - **The gate is the role, not the sign-up:** anyone with a Google account could make an account, and it would be a listener that nobody sent anything to, able to read nothing and upload nothing.
+  - **Supabase's check:** the hook keeps every other way of making an account shut. It runs for every new user and never for an existing one (read in Supabase Auth's code). Switched off by mistake, it would let in password accounts, which production's email confirmation then leaves unusable.
+  - **A forwarded link:** an invitation works once, so whoever accepts it first becomes that friend. The Friends page shows which Google address joined, and Remove undoes it.
+- B) **Sign-ups stay closed; the owner adds each friend in Supabase** (Authentication → Users → *Add user*, the friend's Google address, *Auto Confirm User*), and the friend's Google sign-in joins that user, as the owner's own did (13.10). Nothing in Auth changes, but it needs the friend's Google address in advance, which the owner rarely knows.
+- C) **Friends with passwords:** confirmation and reset emails need an SMTP service (Supabase's own sender writes only to the project team).
+
+**Recommended.** A). Nobody needs to know an address in advance, and a stranger who signs up gains nothing.
+- **Before writing it:** in a throwaway Supabase project with Google set up, sign-ups on and the hook on:
+  - a new Google account is made, as a listener;
+  - a password sign-up is refused;
+  - the existing owner still signs in, with the password and with Google.
+- **Google's screens** name `<project-ref>.supabase.co`, not the app (13.10): say so on the invitation page. Google's own sign-in button, with `signInWithIdToken`, might show the site's domain instead; try it in its own entry if it matters.
+- **Unclaimed accounts:** strangers' accounts take a row each and nothing else. Deleting old ones that never accepted an invitation, with a scheduled job like DATA-1's, can come later if they ever appear.
+- **Security rests on the role**, since anyone with a Google account can make one: the checks below are written to catch a write left open, including one added later.
+- **Done when:**
+  - pgTAP shows a new user getting the listener role, and a listener unable to change it (on `profiles`, or through `user_metadata`);
+  - pgTAP reads `pg_policies` and fails if any `insert`, `update` or `delete` policy on a table in `public` or on `storage.objects` lacks `is_owner()`, so a table added later without it fails CI; besides that, a listener tries to insert a track, a playlist, a subgenre and a `feedback_seen` row, and to upload a cover, and each is refused;
+  - pgTAP shows `accept_invitation` tying the user once, refusing an expired or used code, and a listener unable to read `friends`;
+  - pgTAP shows the hook refusing a new user from `email` and accepting one from `google`;
+  - a test lists the files in `server/api`, calls every route that has a session (all but an explicit list of public ones) as a listener and expects `403`, so a route added later that forgets the check fails CI; the two R2 upload routes are also checked by name, with a valid body, and no object appears in the bucket;
+  - in the e2e tests, a listener accepting an invitation lands on Shared with me, appears as joined on the owner's Friends page, and sees none of the owner's pages (each leads back to Shared with me);
+  - in the e2e tests, a second account using the same link is refused.
 
 ## Database (DATA)
 
