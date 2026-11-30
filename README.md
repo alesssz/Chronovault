@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/alesssz/Chronovault/actions/workflows/ci.yml"><img src="https://github.com/alesssz/Chronovault/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/alesssz/Chronovault/actions/workflows/audit.yml"><img src="https://github.com/alesssz/Chronovault/actions/workflows/audit.yml/badge.svg?branch=main" alt="Audit"></a>
 </p>
 
 Chronovault keeps the tracks of the music project of the same name and shares them with listeners. It works on desktop and phones, installs as a PWA, and runs entirely on free tiers: Supabase (Postgres, Auth, covers), Cloudflare R2 (audio) and Vercel (app). The deployed instance is personal (no public sign-up); shared track and playlist links open without an account.
