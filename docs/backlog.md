@@ -110,7 +110,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
     - `accept_invitation(code)`: ties the signed-in listener to that friend, **waiting for approval**, and spends the code; an unknown, expired or used code changes nothing. A friend who had already joined can be sent a new link (a new Google account, a lost one): accepting it puts the new account in place of the old one, waiting for approval again. What was sent stays, being tied to the friend, not to the account; the old account is left an empty listener.
     - `approve_friend(id)`, `refuse_friend(id)`, the owner's own friends only: approving lets the friend reach what was sent (FEAT-4); refusing unties the account, which is left an empty listener, and the friend is back to invited, with a new link to make.
   - RLS and storage rules: writing tracks, playlists, covers and audio needs the owner role (`is_owner()`), on top of `user_id = auth.uid()`.
-  - Supabase's *Before User Created* hook, a Postgres function: refuses a new account that does not come from Google, so the password and emailed-link sign-ups stay shut while sign-ups are on.
+  - Supabase's *Before User Created* hook, a Postgres function: refuses a new account that does not come from Google (`user.app_metadata.provider` in the event it receives, `email` or `google`), so the password and emailed-link sign-ups stay shut while sign-ups are on. It reads only the event and writes nothing: it runs as `supabase_auth_admin`, which gets `execute` on it and nothing else.
   - pgTAP tests.
 - **Supabase settings (production):** **Allow new users to sign up** on; the hook on (Authentication → Hooks); anonymous sign-ins off. [13.4](13-deployment.md#134-after-the-first-deploy) lists these Auth settings as the ones to check after any change in the dashboard, and [13.10](13-deployment.md#1310-signing-in-with-google) is rewritten to match.
 - **Server, refusing by default:** `requireAuth` reads the role and refuses a listener (`403`), so every route that has a session today, and every new one, is the owner's unless it says otherwise. The listener's routes (FEAT-4's `/api/shared-with-me/…`) use a separate helper that admits them. The routes without a session (`/api/shared/…`, `/api/plays`, `/api/stream`, health, keepalive) stay as they are. The route that signs uploads to R2 (`/api/tracks/upload-url`, `…/audio/upload-url`) matters most: R2 does not know Supabase's users, so this check is the only one in front of it.
@@ -126,23 +126,27 @@ This page is not a numbered section of the docs: it changes all the time, and it
   - the seed makes the demo user an owner (the seed runs after the migrations, so the migration does not reach it);
   - the hook stays off locally, so the e2e tests keep signing up by email;
   - the e2e helpers make the accounts they sign up owners through the local database, as `test-accounts.ts` already deletes them; a listener's account is made the same way.
-- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), [8.5](08-data-model-and-security.md#85-security-guarantees), 13.4, 13.10, [01-features.md](01-features.md).
+- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), [8.5](08-data-model-and-security.md#85-security-guarantees), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md).
 
 **Options.**
 - A) **An invitation link, accounts with Google, sign-ups open to Google only, the owner approving.**
   - **How the friend gets in:** they open the link, sign in with whichever Google account they like, and the code ties that account to them; the owner sees which Google address it is and approves it.
   - **The gate is the role, not the sign-up:** anyone with a Google account could make an account, and it would be a listener that nobody sent anything to, able to read nothing and upload nothing. The hook cannot ask for an invitation instead: it sees the new user, not the page's address, which holds the code.
-  - **Supabase's check:** the hook keeps every other way of making an account shut. It runs for every new user and never for an existing one (read in Supabase Auth's code). Switched off by mistake, it would let in password accounts, which production's email confirmation then leaves unusable, and which would be listeners anyway.
+  - **Supabase's check:** the hook keeps every other way of making an account shut. It runs for every new user and never for an existing one (read in Supabase Auth's code, and seen in the trial below). Switched off by mistake, it would let in password accounts, which production's email confirmation then leaves unusable, and which would be listeners anyway.
   - **A forwarded link:** an invitation works once, so whoever accepts it first is tied to that friend, but reaches nothing until the owner, seeing a Google address they do not expect, approves; Refuse undoes it.
 - B) **Sign-ups stay closed; the owner adds each friend in Supabase** (Authentication → Users → *Add user*, the friend's Google address, *Auto Confirm User*), and the friend's Google sign-in joins that user, as the owner's own did (13.10). Nothing in Auth changes, but it needs the friend's Google address in advance, which the owner rarely knows.
 - C) **Friends with passwords:** confirmation and reset emails need an SMTP service (Supabase's own sender writes only to the project team).
 
 **Recommended.** A). Nobody needs to know an address in advance, a stranger who signs up gains nothing, and a forwarded link gains nothing without the owner's approval.
-- **Before writing it:** in a throwaway Supabase project with Google set up, sign-ups on and the hook on:
-  - a new Google account is made, as a listener;
-  - a password sign-up is refused;
-  - the existing owner still signs in, with the password and with Google;
-  - a hook that fails (an error inside the function) refuses the sign-up rather than letting it through.
+- **Tried on 2026-11-30**, on a throwaway Supabase project with production's Google client, sign-ups on, email confirmation on, a `profiles` trigger and the hook on:
+  - a new Google account was made, and the trigger gave it the listener role;
+  - a password sign-up through `/auth/v1/signup` was refused, `403` with the hook's message;
+  - the existing owner (made before the hook was on, *Auto Confirm User*) signed in with the password, and with Google, which joined the same user without calling the hook;
+  - a hook that failed answered `500` (`unexpected_failure`, "Error running hook URI") and made no user.
+- **What the trial taught:**
+  - **The hook runs as `supabase_auth_admin`:** a table it reads or writes needs a grant and an RLS policy for that role, or the hook fails. The trial's log table had RLS on and no policy, and every sign-up failed until it got one. Hence a hook that writes nothing.
+  - **A broken hook shuts every new sign-up, Google's too:** nobody gets in by mistake, but an invited friend sees an error on `/confirm`. Section 16 gets a row for it: check the function, its grants, and that Authentication → Hooks still names it.
+  - **Sign-in can be tried without the app:** with the Site URL pointing where nothing answers, opening `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google` ends on an address with `#access_token=` (signed in) or `error=` (refused).
 - **Google's screens** name `<project-ref>.supabase.co`, not the app (13.10): say so on the invitation page. Google's own sign-in button, with `signInWithIdToken`, might show the site's domain instead; try it in its own entry if it matters.
 - **Strangers' accounts** take a row each and nothing else; DATA-2 deletes them if they ever appear.
 - **Anonymous sessions:** the TV page planned in [15.2](15-limitations-and-next-steps.md#152-next-steps) signs the TV in anonymously. Turning anonymous sign-ins on for it makes users that the trigger makes listeners and that the hook may see: that work has to let them through the hook and keep them out of DATA-2's clean-up.
