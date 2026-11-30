@@ -5,13 +5,12 @@ import { APP_NAME } from '~~/shared/brand'
 /**
  * Public page of a track shared by link ('unlisted' or 'public'): no account
  * needed. Server-rendered, so link previews (chat apps, social networks) show
- * the title and the cover. Private tracks answer like missing ones. Visitors
- * can also download an unlisted track, with its tags (useSharedTrackDownload);
- * a public one, never.
+ * the title and the cover. Private tracks answer like missing ones. No
+ * download: a link is for listening, and only the owner downloads files.
  * The body is TrackShowcase, the full-screen player's too: from `md` a band
  * with the title, the cover and About on the left, the lyrics as tall beside
- * them; the player is then a bar fixed at the bottom of the screen, with
- * Download. Below `md` everything stacks (cover, title, player, lyrics,
+ * them; the player is then a bar fixed at the bottom of the screen. Below
+ * `md` everything stacks (cover, title, player, lyrics,
  * About) and the player is in the page.
  */
 definePageMeta({ layout: 'public' })
@@ -81,10 +80,6 @@ async function togglePlay() {
 function onLyricSeek(seconds: number) {
   if (isLoaded.value) player.seek(seconds)
 }
-
-// --- Download ---------------------------------------------------------------------
-/** The file with its tags, through the same streaming address the player uses. */
-const { download, isDownloading } = useSharedTrackDownload(sharedApi.playback)
 </script>
 
 <template>
@@ -97,7 +92,7 @@ const { download, isDownloading } = useSharedTrackDownload(sharedApi.playback)
       The track: TrackShowcase, the full-screen player's body too, so the two look the same
       (band with the title, cover and About on the left, the lyrics as tall beside them). The page
       brings what only it has: the in-page player below `md`, the lyrics that follow the player
-      without making the page render every frame (ShareLyrics), and Download.
+      without making the page render every frame (ShareLyrics).
     -->
     <TrackShowcase
       v-if="track"
@@ -110,7 +105,7 @@ const { download, isDownloading } = useSharedTrackDownload(sharedApi.playback)
       :has-lyrics="showLyrics"
       testid="shared"
     >
-      <!-- Below `md`: the player in the page (play button, waveform, controls, errors), then Download -->
+      <!-- Below `md`: the player in the page (play button, waveform, controls, errors) -->
       <template
         v-if="!isWide"
         #player
@@ -119,22 +114,6 @@ const { download, isDownloading } = useSharedTrackDownload(sharedApi.playback)
           :active="isLoaded"
           :duration="track.durationSeconds"
           @toggle="togglePlay"
-        />
-        <!--
-          The file, with title, lyrics and cover written in. Never for a public track. "Download" with
-          its icon, as on the owner's edit page (the format is in the toast that follows).
-        -->
-        <UButton
-          v-if="track.downloadable"
-          icon="i-lucide-download"
-          label="Download"
-          color="neutral"
-          variant="subtle"
-          size="lg"
-          block
-          :loading="isDownloading(track.id)"
-          data-testid="shared-download"
-          @click="download(track)"
         />
       </template>
       <template #lyrics>
@@ -154,29 +133,14 @@ const { download, isDownloading } = useSharedTrackDownload(sharedApi.playback)
       </template>
     </TrackShowcase>
 
-    <!-- From `md`: the player as a bar at the bottom of the screen, Download at its end -->
+    <!-- From `md`: the player as a bar at the bottom of the screen -->
     <SharePlayer
       v-if="track && isWide"
       bar
       :active="isLoaded"
       :duration="track.durationSeconds"
       @toggle="togglePlay"
-    >
-      <template #actions>
-        <!-- The file, with title, lyrics and cover written in. Never for a public track. -->
-        <UButton
-          v-if="track.downloadable"
-          icon="i-lucide-download"
-          label="Download"
-          color="neutral"
-          variant="subtle"
-          class="shrink-0"
-          :loading="isDownloading(track.id)"
-          data-testid="shared-download"
-          @click="download(track)"
-        />
-      </template>
-    </SharePlayer>
+    />
 
     <!-- Private, missing or malformed link -->
     <ShareUnavailable

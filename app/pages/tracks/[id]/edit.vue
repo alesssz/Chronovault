@@ -443,7 +443,7 @@ const isCurrent = computed(() => player.current?.id === id)
               >
                 <URadioGroup
                   v-model="state.visibility"
-                  :items="TRACK_VISIBILITY_ITEMS"
+                  :items="VISIBILITY_ITEMS"
                   variant="card"
                   :ui="VISIBILITY_GROUP_UI"
                   class="w-full"

@@ -7,8 +7,8 @@ import type { ShareKind } from '~/composables/useShareLink'
  * or public item, what visitors get, "Copy share link" and a button that
  * opens the public page; for a private one, how to get a link. What
  * visitors get is a playlist's only: a track's visibility cards, in the same
- * editor, already say it (who can listen, who can download), so for a track
- * the box keeps only what the cards do not say. On touch screens the first
+ * editor, already say who can listen, so for a track the box keeps only what
+ * the cards do not say. On touch screens the first
  * button is "Share link" instead and opens the device's share sheet
  * (useShareLink decides).
  * `shared` must reflect the *saved* visibility: a change applies once saved.
@@ -31,14 +31,14 @@ const props = defineProps<{
 const { shareUrl, shareLink, nativeShare } = useShareLink()
 
 /**
- * What a visitor can do with the link: for a playlist, every track, each
- * downloadable per its own visibility (unlisted and private ones yes, public
- * ones never); for a track, its visibility cards say it, so nothing here.
+ * What a visitor can do with the link: for a playlist, listen to every track,
+ * private ones included; for a track, its visibility cards say it, so nothing
+ * here.
  */
 const reach = computed(() => {
   if (props.kind !== 'playlist') return ''
   const { noun, trackNoun } = PLAYLIST_PURPOSE_INFO[props.purpose ?? 'playlist']
-  return `Anyone with the link can listen to every ${trackNoun} in this ${noun}, without an account, and download those that are not public. `
+  return `Anyone with the link can listen to every ${trackNoun} in this ${noun}, without an account. `
 })
 </script>
 

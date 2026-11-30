@@ -287,7 +287,6 @@ test.describe('desktop layout', () => {
             panel: rect('[data-testid="shared-lyrics"]'),
             bar: rect('[data-testid="shared-bar"]'),
             play: rect('[data-testid="shared-play"]'),
-            download: rect('[data-testid="shared-download"]'),
             rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
           }
         })
@@ -308,11 +307,9 @@ test.describe('desktop layout', () => {
         // Right: the lyrics panel exactly as tall as the left column, from the cover's top to About's end.
         expect(Math.abs(box.cover.top - box.panel.top), `${at}: cover and panel start together`).toBeLessThan(1)
         expect(Math.abs(box.about.bottom - box.panel.bottom), `${at}: About and panel end together`).toBeLessThan(1)
-        // The player bar at the bottom of the window, as wide as the content: play under the cover's
-        // left edge, Download under the panel's right edge.
+        // The player bar at the bottom of the window: play under the cover's left edge.
         expect(Math.abs(box.bar.bottom - height), at).toBeLessThan(1)
         expect(Math.abs(box.play.left - box.cover.left), `${at}: play under the cover's edge`).toBeLessThan(1)
-        expect(Math.abs(box.download.right - box.panel.right), `${at}: Download under the panel's edge`).toBeLessThan(1)
         // Scrolled to the end, About and the panel's end clear the bar.
         await visitor.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         await expect.poll(async () => (await measure()).panel.bottom, { message: `${at}: the end above the bar` }).toBeLessThanOrEqual(box.bar.top)

@@ -36,8 +36,7 @@ Chronovault/
 │   │                                 #   TrackSubgenreSelect (subgenre field, custom subgenres created in it)
 │   ├── composables/                  # useTrackUploader (upload queue), useAudioReplace (Replace audio, 7.19),
 │   │                                 #   useGenres, usePlaylists, useShareLink,
-│   │                                 #   useQueueActions (Play next / Add to queue with toasts), useTrackDownload
-│   │                                 #   (and useSharedTrackDownload for the share pages),
+│   │                                 #   useQueueActions (Play next / Add to queue with toasts), useTrackDownload,
 │   │                                 #   useAsyncTask, useEditForm, useLeaveConfirm (LeaveDialog: unsaved work, 7.8),
 │   │                                 #   useCoverEditor, useCoverStorage, useSortableList,
 │   │                                 #   useSharePage (useSharedItem, useShareMeta), useSignedInRedirect (see 5.5),

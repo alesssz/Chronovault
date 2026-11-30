@@ -575,18 +575,16 @@ test.describe('touch screens', () => {
         await expect(row.getByTestId('shared-track-cover')).toBeHidden()
       }
     }
-    // The owner: a download button beside each row.
+    // The owner: nothing beside the rows.
     await page.goto(groupUrl)
-    await expect(page.getByTestId('shared-track-download')).toHaveCount(2)
     await expectWholeTitles(page)
-    // A visitor (same phone, no account): the heart to vote too, the narrowest row.
+    // A visitor (same phone, no account): the heart to vote beside each row, the narrowest one.
     const visitorContext = await browser.newContext()
     try {
       const visitor = await visitorContext.newPage()
       await visitor.goto(groupUrl)
       await waitForHydration(visitor)
       await expect(visitor.getByTestId('version-pick')).toHaveCount(2)
-      await expect(visitor.getByTestId('shared-track-download')).toHaveCount(2)
       await expectWholeTitles(visitor)
     }
     finally {

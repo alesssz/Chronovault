@@ -330,7 +330,7 @@ flowchart LR
 
 ## 7.11 Downloading a track
 
-"Download" (track menu in the library and in playlists, button on the edit page) runs entirely in the browser (`useTrackDownload`, `app/lib/tags/`): a Vercel function may not return a 50 MB file. The share pages offer the same download to visitors (`useSharedTrackDownload`, [7.14](#714-sharing)): only the first step differs.
+"Download" (track menu in the library and in playlists, button on the edit page) runs entirely in the browser (`useTrackDownload`, `app/lib/tags/`): a Vercel function may not return a 50 MB file. Only the owner downloads: the share pages offer no download ([7.14](#714-sharing)).
 
 ```mermaid
 sequenceDiagram
@@ -361,7 +361,6 @@ sequenceDiagram
 - **Synced lyrics:** in FLAC, `LYRICS` holds them as LRC text (the common convention: players that support it show them in sync) and `UNSYNCEDLYRICS` keeps the plain text; in MP3, the standard `SYLT` frame (times in ms) sits next to the plain `USLT` lyrics. Uploading such a file reads them back.
 - **The cover** is stored as WebP, which many players do not show inside a tag: it is re-encoded as JPEG for the file. A cover that cannot be read only means a file without cover, never a failed download.
 - **File name:** `Composers - Title.ext` (or `Title.ext`), with the characters Windows, macOS or Linux refuse replaced by `_`, at most 150 characters.
-- **On a share page** (only for tracks marked `downloadable`: not public, [7.14](#714-sharing)) the track data is already on the page (genre by name, the most specific one, and a signed cover URL), so only the streaming address is asked for, through the same route the page's player uses: `/api/shared/:id/playback`, or `/api/shared/playlists/:id/tracks/:trackId/playback` on a playlist. The file's type comes from `fileExtension`, the one part of the storage key the shared data carries (the key itself names the owner's account). Nothing of the owner's API is called (`/api/tracks`, `/api/genres`).
 - **Feedback:** when a download takes more than about 0.7 s, a neutral toast with a spinner shows the progress (a fast download would only flash it, which looks like an error); at the end a toast lists exactly which fields were written.
 
 ## 7.12 Storage clean-up
@@ -427,11 +426,13 @@ sequenceDiagram
 
 ## 7.14 Sharing
 
-| Visibility | Who can listen | Who can download (share pages) | Share page |
-|---|---|---|---|
-| `private` | Only the owner | Visitors of a shared playlist holding it, there only | None: the link answers `404`, exactly like a missing item |
-| `unlisted` | Anyone with the link | Anyone with the link | `noindex`: kept out of search engines |
-| `public` | Anyone with the link | Nobody (the owner from the library) | Can be indexed by search engines |
+| Visibility | Who can listen | Share page |
+|---|---|---|
+| `private` | Only the owner, and visitors of a shared playlist holding it, there only | None: the link answers `404`, exactly like a missing item |
+| `unlisted` | Anyone with the link | `noindex`: kept out of search engines |
+| `public` | Anyone with the link | Can be indexed by search engines |
+
+Whatever the visibility, a share page offers no download: only the owner, signed in, downloads files ([7.11](#711-downloading-a-track)).
 
 There is no public catalog: other people reach an item only through its link (`/t/<track id>` or `/p/<playlist id>`); ids are random UUIDs, so links cannot be guessed. The share boxes and "Copy share link" use the **saved** visibility: a change applies once saved.
 
@@ -441,7 +442,7 @@ There is no public catalog: other people reach an item only through its link (`/
 
 - **From `md`:** a band on top, centred, in two lines: the title with "WIP" beside it for a draft, then a quieter byline, composers · album · year · genre (each cut with an ellipsis, whole in its tooltip; on the title's line, the title read as one more piece of data); under it two columns, 2 : 3. On the left the cover, a square as wide as the column, and the description (About); on the right the lyrics panel, its lines centred, sized out of the row (`contain: size`) and stretched to it, so it is exactly as tall as the left column, from the cover's top to About's end, its long lyrics scrolling inside. Without lyrics, the description takes their place, as tall as the cover; with neither, one narrower centred column. The page scrolls.
 - **Where a scrollbar takes room** (Windows, Linux, a Mac set to always show scroll bars) it runs along the panel's right border: the panel draws the frame and clips to its corners, the side padding is the scrolling box's own (`*:px-…` on the panel, so the scrollbar is not 1.5 rem (30 px) inside the border with a strip of empty panel beyond), and a centred box keeps the scrollbar's room on both sides (`scrollbar-gutter: stable both-edges` in `LyricsView`), so the lines stay on the panel's middle instead of half a scrollbar to its left. The playlist page's panel is built the same way.
-- **The player** is `<SharePlayer bar>`: one row fixed at the bottom of the window, as wide as the content (play, time, waveform, duration, volume, Download; no full-screen button, since the full-screen view has this page's layout from `md` and would only open the same thing again, though the F key still opens it).
+- **The player** is `<SharePlayer bar>`: one row fixed at the bottom of the window, as wide as the content (play, time, waveform, duration, volume; no full-screen button, since the full-screen view has this page's layout from `md` and would only open the same thing again, though the F key still opens it).
 - **Below `md`** everything stacks, with the player in the page (`useMediaQuery`: the server renders that one, hidden from `md` by CSS until the bar replaces it once mounted).
 
 Loading and playing it:
@@ -472,12 +473,12 @@ The track being played is the queue's track (`displayTrack`), so a track chosen 
 Audio comes from `GET /api/shared/playlists/:id/tracks/:trackId/playback`, which signs **only tracks that belong to that shared playlist**. It reads that one file's path (`get_shared_playlist_track_audio`), and the cover route the one cover it needs (`get_shared_playlist_cover`), rather than the whole list, lyrics, synced lyrics and peaks included (up to ~11 KB per track), at every change of track.
 
 - **Only shareable fields leave the database.** Other people cannot read the `tracks` or `playlists` tables at all. The `get_shared_*` functions (security definer) return title, composers, album, year, genre name (the subgenre's when set, else the genre's), description, lyrics, peaks and duration, never the Suno prompt, the mastering status or the owner's account (checked by pgTAP tests). The storage keys of the files (`audio_path`, `cover_path`) do come back, since the server needs them to sign the files: they start with the owner's user id, and a key alone opens nothing (both stores are private, every file is reached through a signature, and a row can only name its own files, [8.5](08-data-model-and-security.md#85-security-guarantees)). Nor can the keys be listed: someone else's shared files are signed by their exact name only, so Storage's list endpoint, called with the public key, names neither a user's folder nor the ids inside it.
-- **Downloads.** Both pages offer the file with its tags, as the owner's download ([7.11](#711-downloading-a-track)): **Download** (with its icon, as on the owner's edit page) at the end of the track page's player bar (under the player, on phones), a download button on each row of a playlist. **The track's own visibility decides**, not the playlist's: an unlisted track, or a private one inside a shared playlist, can be downloaded; a **public track never**, on its page or in any playlist. The server sends the outcome (`downloadable`), never the visibility of a playlist's tracks (a column of `get_shared_playlist_tracks`, migration `20261106000000_shared_track_downloads.sql`). It is a choice of what the page offers, not a lock: the streaming address the player gets is the whole file, so a determined visitor of a public track could still save the stream (untagged). Making the item private stops new downloads like it stops listening. In the track editor the visibility cards say it (Unlisted: listen and download; Public: listen, not download), so the sharing box beside them keeps only what they do not: the Suno prompt and the mastering status are never shown.
-- **Private tracks inside a shared playlist** can be heard and downloaded through that playlist only: their own `/t/` link still answers `404`, and their audio is signed only via the playlist's id. The playlist editor warns how many private tracks are included.
+- **No downloads.** Neither page offers the file: a link is for listening. The shared API carries nothing a download would need: no file extension, and a playlist's list has neither its tracks' visibility nor their storage paths (migration `20261130000000_shared_playlist_tracks_no_downloads.sql`). It is not a lock: the streaming address the player gets is the whole file, which a determined visitor can save with the browser's developer tools (untagged) until it expires. In the track editor the visibility cards say who can listen, so the sharing box beside them keeps only what they do not: the Suno prompt and the mastering status are never shown.
+- **Private tracks inside a shared playlist** can be heard through that playlist only: their own `/t/` link still answers `404`, and their audio is signed only via the playlist's id. The playlist editor warns how many private tracks are included.
 - **Link previews.** The pages set `og:title`, `og:description`, `og:image` and `robots`. The image points to `/api/shared/…/cover`, a stable address that redirects to a fresh signed URL (previews are cached for a long time; signed URLs expire). A playlist without a custom cover uses its first track cover. An item with no cover at all, or a link no longer available, shows the Chronovault artwork (`/cover-fallback.jpg`, a static JPEG), and `og:site_name` is "Chronovault".
 - **Revoking.** Making an item private closes its page immediately (the next request answers `404`); an audio URL already handed out keeps working until it expires, at most 6 hours.
 - **The share pages' player** (`<SharePlayer>`): the public layout has no player bar, so each page brings its own controls. The lock-screen card and media keys work here too.
-  - **From `md`**, on both pages, the `bar` variant: a bar fixed at the bottom of the window, always in view, with no mini player: play, time, waveform, duration, volume (the speaker button with its popover below `lg`), then the track page's Download, or the playlist page's previous / next around play and **Full screen** at the end (the view shows the track playing large, which that page does not).
+  - **From `md`**, on both pages, the `bar` variant: a bar fixed at the bottom of the window, always in view, with no mini player: play, time, waveform, duration, volume (the speaker button with its popover below `lg`), and on the playlist page previous / next around play and **Full screen** at the end (the view shows the track playing large, which that page does not).
   - **Below `md`**, a block: the waveform with its times, and under it one symmetric row, as in the full-screen view: the volume on the left (`PlayerVolume`: mute only on touch screens; the speaker button and its popover in a mouse window narrower than `sm`), play/pause in the middle (between previous / next, on playlists), and **Full screen** on the right.
   - **Which one a page shows** is decided once it is mounted (`useMountedMediaQuery`): the server cannot know the window's width, so it renders the block, hidden from `md` by CSS, and the first client render must match that HTML.
   - **Full screen** opens the app's full-screen view (`PlayerExpanded`, mounted by the public layout with `shared`: no "Edit track", no Up next, for a track without lyrics "No lyrics" without the owner's hint to add some (`LyricsView`'s `shared`), the genre read from the shared track, and no request for the owner's genre list).
