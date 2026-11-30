@@ -139,13 +139,14 @@ async function readTags(file: File): Promise<Tags> {
     // The front cover, or the first picture when none is marked as front.
     const picture = selectCover(common.picture)
     const { lyrics, lyricsSynced } = lyricsFromTags(common.lyrics)
-    const composers = common.composer?.join(', ') || common.artist || null
+    // getArtist(): the artist credit, or the individual artists joined when a file stores only those.
+    const composers = common.composers?.join(', ') || common.getArtist() || null
     return {
       title: common.title?.trim() || null,
       composers,
       album: common.album?.trim() || null,
       year: common.year && common.year >= 1000 && common.year <= 9999 ? common.year : null,
-      genre: common.genre?.[0]?.trim() || null,
+      genre: common.genres?.[0]?.trim() || null,
       lyrics,
       lyricsSynced,
       duration: format.duration ?? null,
