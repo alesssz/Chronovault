@@ -96,30 +96,23 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
 
-### FEAT-7 Friends cannot have an account: no invitations, no listener pages
+### FEAT-7 Friends cannot join: no invitation page, no listener pages
 
 **Priority:** medium · **Kind:** accounts, sign-in · **Found:** 2026-11-30
 
-**What is wrong.** Sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)), so a friend can only be given links. The listener role is in place ([8.5](08-data-model-and-security.md#85-security-guarantees)): every new account is a listener, writes nothing and gets `403` from every route that takes a session, and the *Before User Created* hook that lets in Google accounts only exists, switched off. What is missing is the way in: nothing ties an account to a friend, a listener has no pages, and production's sign-ups and hook are off. For FEAT-4 a friend needs an account that receives what is sent to them. The owner does not know which Google account each friend uses, so the friend has to choose it.
+**What is wrong.** Sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)), so a friend can only be given links. The database and the API are in place: every new account is a listener, writes nothing and gets `403` from every route that takes a session ([8.5](08-data-model-and-security.md#85-security-guarantees)); an owner can invite a friend, a listener accept the link, and the owner approve or refuse that account ([7.20](07-data-flows.md#720-friends-and-invitations)); the *Before User Created* hook that lets in Google accounts only exists, switched off. What is missing is everything a person sees: no invitation page, no pages for a listener, no Friends page for the owner, and production's sign-ups and hook are off. For FEAT-4 a friend needs an account that receives what is sent to them.
 
 **Where.**
-- **A migration:**
-  - `friends`: owner, name (1–60), the invitation (a random code of at least 128 bits, so it cannot be guessed, valid 7 days, used once), the user who accepted it, when the owner approved that user (both empty until then), created. Only the owner reads their rows, and may change only the name; the user and the approval change only through the functions below. Its write policies ask for `private.is_owner()` like every other (`listener_role.test.sql` fails otherwise).
-  - `security definer` functions:
-    - `accept_invitation(code)`: ties the signed-in listener to that friend, **waiting for approval**, and spends the code; an unknown, expired or used code changes nothing. A friend who had already joined can be sent a new link (a new Google account, a lost one): accepting it puts the new account in place of the old one, waiting for approval again. What was sent stays, being tied to the friend, not to the account; the old account is left an empty listener.
-    - `approve_friend(id)`, `refuse_friend(id)`, the owner's own friends only: approving lets the friend reach what was sent (FEAT-4); refusing unties the account, which is left an empty listener, and the friend is back to invited, with a new link to make.
-  - pgTAP tests.
-- **Supabase settings (production):** **Allow new users to sign up** on; the hook on (Authentication → Hooks → Before User Created → Postgres, `public.hook_before_user_created`); anonymous sign-ins off. [13.4](13-deployment.md#134-after-the-first-deploy) lists these Auth settings as the ones to check after any change in the dashboard, and [13.10](13-deployment.md#1310-signing-in-with-google) is rewritten to match.
-- **Server:** the routes made for listeners (the invitation's status, then FEAT-4's `/api/shared-with-me/…`) admit them through a helper of their own beside `requireAuth`, which keeps refusing them everywhere else; `listener.spec.ts` lists those routes by name next to the public ones.
 - **App:**
-  - **`/invite/<code>`:** the invitation, by the name the owner gave the friend ("Marco, you have music waiting"), then **Continue with Google**. Back from Google, the page accepts the code and opens Shared with me.
-  - **For a listener:** a shell with **Shared with me** only: no library, upload, playlists, versions, statistics or storage. `/` leads there, so the installed app opens on it after sign-in. It says "Waiting for approval" until the owner approves, then "Nothing has been shared with you yet" until FEAT-4 sends something; an account no invitation reached (a stranger's) sees the second.
-  - **For the owner, a Friends page:**
-    - **Invite:** a name, then the link to send (Copy, or the share sheet on phones).
-    - **Per friend:** "invited", "waiting for approval" with the Google address that accepted and **Approve** / **Refuse**, or "joined" with that address; a new link at any time (replacing the account once accepted and approved); Remove.
+  - **`/invite/<code>`:** the invitation, by the name the owner gave the friend ("Marco, you have music waiting", `GET /api/invitations/:code`), then **Continue with Google**. The code has to survive the round trip through Google (in the address `/confirm` comes back to, as the requested page does today); back from Google, the page accepts it (`POST /api/invitations/:code/accept`) and opens Shared with me. An expired or spent link, and an owner's session, each get their own message.
+  - **For a listener:** a shell with **Shared with me** only: no library, upload, playlists, versions, statistics or storage, chosen by the role (`GET /api/me`). `/` leads there, so the installed app opens on it after sign-in. It says "Waiting for approval" until the owner approves, then "Nothing has been shared with you yet" until FEAT-4 sends something; an account no invitation reached (a stranger's) sees the second.
+  - **For the owner, a Friends page** (`/api/friends`):
+    - **Invite:** a name, then the link to send (Copy, or the share sheet on phones); the friend's row keeps the link to copy again until it is accepted.
+    - **Per friend:** "invited" (or "link expired"), "waiting for approval" with the Google address that accepted and **Approve** / **Refuse**, or "joined" with that address; **New link** at any time (replacing the account once accepted); Rename; Remove.
     - **A badge** on Friends in the navigation counting the friends waiting for approval, as the feedback badge counts new votes, so an acceptance is noticed without opening the page.
   - **The sign-in page:** "Sign up" leaves it, since only Google makes accounts.
-- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection) (a listener's pages), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md).
+- **Supabase settings (production), once the pages are online:** **Allow new users to sign up** on; the hook on (Authentication → Hooks → Before User Created → Postgres, `public.hook_before_user_created`); anonymous sign-ins off. [13.4](13-deployment.md#134-after-the-first-deploy) lists these Auth settings as the ones to check after any change in the dashboard, and [13.10](13-deployment.md#1310-signing-in-with-google) is rewritten to match.
+- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection) and [7.20](07-data-flows.md#720-friends-and-invitations) (the pages), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md).
 
 **Options.**
 - A) **An invitation link, accounts with Google, sign-ups open to Google only, the owner approving.**
@@ -144,10 +137,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 - **Strangers' accounts** take a row each and nothing else; DATA-2 deletes them if they ever appear.
 - **Anonymous sessions:** the TV page planned in [15.2](15-limitations-and-next-steps.md#152-next-steps) signs the TV in anonymously. Turning anonymous sign-ins on for it makes users that the trigger makes listeners and that the hook may see: that work has to let them through the hook and keep them out of DATA-2's clean-up.
 - **Security rests on the role**, since anyone with a Google account can make one: the checks that keep a write from being left open, one added later included, are in place (`listener_role.test.sql`, `listener.spec.ts`) and must keep passing.
-- **Done when:**
-  - pgTAP shows `accept_invitation` tying the user once and waiting for approval, refusing an expired or used code, and a new link replacing the account and waiting again; `approve_friend` and `refuse_friend` working on the owner's own friends only; the owner unable to set a friend's user directly; a listener unable to read `friends`;
-  - in the e2e tests, a listener accepting an invitation sees "Waiting for approval"; the owner sees the badge and the address, approves, and the listener's page becomes Shared with me; the listener sees none of the owner's pages (each leads back to Shared with me);
-  - in the e2e tests, a second account using the same link is refused, and an account the owner refuses is left with nothing.
+- **Done when,** in the e2e tests, a listener opening an invitation sees the friend's name and, once accepted, "Waiting for approval"; the owner sees the badge and the address, approves, and the listener's page becomes Shared with me; the listener sees none of the owner's pages (each leads back to Shared with me); an expired link says so. The rules underneath are tested already (`friends.test.sql`, and the invitation through the API in `listener.spec.ts`).
 
 ## Database (DATA)
 

@@ -48,6 +48,7 @@ select is(
   ),
   array[
     'feedback_seen:insert', 'feedback_seen:select', 'feedback_seen:update',
+    'friends:delete', 'friends:select',
     'genres:select',
     'playlist_tracks:delete', 'playlist_tracks:insert', 'playlist_tracks:select',
     'playlists:delete', 'playlists:insert', 'playlists:select', 'playlists:update',
@@ -68,8 +69,8 @@ select is(
       and not has_table_privilege(grantee, format('%I.%I', table_schema, table_name), privilege_type)
     order by 1
   ),
-  array['subgenres.name:authenticated:update'],
-  'one privilege on a column alone: a user renames their own subgenre, and changes nothing else of it'
+  array['friends.name:authenticated:update', 'subgenres.name:authenticated:update'],
+  'privileges on a column alone: an owner renames their friends and their own subgenres, and changes nothing else of them'
 );
 
 select is_empty(

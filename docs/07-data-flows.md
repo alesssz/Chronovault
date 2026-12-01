@@ -23,11 +23,11 @@ sequenceDiagram
 
 - **Route protection.** The `@nuxtjs/supabase` middleware sends signed-out users to `/login` and remembers the requested page in a cookie; after sign-in, `login.vue` and `confirm.vue` go back there (`useSignedInRedirect`, built on `useSupabaseCookieRedirect`; a saved path that matches no page, such as a stale `/sw.js`, falls back to the library). Public pages (`/t/*`, `/p/*`) are excluded, and so is `/reset-password`, which gets its session from the email's link.
 - **Sign-up.** Locally, email confirmation is off: the account is usable immediately. In production Supabase sends a confirmation link pointing to `/confirm`, where the session is created and the user is redirected. For a personal deployment you can disable sign-ups altogether ([13.4](13-deployment.md#134-after-the-first-deploy)).
-- **Owners and listeners.** Every new account is a **listener**: the database gives it a profile with that role as the user is made (`profiles`, [8.5](08-data-model-and-security.md#85-security-guarantees)), and only an owner uses the routes that take a session or writes anything. The accounts made before the role existed are owners; a listener has no pages of their own yet, so one would see the library's, which the server refuses to fill. Supabase's *Before User Created* hook (`hook_before_user_created`, off until switched on) would let in new accounts from Google only.
+- **Owners and listeners.** Every new account is a **listener**: the database gives it a profile with that role as the user is made (`profiles`, [8.5](08-data-model-and-security.md#85-security-guarantees)), and only an owner uses the routes that take a session or writes anything. The accounts made before the role existed are owners. A listener becomes a friend of an owner through an invitation ([7.20](#720-friends-and-invitations)); they have no pages of their own yet, so one would see the library's, which the server refuses to fill. Supabase's *Before User Created* hook (`hook_before_user_created`, off until switched on) would let in new accounts from Google only.
 - **Google.** Where `runtimeConfig.public.googleSignIn` is on, `login.vue` shows "Continue with Google": `signInWithOAuth` sends the browser to Supabase Auth, then to Google's consent screen, and back to `/confirm` with a one-time `code` that the Supabase client exchanges for the session (PKCE: the verifier waits in a cookie). The requested page, saved in its own cookie, survives the round trip. Supabase gives a Google account whose verified email is already a confirmed user's the same account, as a second identity; any other Google account would be a new account, which closed sign-ups refuse: Supabase comes back to `/confirm` with `error_code=signup_disabled`, and the page says so instead of waiting for a session (any other error in the address, an expired confirmation link included, shows its description).
 - **Forgotten password.** "Forgot password?" (`login.vue`) calls `resetPasswordForEmail` with `/reset-password` as the address to come back to; Supabase answers the same whether the address has an account or not. The email (`supabase/templates/recovery.html`) links to that page with a one-time `token_hash`, which `reset-password.vue` verifies (`verifyOtp`, type `recovery`): that signs the user in, in whichever browser opened the link, and the token leaves the address bar. The new password is saved with `updateUser`, then the library opens. **Only a session the link just opened gets the form** (`app/lib/reset-session.ts`): the token's `amr` claim says how and when the session began (`otp` for the email's `token_hash`, `recovery` for a `code`, `password` after signing in), kept across refreshes, and the form needs one of the first two less than 10 minutes old. A session signed in with the password gets "Email me a link" instead, which sends the same email to the account's address: someone holding a signed-in browser cannot turn it into a password of their own. Supabase's default email would go through its own `/verify` and come back with a `code` that only the browser that asked can exchange; the page still accepts it (the Supabase client exchanges it at start-up). A used, expired or missing token shows "This link no longer works" with a way to ask for a new one.
 - **Sign-out** (`AppHeader.vue`): stops the player (no audio for a signed-out user), clears the session, goes to `/login`.
-- **Server side** (`server/utils/auth.ts`): `requireAuth(event)` returns `{ userId, db }`, where `db` is a Supabase client carrying the user's JWT. No session, a token that does not verify and a session revoked elsewhere (its refresh refused) are all `401` with the same message; only Auth being unreachable is `503`. It then reads the user's role from `profiles` (`profiles.repository.ts`) and answers `403` to anyone but an owner, a user without a profile included: every route that takes a session is the owner's unless it admits listeners on purpose, so a route added later cannot forget the check. RLS refuses a listener's writes underneath, but the audio storage (R2) does not know Supabase's users: there the route is the only check. It reads the claims itself rather than through `serverSupabaseUser`, which turns any failure into a `500` carrying the auth library's message. Public routes use `visitorClient(event)`: the visitor's session if any, otherwise the anonymous role.
+- **Server side** (`server/utils/auth.ts`): `requireAuth(event)` returns `{ userId, db }`, where `db` is a Supabase client carrying the user's JWT. No session, a token that does not verify and a session revoked elsewhere (its refresh refused) are all `401` with the same message; only Auth being unreachable is `503`. It then reads the user's role from `profiles` (`profiles.repository.ts`) and answers `403` to anyone but an owner, a user without a profile included: every route that takes a session is the owner's unless it admits listeners on purpose, so a route added later cannot forget the check. RLS refuses a listener's writes underneath, but the audio storage (R2) does not know Supabase's users: there the route is the only check. The few routes made for listeners too (`/api/me`, accepting an invitation) use `requireSession(event)` instead, which does the same but gives the role rather than refusing a listener; `listener.spec.ts` names them. It reads the claims itself rather than through `serverSupabaseUser`, which turns any failure into a `500` carrying the auth library's message. Public routes use `visitorClient(event)`: the visitor's session if any, otherwise the anonymous role.
 
 ## 7.2 Loading the library
 
@@ -644,6 +644,40 @@ sequenceDiagram
 | No answer to trust (`500`) | Both files are kept, as on upload (7.3): the row may name either; the unused one is an orphan for the Storage dialog (7.12) |
 | Deleting the old file fails | The replace stands; the old file is an orphan, shown in the Storage dialog (7.12) |
 | Browser closed between the upload and the swap | The new file stays in R2 unused: an orphan |
+
+
+## 7.20 Friends and invitations
+
+An owner gives a friend an account without knowing which Google account they use: the friend picks it, and the owner approves it. The server and the database are in place; the pages (the invitation page, the listener's Shared with me, the owner's Friends page) are not yet, and production's sign-ups and *Before User Created* hook are still off ([13.4](13-deployment.md#134-after-the-first-deploy)), so for now this runs through the API only.
+
+```mermaid
+sequenceDiagram
+  participant O as Owner
+  participant N as Nuxt API
+  participant D as Postgres
+  participant F as Friend
+  O->>N: POST /api/friends {name}
+  N->>D: invite_friend(name): 128 random bits, 7 days
+  N-->>O: 201 Friend {invitationCode, …}
+  O-->>F: the link /invite/<code>, by any channel
+  F->>N: GET /api/invitations/:code (no session)
+  N->>D: get_invitation(code)
+  N-->>F: {name}, or 404 (unknown, expired, spent)
+  Note over F: signs in with Google: a new account is a listener (7.1)
+  F->>N: POST /api/invitations/:code/accept
+  N->>D: accept_invitation(code): ties the account, copies its address, spends the code
+  N-->>F: 204 · GET /api/me → friendships [{name, approved: false}]
+  O->>N: GET /api/friends → status "waiting", accountEmail
+  O->>N: POST /api/friends/:id/approve (or /refuse)
+  N->>D: approve_friend · refuse_friend (the owner's own friends only)
+  N-->>O: Friend "joined" (or "invited" again, the account untied)
+```
+
+- **Statuses** (`server/mappers/friend.ts`): `invited` (no account; `invitationExpiresAt` says until when the link works, null once there is none), `waiting` (an account accepted, its address in `accountEmail`) and `joined` (the owner approved it). What an approved friend reaches comes with sharing to accounts, not built yet.
+- **The code** is made by the database (`invite_friend`, `renew_invitation`) and stored as it is: the owner reads it in `invitationCode` and can copy the link again until it is accepted, which spends it. A hash would have made a lost link a new link, and protected little: whoever reads a code still waits for the owner's approval. **A new link** (`POST /api/friends/:id/invitation`) replaces an unspent one, for an expired link or a friend with a new Google account. A joined friend keeps their account until the new link is accepted: by the same account, the approval stays; by another, it takes the old one's place and waits again, the old account left a listener with nothing.
+- **One acceptance per link.** The function locks the friend's row and spends the code, so a second account on the same link gets `404`, as for an unknown or expired code: the invitation page tells none apart. An owner cannot accept (`403`), and an account that is already another friend of the same owner gets `409`.
+- **The owner's checks** (`server/services/friends.service.ts`): the service reads the friend first, to answer `404` for another owner's friend and `409` with a reason (approving before anyone accepted, refusing an account already approved), then calls the function, which holds the same rules.
+- **What the listener learns** (`GET /api/me`): their role and, per owner who invited them, the name that owner gave them and whether they approved; never the owner's friends, nor any `friends` row (RLS gives a listener none).
 
 ---
 

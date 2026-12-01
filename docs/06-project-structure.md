@@ -99,21 +99,21 @@ Chronovault/
 │   └── utils/                        # errors (human-readable messages) · clipboard · visibility (labels, icons) · playlist-purpose
 ├── server/                           # Backend (Nitro)
 │   ├── api/                          # HTTP routes (see section 9)
-│   ├── services/                     # tracks · genres · playlists · sharing · storage-cleanup · covers · analytics (+ analytics-demo)
+│   ├── services/                     # tracks · genres · playlists · sharing · friends (invitations, approval) · storage-cleanup · covers · analytics (+ analytics-demo)
 │   │                                 #   · plays (Statistics) · feedback (plays, votes, new feedback)
 │   │                                 #   · playback (streaming addresses, cover file removal)
-│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
+│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role) · friends (friends, invitations, friendships) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
 │   │                                 #   · pages (readAllPages: lists past PostgREST's 1000 rows)
-│   ├── mappers/                      # track.ts · playlist.ts (rows ↔ domain types) · cover-urls.ts (cacheable cover addresses)
+│   ├── mappers/                      # track.ts · playlist.ts · friend.ts (rows ↔ domain types) · cover-urls.ts (cacheable cover addresses)
 │   ├── plugins/                      # content-security-policy.ts (the pages' CSP and its nonce, 8.5)
 │   ├── dev/stale-service-worker.ts   # development only: a /sw.js that unregisters a production service worker left on the port
-│   └── utils/                        # auth (requireAuth, visitorClient) · cron-auth (Vercel Cron's secret) · validation · errors · audio-storage · covers (cache headers) · web-analytics (data source)
+│   └── utils/                        # auth (requireAuth, requireSession, visitorClient) · cron-auth (Vercel Cron's secret) · validation · errors · audio-storage · covers (cache headers) · web-analytics (data source)
 │                                     #   · storage-cleanup (the orphans' minimum age, from the runtime config)
 │                                     #   · content-security-policy (the policy, built from the runtime config)
 ├── shared/                           # Pure code used by client and server
 │   ├── brand.ts                      # Name, tagline, colours, fallback cover, the mark's geometry (5.6)
-│   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts (Zod)
-│   ├── types/                        # track.ts · playlist.ts · storage.ts · analytics.ts · database.types.ts (generated)
+│   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts · friend.ts (Zod)
+│   ├── types/                        # track.ts · playlist.ts · friend.ts (accounts, friends, invitations) · storage.ts · analytics.ts · database.types.ts (generated)
 │   └── utils/                        # lyrics (LRC) · peaks · storage-paths · audio-files · time · text · numbers · arrays
 │                                     #   · metadata-import (columns, cells, matching by title: 7.18)
 ├── supabase/
@@ -121,7 +121,7 @@ Chronovault/
 │   ├── migrations/                   # Versioned schema (section 8.2)
 │   ├── seed.sql                      # Local demo user
 │   ├── templates/recovery.html       # The reset email (also pasted into the Supabase project, 13.4)
-│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres)
+│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · friends.test.sql (invitations, approval) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres)
 ├── test/
 │   ├── unit/                         # Vitest in Node: app/, server/, shared/, scripts/, config/ (nuxt.config.ts, brand checks, pnpm and Node versions of the Dockerfile)
 │   ├── nuxt/                         # Vitest in a Nuxt environment: components and composables

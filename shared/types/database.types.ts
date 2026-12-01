@@ -43,6 +43,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"friends": {
+                  Row: {
+                    "account_email": string | null,"approved_at": string | null,"created_at": string,"id": string,"invite_code": string | null,"invite_expires_at": string | null,"name": string,"owner_id": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_email"?: string | null,"approved_at"?: string | null,"created_at"?: string,"id"?: string,"invite_code"?: string | null,"invite_expires_at"?: string | null,"name": string,"owner_id": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "account_email"?: string | null,"approved_at"?: string | null,"created_at"?: string,"id"?: string,"invite_code"?: string | null,"invite_expires_at"?: string | null,"name"?: string,"owner_id"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"genres": {
                   Row: {
                     "created_at": string,"id": string,"name": string
@@ -209,14 +223,30 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "append_playlist_tracks":
+            "accept_invitation":
+{ Args: { "p_code": string }; Returns: undefined
+                           },
+"append_playlist_tracks":
 { Args: { "p_playlist_id": string,"p_track_ids": (string)[] }; Returns: undefined
+                           },
+"approve_friend":
+{ Args: { "p_friend_id": string }; Returns: undefined
                            },
 "cast_version_vote":
 { Args: { "p_comment": string,"p_name": string,"p_playlist_id": string,"p_track_id": string,"p_voter_id": string }; Returns: undefined
                            },
 "check_version_voting":
 { Args: { "p_playlist_id": string,"p_voter_id": string }; Returns: undefined
+                           },
+"get_friendships":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "approved": boolean,"name": string
+            }[]
+                           },
+"get_invitation":
+{ Args: { "p_code": string }; Returns: {
+              "name": string
+            }[]
                            },
 "get_shared_playlist":
 { Args: { "p_playlist_id": string }; Returns: {
@@ -247,8 +277,17 @@ isOneToOne: false
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
                            },
+"invite_friend":
+{ Args: { "p_name": string }; Returns: string
+                           },
 "record_play":
 { Args: { "p_completed": boolean,"p_listener_id": string,"p_playlist_id": string,"p_track_id": string }; Returns: undefined
+                           },
+"refuse_friend":
+{ Args: { "p_friend_id": string }; Returns: undefined
+                           },
+"renew_invitation":
+{ Args: { "p_friend_id": string }; Returns: undefined
                            },
 "set_playlist_tracks":
 { Args: { "p_playlist_id": string,"p_track_ids": (string)[] }; Returns: undefined

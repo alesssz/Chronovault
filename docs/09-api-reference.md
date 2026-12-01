@@ -1,6 +1,6 @@
 # 9. API reference
 
-All routes live in `server/api/`. **Auth:** every route requires a session cookie of an **owner** (`401` without one, also for a token that does not verify; `403` for a listener's, [8.5](08-data-model-and-security.md#85-security-guarantees); `503` if Auth cannot be reached to check it), except `/api/health`, `/api/keepalive` (Vercel Cron's secret instead, [13.7](13-deployment.md#137-keeping-supabase-awake)), `/api/plays`, `/api/shared/**` and `/api/stream` (its signed address is the permission: a cast device has no session). **Errors:** JSON `{ statusCode, message }`; validation errors are `400` with per-field `data.issues` (a NUL character, U+0000, in any text is one of them: Postgres cannot store it); a malformed id in the path, invalid JSON and the services' own refusals are `400` with a message only; an item that is missing, private or someone else's is always `404`; the anonymous writes past their caps are `429` (`Limit reached`). Every answer is `Cache-Control: no-store`, except the covers (below). Types: `shared/types/*.ts`; request bodies: `shared/schemas/*.ts`.
+All routes live in `server/api/`. **Auth:** every route requires a session cookie of an **owner** (`401` without one, also for a token that does not verify; `403` for a listener's, [8.5](08-data-model-and-security.md#85-security-guarantees); `503` if Auth cannot be reached to check it), except `/api/health`, `/api/keepalive` (Vercel Cron's secret instead, [13.7](13-deployment.md#137-keeping-supabase-awake)), `/api/plays`, `/api/shared/**`, `GET /api/invitations/:code` (the link's code is the permission) and `/api/stream` (its signed address is the permission: a cast device has no session). `/api/me` and `POST /api/invitations/:code/accept` take any session, a listener's too. **Errors:** JSON `{ statusCode, message }`; validation errors are `400` with per-field `data.issues` (a NUL character, U+0000, in any text is one of them: Postgres cannot store it); a malformed id in the path, invalid JSON and the services' own refusals are `400` with a message only; an item that is missing, private or someone else's is always `404`; the anonymous writes past their caps are `429` (`Limit reached`). Every answer is `Cache-Control: no-store`, except the covers (below). Types: `shared/types/*.ts`; request bodies: `shared/schemas/*.ts`.
 
 **Tracks, genres and subgenres**
 
@@ -48,6 +48,28 @@ The addresses come ready-made in `coverUrl` and `mosaic` of the track and playli
 | `GET` | `/api/playlists/:id/feedback` | | `VersionFeedback`: voting open, votes and plays per version, comments; `404` unless a group of versions |
 | `POST` | `/api/playlists/:id/feedback/seen` | `{ at? }` (the `asOf` of the feedback on screen) | `204`: the group's feedback up to `at` is no longer new (never beyond now, never back); `404` unless the user's |
 | `GET` | `/api/feedback/unseen` | | `UnseenFeedback`: new votes in total and per group, since the owner's last visit to each |
+
+**Friends** ([7.20](07-data-flows.md#720-friends-and-invitations)): the owner's
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| `GET` | `/api/friends` | | `Friend[]`, newest first: `status` `invited` · `waiting` · `joined`, the address of the account that accepted, the code of the link waiting to be accepted (`invitationCode`) and until when it works |
+| `POST` | `/api/friends` | `{ name }` (1–60) | `201 Friend`: the link is `/invite/<invitationCode>`, valid 7 days |
+| `PATCH` | `/api/friends/:id` | `{ name }` | `Friend` |
+| `DELETE` | `/api/friends/:id` | | `204`; the account that joined, if any, is left a listener with nothing |
+| `POST` | `/api/friends/:id/invitation` | | `Friend` with a new link, replacing any unspent one; a joined friend keeps their account until it is accepted |
+| `POST` | `/api/friends/:id/approve` | | `Friend` `joined`; `409` while nobody has accepted the link |
+| `POST` | `/api/friends/:id/refuse` | | `Friend` `invited` again, the account untied (a new link is needed); `409` while nobody has accepted, or once approved |
+
+Each answers `404` for another owner's friend.
+
+**Accounts and invitations** (any session; the invitation itself without one)
+
+| Method | Path | Response |
+|---|---|---|
+| `GET` | `/api/me` | `Account { role, friendships }`: `owner` or `listener`, and for a listener each owner's name for them and whether that owner approved them |
+| `GET` | `/api/invitations/:code` | `Invitation { name }` (public); `404` for an unknown, expired or spent code alike, `400` for one that is not 32 hex characters |
+| `POST` | `/api/invitations/:code/accept` | `204`: the signed-in listener's account is tied to the friend, waiting for approval, and the code spent; `401` without a session, `403` for an owner, `404` unknown, expired or spent, `409` an account already another friend of the same owner |
 
 **Statistics**
 

@@ -1,12 +1,13 @@
 /**
- * requireAuth (server/utils/auth.ts): a verified session gives its user when they are an owner;
- * a listener, or a user without a profile, is a 403; no session, a token that cannot be verified
+ * requireAuth and requireSession (server/utils/auth.ts): a verified session gives its user, to
+ * requireAuth when they are an owner (a listener, or a user without a profile, is a 403), to
+ * requireSession with their role whatever it is; no session, a token that cannot be verified
  * or a refresh Auth refused are a 401 that reveals nothing; only Auth being unreachable is a 503.
  */
 import { AuthInvalidJwtError, AuthRetryableFetchError, AuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { requireAuth } from '~~/server/utils/auth'
+import { requireAuth, requireSession } from '~~/server/utils/auth'
 
 /** What the mocked client's getClaims() answers next. */
 let claimsResult: { data: { claims: { sub: string } } | null, error: AuthError | null }
@@ -85,5 +86,31 @@ describe('requireAuth', () => {
     claimsResult = { data: null, error: new AuthRetryableFetchError('fetch failed', 0) }
     expect(await failure()).toMatchObject({ statusCode: 503, message: 'Sign-in could not be checked' })
     expect(log).toHaveBeenCalledWith('[auth.claims]', claimsResult.error)
+  })
+})
+
+describe('requireSession', () => {
+  beforeEach(() => {
+    claimsResult = { data: { claims: { sub: 'user-1' } }, error: null }
+  })
+
+  it('gives an owner with their role', async () => {
+    profileResult = { data: { role: 'owner' }, error: null }
+    expect(await requireSession(event)).toMatchObject({ userId: 'user-1', role: 'owner' })
+  })
+
+  it('gives a listener too, with their role', async () => {
+    profileResult = { data: { role: 'listener' }, error: null }
+    expect(await requireSession(event)).toMatchObject({ userId: 'user-1', role: 'listener' })
+  })
+
+  it('counts a user without a profile as a listener', async () => {
+    profileResult = { data: null, error: null }
+    expect((await requireSession(event)).role).toBe('listener')
+  })
+
+  it('answers 401 without a session', async () => {
+    claimsResult = { data: null, error: new AuthSessionMissingError() }
+    await expect(requireSession(event)).rejects.toMatchObject({ statusCode: 401 })
   })
 })
