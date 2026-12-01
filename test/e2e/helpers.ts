@@ -3,6 +3,7 @@
  * uploads (one through the page, or hundreds straight through the API for a
  * large library), and waiting for a save to really reach the server.
  */
+import { randomBytes } from 'node:crypto'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Shape of a generated WAV (defaults: 3 s, 8 kHz, mono, 16-bit). */
@@ -63,7 +64,8 @@ export const TINY_PNG = Buffer.from(
 
 /** A short unique suffix for titles and emails, so tests never collide. */
 export function uniqueId(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  // Not Math.random: CodeQL fails the pull request when it reaches an account's email.
+  return `${Date.now().toString(36)}${randomBytes(2).toString('hex')}`
 }
 
 /**
