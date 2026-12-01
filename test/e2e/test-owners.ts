@@ -15,6 +15,7 @@
 import { runSql } from './local-db'
 
 const INSTALL_SQL = `
+set client_min_messages = warning;
 create schema if not exists e2e;
 
 create or replace function e2e.make_owner()

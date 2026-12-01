@@ -24,10 +24,11 @@ select is(
     order by 1
   ),
   array[
-    'cast_version_vote', 'get_shared_playlist', 'get_shared_playlist_cover', 'get_shared_playlist_track_audio',
-    'get_shared_playlist_tracks', 'get_shared_track', 'get_version_vote', 'record_play', 'withdraw_version_vote'
+    'cast_version_vote', 'get_invitation', 'get_shared_playlist', 'get_shared_playlist_cover',
+    'get_shared_playlist_track_audio', 'get_shared_playlist_tracks', 'get_shared_track', 'get_version_vote',
+    'record_play', 'withdraw_version_vote'
   ],
-  'anonymous visitors can call exactly the sharing, plays and votes functions'
+  'anonymous visitors can call exactly the sharing, plays and votes functions, and read an invitation'
 );
 
 select is(
@@ -38,11 +39,12 @@ select is(
     order by 1
   ),
   array[
-    'append_playlist_tracks', 'cast_version_vote', 'get_shared_playlist', 'get_shared_playlist_cover',
-    'get_shared_playlist_track_audio', 'get_shared_playlist_tracks', 'get_shared_track', 'get_version_vote',
-    'record_play', 'set_playlist_tracks', 'withdraw_version_vote'
+    'accept_invitation', 'append_playlist_tracks', 'approve_friend', 'cast_version_vote', 'get_friendships',
+    'get_invitation', 'get_shared_playlist', 'get_shared_playlist_cover', 'get_shared_playlist_track_audio',
+    'get_shared_playlist_tracks', 'get_shared_track', 'get_version_vote', 'invite_friend', 'record_play',
+    'refuse_friend', 'renew_invitation', 'set_playlist_tracks', 'withdraw_version_vote'
   ],
-  'signed-in users can call the same, plus set_playlist_tracks and append_playlist_tracks'
+  'signed-in users can call the same, plus the playlist writes and the friends functions (each checks the role)'
 );
 
 -- -----------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import { createError, getQuery, getRouterParam, readBody, type H3Event } from 'h3'
 import { z } from 'zod'
+import { invitationCodeSchema } from '~~/shared/schemas/friend'
 
 /**
  * Request validation helpers for API routes (auto-imported by Nitro).
@@ -18,6 +19,15 @@ export function requireUuidParam(event: H3Event, name = 'id'): string {
   const parsed = uuidSchema.safeParse(getRouterParam(event, name))
   if (!parsed.success) {
     throw createError({ statusCode: 400, statusMessage: 'Bad Request', message: `Invalid "${name}" parameter` })
+  }
+  return parsed.data
+}
+
+/** Reads the `code` route parameter of an invitation, otherwise responds with 400 (no round trip for a malformed one). */
+export function requireInvitationCode(event: H3Event): string {
+  const parsed = invitationCodeSchema.safeParse(getRouterParam(event, 'code'))
+  if (!parsed.success) {
+    throw createError({ statusCode: 400, statusMessage: 'Bad Request', message: 'Invalid "code" parameter' })
   }
   return parsed.data
 }

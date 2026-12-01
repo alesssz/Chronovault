@@ -7,6 +7,7 @@ import { trackCreateSchema, trackMetadataSchema, trackUpdateSchema } from '~~/sh
 import { playlistCreateSchema, playlistListQuerySchema, playlistTracksSchema, playlistUpdateSchema } from '~~/shared/schemas/playlist'
 import { analyticsQuerySchema } from '~~/shared/schemas/analytics'
 import { playRecordSchema, versionVoteSchema, voterQuerySchema } from '~~/shared/schemas/feedback'
+import { friendNameSchema, invitationCodeSchema } from '~~/shared/schemas/friend'
 
 /** A valid edit form, with spaces and empty texts the schema must normalize. */
 const validMetadata = {
@@ -191,5 +192,21 @@ describe('feedback schemas', () => {
   it('whose vote: a browser id', () => {
     expect(voterQuerySchema.safeParse({ voter: BROWSER }).success).toBe(true)
     expect(voterQuerySchema.safeParse({ voter: 'me' }).success).toBe(false)
+  })
+})
+
+describe('friend schemas', () => {
+  it('a friend\'s name: trimmed, required, at most 60 characters', () => {
+    expect(friendNameSchema.parse({ name: '  Marco ' })).toEqual({ name: 'Marco' })
+    expect(friendNameSchema.safeParse({ name: '   ' }).success).toBe(false)
+    expect(friendNameSchema.safeParse({ name: 'x'.repeat(61) }).success).toBe(false)
+    expect(friendNameSchema.safeParse({ name: 'x'.repeat(60) }).success).toBe(true)
+  })
+
+  it('an invitation code: 32 lowercase hex characters', () => {
+    expect(invitationCodeSchema.safeParse('0123456789abcdef0123456789abcdef').success).toBe(true)
+    expect(invitationCodeSchema.safeParse('0123456789ABCDEF0123456789ABCDEF').success).toBe(false)
+    expect(invitationCodeSchema.safeParse('0123456789abcdef').success).toBe(false)
+    expect(invitationCodeSchema.safeParse('11111111-1111-4111-8111-111111111111').success).toBe(false)
   })
 })
