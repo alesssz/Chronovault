@@ -20,6 +20,10 @@ insert into auth.users (id, instance_id, aud, role, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'a@test.local'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'b@test.local');
 
+-- Owners of their libraries: a new user starts as a listener (…_listener_role.sql).
+update public.profiles set role = 'owner'
+where user_id in (select id from auth.users where email like '%@test.local');
+
 insert into public.subgenres (id, user_id, genre_id, name) values
   ('ea111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
    (select id from public.genres where name = 'Metal'), 'Mountain Doom');

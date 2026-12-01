@@ -66,16 +66,22 @@ export function uniqueId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }
 
-/** Signs up a new user (email confirmation is disabled locally). */
-export async function signUp(page: Page): Promise<string> {
+/**
+ * Signs up a new user (email confirmation is disabled locally): an owner, waiting for the
+ * library, or with `listener` a listener, once signed in. Every new account is a listener; the
+ * owners are the run's own doing (test-owners.ts), by address.
+ */
+export async function signUp(page: Page, { listener = false }: { listener?: boolean } = {}): Promise<string> {
   // A throwaway account, unique per test, at the domain test-accounts.ts deletes after the run.
-  const email = `e2e-${uniqueId()}@chronovault.test`
+  const email = `e2e-${listener ? 'listener-' : ''}${uniqueId()}@chronovault.test`
   await page.goto('/login')
   await page.getByRole('button', { name: 'Sign up' }).click()
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
   await page.locator('input[name="password"]').fill('password-e2e-123')
   await page.getByRole('button', { name: 'Sign up' }).click()
-  await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
+  // A listener has no library to wait for.
+  if (listener) await page.waitForURL(url => url.pathname !== '/login')
+  else await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
   return email
 }
 

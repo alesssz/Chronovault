@@ -117,6 +117,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"role": Database["public"]['Enums']["account_role"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"role"?: Database["public"]['Enums']["account_role"],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"role"?: Database["public"]['Enums']["account_role"],"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"subgenres": {
                   Row: {
                     "created_at": string,"genre_id": string,"id": string,"name": string,"user_id": string | null
@@ -230,6 +244,9 @@ isOneToOne: false
               "comment": string,"is_owner": boolean,"name": string,"open": boolean,"track_id": string
             }[]
                            },
+"hook_before_user_created":
+{ Args: { "event": Json }; Returns: Json
+                           },
 "record_play":
 { Args: { "p_completed": boolean,"p_listener_id": string,"p_playlist_id": string,"p_track_id": string }; Returns: undefined
                            },
@@ -247,7 +264,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "listener_kind": "visitor"|"owner","playlist_purpose": "playlist"|"versions","track_status": "draft"|"final","track_visibility": "private"|"unlisted"|"public"
+            "account_role": "owner"|"listener","listener_kind": "visitor"|"owner","playlist_purpose": "playlist"|"versions","track_status": "draft"|"final","track_visibility": "private"|"unlisted"|"public"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -367,7 +384,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "listener_kind": ["visitor", "owner"],"playlist_purpose": ["playlist", "versions"],"track_status": ["draft", "final"],"track_visibility": ["private", "unlisted", "public"]
+            "account_role": ["owner", "listener"],"listener_kind": ["visitor", "owner"],"playlist_purpose": ["playlist", "versions"],"track_status": ["draft", "final"],"track_visibility": ["private", "unlisted", "public"]
           }
         }
 } as const

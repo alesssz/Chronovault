@@ -4,6 +4,7 @@
 
 ```mermaid
 erDiagram
+  AUTH_USERS ||--|| PROFILES : "has (role)"
   AUTH_USERS ||--o{ TRACKS : owns
   GENRES ||--o{ SUBGENRES : contains
   AUTH_USERS ||--o{ SUBGENRES : "creates (custom)"
@@ -18,6 +19,11 @@ erDiagram
   PLAYLISTS ||--o| FEEDBACK_SEEN : "last visit"
   TRACKS ||--o{ VERSION_VOTES : "is picked"
 
+  PROFILES {
+    uuid user_id PK, FK "cascade"
+    enum role "owner | listener (new: listener)"
+    timestamptz created_at
+  }
   TRACKS {
     uuid id PK
     uuid user_id FK
@@ -100,7 +106,7 @@ erDiagram
   }
 ```
 
-Constraints worth knowing: file paths are exactly the ones the app builds (`<owner>/<track id>.<ext>`, `<owner>/<track id>.webp`, `<owner>/playlists/<playlist id>.webp`); `peaks`, `lyrics_synced` and `mime_type` hold what the API takes and nothing more (at most 1000 peaks of 0..1; at most 2000 lines of `time`, `text` up to 500 characters and an optional `section`; `audio/…` up to 100 characters); the owner of a track or playlist can never change (trigger); a track appears at most once per playlist; a listener counts once per track, context and day; a browser has one vote per group; deleting a user deletes everything they own.
+Constraints worth knowing: file paths are exactly the ones the app builds (`<owner>/<track id>.<ext>`, `<owner>/<track id>.webp`, `<owner>/playlists/<playlist id>.webp`); `peaks`, `lyrics_synced` and `mime_type` hold what the API takes and nothing more (at most 1000 peaks of 0..1; at most 2000 lines of `time`, `text` up to 500 characters and an optional `section`; `audio/…` up to 100 characters); the owner of a track or playlist can never change (trigger); a track appears at most once per playlist; a listener counts once per track, context and day; a browser has one vote per group; every user has a profile, made by the database as a listener, which nobody writes but the migrations; deleting a user deletes everything they own.
 
 ## 8.2 Migrations
 
@@ -136,6 +142,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 | `20261125000000_storage_writes_and_track_limits.sql` | **Storage writes: covers only, under the names rows point to.** The write policies drop the `audio` bucket (unused online; locally the app reaches it with the S3 endpoint's keys, which pass no policy), and a cover is stored only as `<user_id>/<uuid>.webp` or `<user_id>/playlists/<uuid>.webp` (deleting stays open to the whole own folder); the `covers` bucket takes WebP only, up to 3 MB (a PNG, from a browser that cannot encode WebP, fits too). **A track's JSON and MIME type** get the API's own limits as check constraints (`tracks_peaks_shape`, `tracks_lyrics_synced_shape`, `tracks_mime_type_audio`), so a row written straight through the Data API cannot hold megabytes of waveform or lyrics |
 | `20261126000000_default_privileges.sql` | **A new table, sequence or function grants nothing by itself**: the migrations' role (`postgres`) no longer gives `anon` and `authenticated` every privilege on new tables and sequences of `public` and `execute` on new functions, nor `execute` to PUBLIC on any new function; each object gets only the grants its migration writes. `plays_id_seq`, which the old default had opened to both roles, is revoked from them (only `record_play` writes plays, as its owner) |
 | `20261130000000_shared_playlist_tracks_no_downloads.sql` | `get_shared_playlist_tracks` no longer returns each track's `visibility` and `audio_path`: share pages offer no download, which alone needed them. A shared playlist's audio is still signed through `get_shared_playlist_track_audio` |
+| `20261130120000_listener_role.sql` | **Owners and listeners.** New type `account_role` and table `profiles` (one row per user, RLS: read one's own, no writes), made by a trigger on `auth.users` as `listener`; every account existing then becomes an `owner`. `private.is_owner()` joins every insert, update and delete policy of `public` and `storage.objects`, each otherwise unchanged. `hook_before_user_created`, Supabase Auth's *Before User Created* hook (new accounts from Google only), callable by `supabase_auth_admin` alone and doing nothing until switched on |
 
 ## 8.3 Database functions
 
@@ -152,6 +159,9 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 | `private.check_track_genre()` | trigger, invoker | Before a track is created or its genre or subgenre changed: the subgenre must be one of the track's genre, built-in or the track owner's own (none without a genre), any other id answering like a missing one (`23503`, 400) |
 | `private.check_subgenre_name()` | trigger, invoker | Before a custom subgenre is created or renamed: its name may not be a genre's ("Jazz is a genre, not a subgenre") nor a built-in subgenre's ("Thrash Metal belongs to Metal"; under its own genre, the built-in one is the one to use), `23514` (400; the API checks first and answers `409` with the reason) |
 | `private.owns_playlist(id)` | invoker | RLS helper for `playlist_tracks`, `version_votes` and `feedback_seen`; also the ownership check of `set_playlist_tracks` and `append_playlist_tracks` |
+| `private.is_owner()` | invoker | RLS helper of every write policy (`public` and Storage): the signed-in user's profile says `owner` |
+| `private.create_profile()` | trigger, definer | After a user is created (`auth.users`), whoever creates them: their profile, as a listener. Definer, since Supabase Auth's own role may not write `public` |
+| `hook_before_user_created(event)` | invoker | Supabase Auth's *Before User Created* hook, callable by `supabase_auth_admin` only: a new account from Google passes (`{}`), any other is refused (`403`, "New accounts are made with Google only."). It never runs for an existing user, and does nothing until switched on (Authentication → Hooks). It writes nothing: a table it touched would need a grant and a policy for `supabase_auth_admin`, and a hook that fails refuses every sign-up |
 | `record_play(track, playlist, listener, completed)` | definer | Counts a play where the caller can listen (shared track page, shared playlist containing it, own track); the owner, recognised by the session, gets `owner` plays; at most 100 different visitors per track and day (`53400` → `429`) |
 | `cast_version_vote(group, track, voter, name, comment)` · `withdraw_version_vote(group, voter)` | definer | A visitor's pick in a shared group of versions: the version must belong to it; `403` for the owner, `409` once a version is final, `429` for a new voter in a group that has 50 votes already |
 | `get_version_vote(group, voter)` | definer | Voting open, whether the caller owns the group, and this browser's own pick (never anyone else's) |
@@ -162,6 +172,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 
 - a function meant for the API stays in `public`, granted to the roles that need it (`get_shared_*`, plays, votes: both roles; `set_playlist_tracks` and `append_playlist_tracks`: `authenticated`);
 - an internal helper of other functions stays in `public` but is revoked from `anon` and `authenticated` by name (the vote helpers): the definer functions that call it run as its owner;
+- a function another Supabase service calls (the Auth hook) stays in `public`, where the dashboard's Hooks page was tried with it, granted to that service's role only;
 - a **helper of policies** cannot be revoked, since the policies run as the requesting role and need `execute`: it lives in the **`private` schema**, which the API does not expose (`[api] schemas` in `supabase/config.toml`, the same default on Supabase Cloud), with `usage` granted to the roles whose policies call it. Policies refer to a function by its identity, so moving one keeps them working; function bodies refer to it by name and must be updated.
 
 `function_privileges.test.sql` lists exactly what each role may call in `public`: a new function exposed by mistake fails the tests, as `table_privileges.test.sql` does for the tables.
@@ -170,7 +181,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 
 | Bucket | Where | Content | Access |
 |---|---|---|---|
-| `covers` | Supabase Storage (private) | `<userId>/<trackId>.webp`, `<userId>/playlists/<playlistId>.webp` | Write: WebP up to 3 MB, in one's own folder, only as `<uuid>.webp` or `playlists/<uuid>.webp`; delete: anything in one's own folder. Read: own files (any operation, list included), or files of shared items, to sign them by name only (never listed) |
+| `covers` | Supabase Storage (private) | `<userId>/<trackId>.webp`, `<userId>/playlists/<playlistId>.webp` | Write (owners only): WebP up to 3 MB, in one's own folder, only as `<uuid>.webp` or `playlists/<uuid>.webp`; delete: anything in one's own folder. Read: own files (any operation, list included), or files of shared items, to sign them by name only (never listed) |
 | `chronovault-audio` | Cloudflare R2 (private) | `<userId>/<trackId>.<ext>` | Only through streaming addresses and presigned URLs issued by the server |
 | `audio` | Local Supabase only | Same layout as R2 | Stand-in for R2 in development, reached through the S3 endpoint with its keys. No user writes it through the Storage API |
 
@@ -178,6 +189,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 
 Verified by the pgTAP tests (`supabase/tests/database/`), plus unit and end-to-end tests:
 
+- **Only owners write.** Every account has a role (`profiles`, `20261130120000_listener_role.sql`): the accounts made before it are owners, and every new one is a **listener**, whoever makes it, with nothing the user can do to change it (no write on `profiles`; a role in `user_metadata`, which users edit, counts for nothing). Every insert, update and delete policy of `public` and of Storage asks for the owner role (`private.is_owner()`), so a listener writes nothing through the Data API, not even rows of their own; `listener_role.test.sql` reads `pg_policies` and fails on any write policy without it, one added later included. The server refuses a listener every route that takes a session (`requireAuth`, `403`): a route is the owner's unless it admits listeners on purpose, and `listener.spec.ts` calls every route file of `server/api` but the public ones as a listener. The route check is the only one in front of the audio storage: R2 knows nothing of Supabase's users, and signs whatever upload the server asks for.
 - A user reads, changes and deletes only their own tracks, subgenres and playlists. Nobody can create items for someone else or change an item's owner. **The genres are a fixed list nobody writes to**; **a track's subgenre is one of its genre's, built-in or its owner's own** (`20261028180000_track_genre_and_lock_order.sql`, then `20261109000000_subgenres.sql`): the foreign key alone ignores RLS, so without the trigger another user's private subgenre could be set on one's own track and its name shown on the track's share page; such an id answers like a missing one, so it reveals nothing about what exists. A custom subgenre is coherent with its genre (not a genre's name, nor another genre's built-in subgenre), and cannot be moved to another genre (only its name can be updated), which would leave its tracks in a genre it is not part of.
 - Playlists can only contain the owner's own tracks, and at most 1000 of them. Entries are added and removed, never updated (`20261028000000_playlist_track_rules.sql`): an update policy on the entries sees only the playlist, so a signed-in user writing straight through the Data API could point an entry of their own playlist at someone else's track (its id is enough) and share it, exposing that track's lyrics, audio and cover. The 1000-track limit is a trigger on the table, so it holds for direct writes too, not only in the app's functions.
 - **Every table has RLS on, and each role has exactly the privileges listed in `table_privileges.test.sql`**; a new table, sequence or function grants nothing until its migration does (`20261126000000_default_privileges.sql`). Supabase's defaults gave `anon` and `authenticated` every privilege on whatever a migration created in `public`, the schema the Data API exposes with the public key: a table added without its own grants and RLS would have been open to any visitor.
