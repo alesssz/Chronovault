@@ -7,7 +7,9 @@
 -- targets), each asking first. New migrations are
 -- applied with `pnpm db:migrate`, which keeps the data.
 -- The user is inserted straight into Supabase's auth schema (password hashed
--- with bcrypt, email already confirmed) plus its email identity.
+-- with bcrypt, email already confirmed) plus its email identity, and made an
+-- owner: a new user starts as a listener (…_listener_role.sql), and the seed
+-- runs after the migrations, which made the accounts existing then owners.
 -- =============================================================================
 
 insert into auth.users (
@@ -34,3 +36,6 @@ insert into auth.identities (
   '{"sub": "11111111-1111-4111-8111-111111111111", "email": "demo@chronovault.local"}',
   'email', now(), now(), now()
 );
+
+update public.profiles set role = 'owner'
+where user_id = '11111111-1111-4111-8111-111111111111';

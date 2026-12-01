@@ -1,18 +1,32 @@
 /**
- * requireAuth (server/utils/auth.ts): a verified session gives its user; no session, a token
- * that cannot be verified or a refresh Auth refused are a 401 that reveals nothing; only Auth
- * being unreachable is a 503.
+ * requireAuth (server/utils/auth.ts): a verified session gives its user when they are an owner;
+ * a listener, or a user without a profile, is a 403; no session, a token that cannot be verified
+ * or a refresh Auth refused are a 401 that reveals nothing; only Auth being unreachable is a 503.
  */
 import { AuthInvalidJwtError, AuthRetryableFetchError, AuthSessionMissingError, type AuthError } from '@supabase/supabase-js'
 import type { H3Event } from 'h3'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requireAuth } from '~~/server/utils/auth'
 
 /** What the mocked client's getClaims() answers next. */
 let claimsResult: { data: { claims: { sub: string } } | null, error: AuthError | null }
+/** What reading the user's profile answers next. */
+let profileResult: { data: { role: string } | null, error: { code: string, message: string } | null }
+/** The user id the profile was read for. */
+let profileUserId: unknown
 
 vi.mock('#supabase/server', () => ({
-  serverSupabaseClient: async () => ({ auth: { getClaims: async () => claimsResult } }),
+  serverSupabaseClient: async () => ({
+    auth: { getClaims: async () => claimsResult },
+    from: () => ({
+      select: () => ({
+        eq: (_column: string, value: unknown) => {
+          profileUserId = value
+          return { maybeSingle: async () => profileResult }
+        },
+      }),
+    }),
+  }),
 }))
 
 const event = {} as H3Event
@@ -23,11 +37,35 @@ async function failure(): Promise<{ statusCode: number, message: string }> {
 }
 
 describe('requireAuth', () => {
+  beforeEach(() => {
+    profileResult = { data: { role: 'owner' }, error: null }
+  })
   afterEach(() => vi.restoreAllMocks())
 
-  it('gives the user of a verified session', async () => {
+  it('gives the user of a verified session, an owner', async () => {
     claimsResult = { data: { claims: { sub: 'user-1' } }, error: null }
     expect((await requireAuth(event)).userId).toBe('user-1')
+    expect(profileUserId).toBe('user-1')
+  })
+
+  it('answers 403 to a listener', async () => {
+    claimsResult = { data: { claims: { sub: 'user-1' } }, error: null }
+    profileResult = { data: { role: 'listener' }, error: null }
+    expect(await failure()).toMatchObject({ statusCode: 403, message: 'Only the owner of a library can do this' })
+  })
+
+  it('answers 403 to a user without a profile: the role is never assumed', async () => {
+    claimsResult = { data: { claims: { sub: 'user-1' } }, error: null }
+    profileResult = { data: null, error: null }
+    expect(await failure()).toMatchObject({ statusCode: 403 })
+  })
+
+  it('answers 500 when the profile cannot be read, logged on the server', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    claimsResult = { data: { claims: { sub: 'user-1' } }, error: null }
+    profileResult = { data: null, error: { code: 'XX000', message: 'connection lost' } }
+    expect(await failure()).toMatchObject({ statusCode: 500, message: 'Internal error' })
+    expect(log).toHaveBeenCalledWith('[profiles.find]', profileResult.error)
   })
 
   it('answers 401 without a session', async () => {

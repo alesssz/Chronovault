@@ -52,6 +52,7 @@ select is(
     'playlist_tracks:delete', 'playlist_tracks:insert', 'playlist_tracks:select',
     'playlists:delete', 'playlists:insert', 'playlists:select', 'playlists:update',
     'plays:select',
+    'profiles:select',
     'subgenres:delete', 'subgenres:insert', 'subgenres:select',
     'tracks:delete', 'tracks:insert', 'tracks:select', 'tracks:update',
     'version_votes:select'

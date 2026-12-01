@@ -11,6 +11,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { projectId, storageRoot } from '../../scripts/lib/local-storage.mjs'
+import { runSql } from './local-db'
 
 /** The domain every test account is created at. */
 const TEST_DOMAIN = '@chronovault.test'
@@ -38,12 +39,10 @@ function docker(args: string[], input?: string): string {
 
 export default function deleteTestAccounts(): void {
   try {
-    const id = projectId()
-    const ids = docker(['exec', '-i', `supabase_db_${id}`, 'psql', '-U', 'postgres', '-tAq', '-v', 'ON_ERROR_STOP=1', '-f', '-'], DELETE_SQL)
-      .split('\n').map(line => line.trim()).filter(Boolean)
+    const ids = runSql(DELETE_SQL)
     if (ids.length === 0) return
     // The accounts' folders in every bucket (`<root>/<bucket>/<user id>/…`), ids through stdin.
-    const container = `supabase_storage_${id}`
+    const container = `supabase_storage_${projectId()}`
     docker(['exec', '-i', container, 'sh', '-c', 'cd "$1" && while read -r id; do rm -rf -- */"$id"; done', 'sh', storageRoot(container)], `${ids.join('\n')}\n`)
     console.log(`Test accounts deleted: ${ids.length}, with their tracks and files.`)
   }
