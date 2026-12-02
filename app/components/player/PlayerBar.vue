@@ -3,7 +3,8 @@ import { ariaShortcut } from '~/lib/keyboard-shortcuts'
 
 /**
  * Bottom player bar, always visible while something is loaded (rendered by
- * the default layout, so it survives page changes).
+ * the default layout, so it survives page changes). On phones it sits right
+ * above the tab bar where that is shown (`--tab-bar-space`, main.css).
  *
  * Responsive:
  * - phones: cover, title and play/next, plus a thin progress line on top;
@@ -61,7 +62,7 @@ const track = computed(() => player.displayTrack)
 
 <template>
   <div
-    class="fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+    class="fixed inset-x-0 bottom-(--tab-bar-space) z-40 border-t border-default bg-default/95 pb-(--bottom-safe-area) backdrop-blur"
     data-testid="player-bar"
   >
     <!-- On mobile there is no waveform: a thin progress bar instead, spectral blue like the waveform's played part. -->

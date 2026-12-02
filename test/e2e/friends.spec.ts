@@ -6,7 +6,7 @@
  * through the API, as their pages do not exist yet (listener.spec.ts covers the rules).
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures'
-import { signUp } from './helpers'
+import { signUp, waitForHydration } from './helpers'
 
 /** The contexts a test opened, closed after it. */
 let opened: BrowserContext[] = []
@@ -27,6 +27,8 @@ async function accept(browser: Browser, code: string): Promise<string> {
 
 /** Invites a friend from the page; the code of the link the dialog shows, once it is closed. */
 async function invite(page: Page, name: string): Promise<string> {
+  // Called right after the page loads: a click before hydration opens nothing.
+  await waitForHydration(page)
   await page.getByRole('button', { name: 'Invite a friend' }).first().click()
   await page.getByTestId('friend-name').fill(name)
   await page.getByRole('button', { name: 'Create link' }).click()
@@ -74,7 +76,8 @@ test('an invited friend accepts, waits with their address, and the owner approve
   await expect(row(page, 'Marco')).toContainText('Waiting for approval')
   await expect(row(page, 'Marco')).toContainText(email)
   await row(page, 'Marco').getByRole('button', { name: 'Approve' }).click()
-  await expect(page.getByText('Marco joined')).toBeVisible()
+  // Exact: the toast's live region repeats it for screen readers as "Notification Marco joined".
+  await expect(page.getByText('Marco joined', { exact: true })).toBeVisible()
   await expect(row(page, 'Marco')).toContainText('Joined')
   await expect(row(page, 'Marco')).toContainText(email)
   await expect(dot).toHaveCount(0)

@@ -44,21 +44,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 ## Interface (UI)
 
-### UI-49 On phones the header is crowded: four sections, Add, theme and account in one row
-
-**Priority:** medium · **Kind:** phones, navigation · **Found:** 2026-12-02
-
-**What is wrong.** With Friends the phone header holds seven buttons: the logo's mark, four section icons without names (Library, Playlists, Versions, Friends), Add, the theme switch and the account menu, with almost no room between the groups. Playlists and Versions are told apart by their icons alone, and each new section takes room from the others. On desktop the section names now show only from 1280px, where four of them fit beside Add.
-
-**Where.** [AppHeader.vue](../app/components/AppHeader.vue) (the sections and the dots, the theme switch); a new tab bar beside it, in [default.vue](../app/layouts/default.vue); [PlayerBar.vue](../app/components/player/PlayerBar.vue) and `.has-player` in [main.css](../app/assets/css/main.css) (the player and the page's bottom padding sit above the tabs); what is already at the bottom on phones: the library's selection bar ([TrackList.vue](../app/components/track/TrackList.vue), [index.vue](../app/pages/index.vue)), the editors' [SaveBar.vue](../app/components/SaveBar.vue), the lyrics editor's Stamp line, the player's swipes; [responsive.spec.ts](../test/e2e/responsive.spec.ts); [01-features.md](01-features.md) (Interface), [7.5](07-data-flows.md#75-playback), [14.2](14-conventions.md#142-code-conventions) (sections and sub-pages).
-
-**Options.**
-- A) **A tab bar at the bottom below `md` (768px):** Library, Playlists, Versions and Friends with their names and their dots, the player bar right above it; the phone header keeps the logo, Add and the account. The selection bar takes the tab bar's place while selecting, sub-pages (an editor, Upload) hide it so Save stays within reach, the full-screen player covers it, and it keeps the safe area of the home indicator. Tablets and desktops keep the sections in the header.
-- B) **Fewer buttons in the header:** Friends and the theme move into the account menu, beside Statistics and Storage, and the dot moves onto the account button. The smallest change, but Friends grows into a place used every week with FEAT-4, and it would be a tap further away.
-- C) **A side menu (☰)** holding the sections and the account's entries: a clean header for good, but Library and Playlists, used all the time, take two taps.
-- D) **Versions as a tab inside Playlists** (they are playlists in the database): one section fewer, but the groups and their "N new" badges would be less in view, and the addresses and tests change.
-
-**Recommended.** A), with the theme switch moving into the account menu (or into the profile page, FEAT-8). Playlists, Versions and Friends stay three sections: listening, choosing between versions, and the people things are sent to are three different jobs. Done when, on a phone, the tabs are reachable on every section page with the player open, the selection bar and an editor's Save each take the bottom without overlapping the tabs, the header shows logo, Add and account only, and `responsive.spec.ts` checks it on the phone project, the tablet keeping the header's sections.
+Nothing pending.
 
 ## Features (FEAT)
 
@@ -162,7 +148,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 **Where.**
 - **Database:** a migration giving `profiles` a `display_name` (1–60) and an `avatar_path` (in the `covers` bucket, or none to use the Google picture from `user_metadata`); a column grant so each user updates those two of their own row only, the role staying unwritable; the friend's side reading the owner's name through the `security definer` functions (`get_invitation`, `get_friendships`); pgTAP tests.
 - **Server:** `GET /api/me` gains the name and the picture; `PATCH /api/me` changes them; the avatar's upload as a cover's.
-- **App:** a `/profile` page, opened by the account button (on phones its only door with UI-49's tab bar), with:
+- **App:** a `/profile` page, opened by the account button (on phones the header's only door to the account, the sections being in the tab bar), with:
   - **who you are:** picture, name (as friends see it), email, how you sign in, Change password;
   - **your library at a glance:** tracks, playlists, groups of versions, friends, the storage used, with links to Statistics and Storage;
   - **preferences:** theme (light, dark, as the device), keyboard shortcuts (with a mouse);
@@ -176,7 +162,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 - B) **A small profile dialog** for the name and picture only, the account menu kept as it is: less to build, but the menu keeps growing, and on phones it is one more popup.
 - C) **Name and picture from Google only:** nothing to edit, but a password account has neither, and the owner cannot choose how friends see them.
 
-**Recommended.** A), after UI-49 (which decides what stays in the phone header) and before FEAT-4, so the friend's pages can name who sent what. The name starts as the Google one when there is one. Done when the account button opens the profile; the name and picture changed there show on reload and in a friend's `GET /api/me` (pgTAP: a user changes their own name and picture only, never their role or another's); every entry of today's account menu is reachable from the page; and the e2e tests open it on desktop and phone.
+**Recommended.** A), before FEAT-4, so the friend's pages can name who sent what. The name starts as the Google one when there is one. Done when the account button opens the profile; the name and picture changed there show on reload and in a friend's `GET /api/me` (pgTAP: a user changes their own name and picture only, never their role or another's); every entry of today's account menu is reachable from the page; and the e2e tests open it on desktop and phone.
 
 ## Database (DATA)
 
