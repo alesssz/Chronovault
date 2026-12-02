@@ -49,10 +49,13 @@ Chronovault/
 │   │                                 #   useUnseenFeedback (new votes: the dot on "Versions", 7.17),
 │   │                                 #   useFriends (the owner's friends: the Friends page, the dot on "Friends", 7.20),
 │   │                                 #   useSections (the sections and their dots: the header, the phones' tab bar),
+│   │                                 #   useAccount (the role and a listener's friendships, read once per session: 7.1), useSignOut,
 │   │                                 #   useVersionFeedback (a group's feedback on its owner page, the visit recorded: 7.17),
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault")
-│   ├── layouts/                      # default (header + player), auth (sign-in, the error page's frame for a visitor), public (share pages + full-screen view)
+│   ├── layouts/                      # default (header + player), auth (sign-in, invitations, the error page's frame for a visitor),
+│   │                                 #   public (share pages + full-screen view), listener (a friend's account: logo, theme, Sign out)
+│   ├── middleware/role.global.ts     # each role its own pages: a listener only Shared with me (7.1)
 │   ├── lib/                          # Browser code without Vue
 │   │   ├── audio-engine.ts           #   the single <audio> element and its events
 │   │   ├── audio-analysis.ts         #   tags, cover, duration, peaks
@@ -68,6 +71,7 @@ Chronovault/
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
 │   │   ├── feedback-playlist.ts      #   name of the "Share for feedback" playlist
 │   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first (7.20)
+│   │   ├── account.ts                #   which pages each role reaches; what a listener's Shared with me says (7.1, 7.20)
 │   │   ├── track-title.ts            #   where a title is cut on a narrow line: before its last word or closing (…)
 │   │   ├── play-tracker.ts           #   when listening becomes a play (30 s or half; completed at 90%)
 │   │   ├── keyboard-shortcuts.ts     #   the player's shortcuts: which key does what, and when a key is someone else's
@@ -84,7 +88,7 @@ Chronovault/
 │   │   └── flac/                     #   wav.ts (parser) · encoder.ts (encode + verify) · seektable.ts · flac.worker.ts · convert.ts
 │   ├── pages/
 │   │   ├── index.vue                 # Library
-│   │   ├── login.vue · confirm.vue   # Sign-in / sign-up / Google / forgot password · auth callback
+│   │   ├── login.vue · confirm.vue   # Sign-in (password, Google) / forgot password · auth callback
 │   │   ├── reset-password.vue        # New password, from the reset email's link
 │   │   ├── tracks/new.vue            # Upload
 │   │   ├── tracks/import.vue         # Export & import metadata: every track's metadata in one file, and back (7.18)
@@ -95,6 +99,8 @@ Chronovault/
 │   │   ├── versions/[id].vue         # Group of versions (PlaylistEditor)
 │   │   ├── stats.vue                 # Statistics (visits and plays of the share links)
 │   │   ├── friends.vue               # Friends: invitations, and the accounts to approve (7.20)
+│   │   ├── invite/[code].vue         # The invitation a friend opens: Continue with Google, then accepted (7.20)
+│   │   ├── shared.vue                # Shared with me: a listener's only page (7.20)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)

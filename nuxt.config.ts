@@ -128,6 +128,10 @@ export default defineNuxtConfig({
     '/versions': { ssr: false },
     '/versions/**': { ssr: false },
     '/stats': { ssr: false },
+    '/friends': { ssr: false },
+    // A listener's pages: Shared with me, and the invitation they open.
+    '/shared': { ssr: false },
+    '/invite/**': { ssr: false },
     // The sign-in forms must never be server-rendered: submitted before
     // hydration they would trigger a native GET submit (password in the URL).
     '/login': { ssr: false },
@@ -248,7 +252,8 @@ export default defineNuxtConfig({
       login: '/login',
       callback: '/confirm',
       // Public share pages: no sign-in needed. The new-password page gets its session from the email's link.
-      exclude: ['/t/*', '/p/*', '/reset-password'],
+      // An invitation greets the friend before they have an account.
+      exclude: ['/t/*', '/p/*', '/reset-password', '/invite/*'],
       saveRedirectToCookie: true,
     },
     cookieOptions: {

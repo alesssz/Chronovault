@@ -1,6 +1,6 @@
 /**
- * End-to-end: redirects without a session, demo sign-in, wrong credentials, sign-up and sign-out,
- * and a sign-in Supabase refused coming back to /confirm.
+ * End-to-end: redirects without a session, no sign-up form, demo sign-in, wrong credentials,
+ * sign-out, and a sign-in Supabase refused coming back to /confirm.
  */
 import { expect, test } from './fixtures'
 import { signIn, signUp } from './helpers'
@@ -12,6 +12,9 @@ test.describe('authentication', () => {
     await expect(page.getByText('Welcome back')).toBeVisible()
     // The e2e server has no Google provider: the plain form only.
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0)
+    // No sign-up: a friend's account comes from an invitation.
+    await expect(page.getByRole('button', { name: 'Sign up' })).toHaveCount(0)
+    await expect(page.getByTestId('login-invitation-hint')).toContainText('invitation link')
   })
 
   test('signs in with the seeded demo user', async ({ page }) => {
@@ -27,7 +30,7 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/\/login/)
   })
 
-  test('sign-up, sign-out and protected pages', async ({ page }) => {
+  test('a new account signs in and out; protected pages', async ({ page }) => {
     await signUp(page)
 
     await page.getByRole('button', { name: 'User menu' }).click()

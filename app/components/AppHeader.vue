@@ -19,26 +19,9 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { APP_NAME } from '~~/shared/brand'
 
-// Sign-out runs in the browser.
-const supabase = useSupabaseClient()
 // The account email shown in the menu.
 const user = useSupabaseUser()
-// Closed on sign-out.
-const player = usePlayerStore()
-// Sign-out failures.
-const toast = useToast()
-
-/** Stops playback (no audio for a signed-out user), signs out and goes to the sign-in page. */
-async function logout() {
-  player.close()
-  // Supabase's answer: an error leaves the user signed in.
-  const { error } = await supabase.auth.signOut()
-  if (error) {
-    toast.add({ title: 'Sign-out failed', description: error.message, color: 'error' })
-    return
-  }
-  await navigateTo('/login')
-}
+const logout = useSignOut()
 
 // The counts behind the sections' dots.
 const { refresh: refreshUnseen } = useUnseenFeedback()
