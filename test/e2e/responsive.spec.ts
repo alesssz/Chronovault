@@ -15,8 +15,12 @@
  * device at all (always shown on touch screens), and the phones' full-screen view: the
  * description under the controls, the lyrics in a view of their own.
  *
- * Layout checks measured on the pages: the header's section links never slide under "Add" (at
- * risk from 640 to about 1020px), the library's search box keeps a readable width (not just its
+ * Layout checks measured on the pages: on phones the sections are a tab bar at the bottom, the
+ * player bar right above it, the selection bar taking its place and the track editor leaving it
+ * out for its Save bar, while the header keeps the logo and the account menu (the theme inside
+ * it) and Upload is an icon beside Select; on tablets the header's section links never slide
+ * under the theme switch, as icons at 820px and named at 1024px; the library's search box keeps
+ * a readable width (not just its
  * icon), a title too long for a phone is cut before its last word (the library row, the player
  * bar, the full-screen view), and on a short phone the full-screen view and a track's share page keep
  * their play button in the first screen; the full-screen view's ✕ closes the player, the phones'
@@ -265,7 +269,7 @@ test.describe('touch screens', () => {
     await signUpWithTrack(page)
     for (const path of PAGES) {
       await page.goto(path)
-      // The header is there on every page: the page has rendered.
+      // The sections are there on every page (the tab bar on phones, the header on tablets): the page has rendered.
       await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible()
       await expectNoSidewaysScroll(page, path)
     }
@@ -275,11 +279,23 @@ test.describe('touch screens', () => {
     expect(baseSize).toBe(testInfo.project.name === 'phone' ? '17px' : '20px')
 
     await page.goto('/')
-    // The header's left group (logo, section links) ends before "Add" starts: from 640px up to
-    // about 1020px the section names could slide under it (the tablet is 820px wide).
-    const sections = (await page.getByRole('navigation', { name: 'Sections' }).boundingBox())!
-    const add = (await page.locator('header a[href="/tracks/new"]').filter({ visible: true }).boundingBox())!
-    expect(sections.x + sections.width).toBeLessThanOrEqual(add.x)
+    if (testInfo.project.name === 'tablet') {
+      // The header's left group (logo, section links) ends before the theme switch starts: as
+      // icons at 820px, and with their names from 1024px, where the header needs about 940px.
+      const sections = page.getByRole('banner').getByRole('navigation', { name: 'Sections' })
+      const theme = page.getByRole('banner').getByRole('button', { name: /^Switch to/ })
+      await expect(sections).toBeVisible()
+      await expect(page.getByTestId('tab-bar')).toBeHidden()
+      for (const width of [820, 1024]) {
+        await page.setViewportSize({ width, height: 1180 })
+        await expect(sections.getByText('Library', { exact: true })).toBeVisible({ visible: width === 1024 })
+        const box = (await sections.boundingBox())!
+        expect(box.x + box.width, `at ${width}px`).toBeLessThanOrEqual((await theme.boundingBox())!.x)
+      }
+      await page.setViewportSize({ width: 820, height: 1180 })
+      // Upload is the library's, beside Select, with its name.
+      await expect(page.getByRole('link', { name: 'Upload' })).toBeVisible()
+    }
     // The search box leaves room to read what is typed: beside the filters it would shrink to its
     // icon (58px) from 640px, so below 1280px it has a row of its own, shared on phones only with
     // the Filters button.
@@ -310,6 +326,70 @@ test.describe('touch screens', () => {
       await page.locator('input[type="file"]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not audio') })
       await expect(page.getByTestId('upload-item').first()).toBeInViewport()
     }
+  })
+
+  test('phone: the sections are tabs at the bottom, under the player; selecting and editing take the bottom', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone layout only')
+    await signUpWithTrack(page)
+    const height = page.viewportSize()!.height
+    const tabs = page.getByTestId('tab-bar')
+
+    // The header keeps the logo and the account menu: no section links, no theme button, no Add
+    // (Upload is the library's own, an icon beside Select).
+    const header = page.getByRole('banner')
+    await expect(header.getByRole('link', { name: 'Chronovault home' })).toBeVisible()
+    await expect(header.getByRole('navigation')).toBeHidden()
+    await expect(header.getByRole('button', { name: /^Switch to/ })).toBeHidden()
+    await expect(header.locator('a[href="/tracks/new"]')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('link', { name: 'Upload tracks' })).toBeVisible()
+    // The theme is in the account menu instead.
+    const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
+    await page.getByRole('button', { name: 'User menu' }).tap()
+    await page.getByRole('menuitem', { name: dark ? 'Light mode' : 'Dark mode' }).tap()
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(!dark)
+
+    // The tabs: at the bottom of the screen, each section named, the current one marked.
+    let box = (await tabs.boundingBox())!
+    expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1)
+    for (const name of ['Library', 'Playlists', 'Versions', 'Friends']) {
+      await expect(tabs.getByRole('link', { name })).toBeVisible()
+    }
+    await expect(tabs.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page')
+
+    // Playing: the player bar sits right above the tabs, which stay on every section page.
+    await page.getByTestId('track-title').first().tap()
+    const player = page.getByTestId('player-bar')
+    await expect(player).toBeVisible()
+    for (const name of ['Playlists', 'Versions', 'Friends', 'Library']) {
+      await tabs.getByRole('link', { name }).tap()
+      await expect(tabs.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
+      box = (await tabs.boundingBox())!
+      const bar = (await player.boundingBox())!
+      expect(Math.abs(bar.y + bar.height - box.y)).toBeLessThanOrEqual(1)
+    }
+
+    // Selecting: the selection bar takes the tabs' place, above the player bar; ending it brings them back.
+    await expect(page.getByTestId('track-row')).toHaveCount(1)
+    await page.getByTestId('select-mode').tap()
+    await expect(tabs).toBeHidden()
+    const selection = (await page.getByTestId('selection-bar').boundingBox())!
+    let playerTop = (await player.boundingBox())!.y
+    expect(selection.y + selection.height).toBeLessThanOrEqual(playerTop + 1)
+    expect(playerTop + (await player.boundingBox())!.height).toBeGreaterThanOrEqual(height - 1)
+    await page.getByTestId('selection-close').tap()
+    await expect(tabs).toBeVisible()
+
+    // The track editor (opened from the row's menu, so the player keeps playing) has no tabs: its
+    // Save bar comes up right above the player bar.
+    await page.getByRole('button', { name: 'Actions for Touch screen song' }).tap()
+    await page.getByRole('menuitem', { name: 'Edit' }).tap()
+    await expect(page.getByTestId('field-title')).toBeVisible()
+    await expect(tabs).toHaveCount(0)
+    await page.getByTestId('field-title').fill('Touch screen song, renamed')
+    const save = (await page.getByTestId('save-bar').boundingBox())!
+    playerTop = (await player.boundingBox())!.y
+    expect(save.y + save.height).toBeLessThanOrEqual(playerTop + 1)
+    expect(save.y + save.height).toBeGreaterThan(playerTop - 5)
   })
 
   test('tablet: player bar with a readable title, and mute alone for the volume', async ({ page }, testInfo) => {
@@ -681,6 +761,26 @@ test.describe('touch screens', () => {
     await expect(page.getByTestId('track-row')).toHaveCount(1)
     await expect(page.getByTestId('library-count')).toHaveText('1 track')
     await expect(page.getByTestId('filters-count')).toHaveCount(0)
+    // On its side (844×390, as wide as a tablet) the phone keeps the panel: two rows of filters
+    // would fill its screen. A desktop window keeps them in the page, on one row.
+    const phone = page.viewportSize()!
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.getByTestId('filters-open')).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Filter by genre' })).toBeHidden()
+    // The phone's 17px base there too, and the search box above the 16px under which iPhones zoom
+    // on focus (Nuxt UI's `md:text-sm` would make it 14.9px).
+    const sizes = await page.evaluate(() => ({
+      base: getComputedStyle(document.documentElement).fontSize,
+      field: getComputedStyle(document.querySelector('input[aria-label="Search the library"]')!).fontSize,
+    }))
+    expect(sizes).toEqual({ base: '17px', field: '17px' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.getByTestId('filters-open')).toBeHidden()
+    const genre = (await page.getByRole('combobox', { name: 'Filter by genre' }).boundingBox())!
+    const sort = (await page.getByRole('combobox', { name: 'Sort' }).boundingBox())!
+    expect(sort.y).toBe(genre.y)
+    await page.setViewportSize(phone)
+
     // The account menu: no "Keyboard shortcuts" on a touch screen, usually without a keyboard.
     await page.getByRole('button', { name: 'User menu' }).tap()
     await expect(page.getByRole('menuitem', { name: 'Storage' })).toBeVisible()

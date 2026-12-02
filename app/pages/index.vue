@@ -9,6 +9,10 @@
  * active ones; while anything filters the list, the subtitle says how much
  * it shows ("12 of 24 tracks").
  *
+ * "Upload" (the upload page, a sub-page of the library) sits beside
+ * "Select": adding tracks is the library's own action, as "New playlist" is
+ * the Playlists page's, so it is not in the header with the sections.
+ *
  * "Select" turns on selection mode: tick tracks (e.g. the versions of a
  * song), then act on all of them at once: mark as final, add to a
  * playlist, "Share for feedback" (a new unlisted group of versions, listed
@@ -316,7 +320,7 @@ async function confirmDelete() {
     class="py-6 sm:py-8"
     :class="{ 'max-sm:pb-32': selecting }"
   >
-    <!-- Title, track count and the selection mode switch -->
+    <!-- Title, track count, Upload and the selection mode switch -->
     <div class="mb-6 flex items-end justify-between gap-4">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">
@@ -329,15 +333,38 @@ async function confirmDelete() {
           {{ countLabel }}
         </p>
       </div>
-      <UButton
+      <!--
+        Upload, then Select (Done while selecting, when Upload makes way). On phones Upload is its
+        icon alone: with its name the row does not fit a 375px screen. The empty library offers
+        "Upload tracks" in its own place.
+      -->
+      <div
         v-if="tracks.length"
-        :label="selecting ? 'Done' : 'Select'"
-        :icon="selecting ? 'i-lucide-x' : 'i-lucide-list-checks'"
-        color="neutral"
-        variant="subtle"
-        data-testid="select-mode"
-        @click="selecting ? stopSelecting() : (selecting = true)"
-      />
+        class="flex shrink-0 items-center gap-2"
+      >
+        <template v-if="!selecting">
+          <UButton
+            to="/tracks/new"
+            icon="i-lucide-upload"
+            label="Upload"
+            class="hidden sm:inline-flex"
+          />
+          <IconButton
+            to="/tracks/new"
+            icon="i-lucide-upload"
+            label="Upload tracks"
+            class="sm:hidden"
+          />
+        </template>
+        <UButton
+          :label="selecting ? 'Done' : 'Select'"
+          :icon="selecting ? 'i-lucide-x' : 'i-lucide-list-checks'"
+          color="neutral"
+          variant="subtle"
+          data-testid="select-mode"
+          @click="selecting ? stopSelecting() : (selecting = true)"
+        />
+      </div>
     </div>
 
     <!-- The library could not be loaded -->
@@ -386,10 +413,13 @@ async function confirmDelete() {
         down to its icon alone (58px) at 640px. Below `xl` the search box has a row of its own, the
         filters under it, three across from `md` (five do not fit their names at 768px), five from
         `lg`. On phones, where they would take about a third of the screen, they move into the
-        Filters panel (below), opened by a button beside the search box.
+        Filters panel (below), opened by a button beside the search box; so on a phone on its side
+        too, as wide as a tablet but too short for two rows of filters (`roomy`, main.css).
+        `roomy:max-xl:grid` leaves `xl:flex` alone in setting the display from `xl`, whatever
+        order the two variants take in the CSS.
       -->
       <div class="mb-4 flex flex-col gap-2 xl:flex-row xl:items-center">
-        <!-- The search box, and the Filters button on phones (with the number of active filters) -->
+        <!-- The search box, and the Filters button on phones and short screens (with the number of active filters) -->
         <div class="flex gap-2 xl:contents">
           <UInput
             v-model="search"
@@ -404,7 +434,7 @@ async function confirmDelete() {
             color="neutral"
             variant="outline"
             :aria-label="activeChoices ? `Filters, ${activeChoices} active` : 'Filters'"
-            class="md:hidden"
+            class="roomy:hidden xl:hidden"
             data-testid="filters-open"
             @click="filtersOpen = true"
           >
@@ -428,11 +458,11 @@ async function confirmDelete() {
           v-model:sort="sort"
           :genre-options="genreOptions"
           :subgenre-options="subgenreOptions"
-          class="hidden gap-2 md:grid md:grid-cols-3 lg:grid-cols-5 xl:flex xl:flex-wrap"
+          class="hidden gap-2 roomy:max-xl:grid md:grid-cols-3 lg:grid-cols-5 xl:flex xl:flex-wrap"
         />
       </div>
 
-      <!-- Phones: the filters and the sort order in a panel from the bottom of the screen -->
+      <!-- Phones and short screens: the filters and the sort order in a panel from the bottom of the screen -->
       <USlideover
         v-model:open="filtersOpen"
         side="bottom"
@@ -475,13 +505,15 @@ async function confirmDelete() {
         Selection bar: count, select all, and the actions on the ticked tracks. From `sm` it stays
         under the header while scrolling, the actions named beside their icons (short names up
         to `lg`, see SELECTION_ACTION). On phones it is fixed at the bottom of the screen (above
-        the player bar), within reach of the thumb, each action an icon over a short name:
+        the player bar), within reach of the thumb, in the tab bar's place (`data-replaces-tab-bar`,
+        main.css: both at once would leave little of the list), each action an icon over a short name:
         tooltips do not open on touch, and bare icons would leave "Mark final" and "Share for
         feedback" to be guessed.
       -->
       <div
         v-if="selecting"
         class="fixed inset-x-0 bottom-(--above-player) z-20 flex flex-col gap-1 border-t border-default bg-default/95 px-3 pt-2 pb-1 backdrop-blur sm:sticky sm:top-14 sm:bottom-auto sm:mb-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:rounded-lg sm:border sm:py-2"
+        data-replaces-tab-bar
         data-testid="selection-bar"
       >
         <div class="flex min-w-0 items-center gap-3">

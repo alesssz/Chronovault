@@ -1,15 +1,21 @@
 <script setup lang="ts">
 /**
- * Layout of the signed-in app: header, page content and the player.
- * `has-player` adds bottom padding while the player bar is visible, so it
- * never covers the end of the page (see main.css).
+ * Layout of the signed-in app: header, page content, the phones' tab bar and
+ * the player. `app-bottom` leaves room at the end of the page for the bars
+ * fixed at the bottom of the screen, `has-player` for the player bar while
+ * it is visible (see main.css).
+ *
+ * A page that keeps the bottom of the screen for its own bar (the track
+ * editor's Save) opts out of the tab bar with `definePageMeta({ tabBar: false })`.
  */
 const player = usePlayerStore()
+// The page's meta (`tabBar`).
+const route = useRoute()
 </script>
 
 <template>
   <div
-    class="flex min-h-dvh flex-col"
+    class="app-bottom flex min-h-dvh flex-col"
     :class="{ 'has-player': player.isActive }"
   >
     <AppHeader />
@@ -20,6 +26,7 @@ const player = usePlayerStore()
 
     <!-- In the layout, not in pages: this way playback survives navigation. -->
     <PlayerBar v-if="player.isActive" />
+    <AppTabBar v-if="route.meta.tabBar !== false" />
     <PlayerExpanded />
     <PlayerQueue />
     <!-- Global dialog: "New playlist" can be opened from any page (usePlaylists). -->

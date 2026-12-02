@@ -27,6 +27,9 @@ import { buildCoverPath } from '~~/shared/utils/storage-paths'
 import { trackMetadataSchema, type TrackMetadata, type TrackMetadataInput } from '~~/shared/schemas/track'
 import { tracksApi } from '~/services/api'
 
+// No tab bar on phones: the bottom is the Save bar's, and the lyrics editor's Stamp line's.
+definePageMeta({ tabBar: false })
+
 const route = useRoute()
 /** Track id from the URL (/tracks/:id/edit). */
 const id = route.params.id as string

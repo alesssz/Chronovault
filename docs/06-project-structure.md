@@ -5,9 +5,9 @@ Chronovault/
 ├── app/                              # Frontend (Nuxt 4 srcDir)
 │   ├── app.vue · error.vue           # Root component · fatal error page (the app's layout when signed in, the sign-in frame for a visitor)
 │   ├── app.config.ts                 # Nuxt UI theme: gold, spectral blue, night blue (5.6)
-│   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the player bar
+│   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the tab bar and the player bar
 │   ├── components/
-│   │   ├── AppHeader.vue · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue
+│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
@@ -48,6 +48,7 @@ Chronovault/
 │   │                                 #   useRemotePlayback (Cast to a TV or speaker, 7.5), useVersionVote (a visitor's pick, 7.17),
 │   │                                 #   useUnseenFeedback (new votes: the dot on "Versions", 7.17),
 │   │                                 #   useFriends (the owner's friends: the Friends page, the dot on "Friends", 7.20),
+│   │                                 #   useSections (the sections and their dots: the header, the phones' tab bar),
 │   │                                 #   useVersionFeedback (a group's feedback on its owner page, the visit recorded: 7.17),
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault")
