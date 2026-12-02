@@ -79,23 +79,34 @@ const menu = computed<DropdownMenuItem[][]>(() => [
 
 <template>
   <li
-    class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3"
+    class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4"
+    :class="{ 'bg-primary/5': state === 'waiting' }"
     :data-testid="`friend-${friend.id}`"
   >
-    <!-- Name, state and the line under them; on phones the buttons go below, rather than cut the address -->
-    <div class="min-w-0 flex-1 basis-64">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="truncate font-medium">{{ friend.name }}</span>
-        <UBadge
-          :label="BADGES[state].label"
-          :color="BADGES[state].color"
-          variant="soft"
-          size="sm"
-        />
+    <!--
+      Their initials, then name, state and the line under them; on phones the buttons go below,
+      rather than cut the address. A friend waiting for approval is tinted, as it asks for something.
+    -->
+    <div class="flex min-w-0 flex-1 basis-64 items-center gap-3">
+      <UAvatar
+        :alt="friend.name"
+        size="md"
+        class="shrink-0"
+      />
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="truncate font-medium">{{ friend.name }}</span>
+          <UBadge
+            :label="BADGES[state].label"
+            :color="BADGES[state].color"
+            variant="soft"
+            size="sm"
+          />
+        </div>
+        <p class="truncate text-sm text-muted">
+          {{ detail }}
+        </p>
       </div>
-      <p class="truncate text-sm text-muted">
-        {{ detail }}
-      </p>
     </div>
 
     <!-- The action this state asks for, then the menu -->

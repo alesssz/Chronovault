@@ -68,32 +68,62 @@ export function uniqueId(): string {
   return `${Date.now().toString(36)}${randomBytes(2).toString('hex')}`
 }
 
+/** The password of every account the tests make. */
+export const TEST_PASSWORD = 'password-e2e-123'
+
 /**
- * Signs up a new user (email confirmation is disabled locally): an owner, waiting for the
- * library, or with `listener` a listener, once signed in. Every new account is a listener; the
- * owners are the run's own doing (test-owners.ts), by address.
+ * Makes an account without signing in, as Google does for a friend in production: the app has no
+ * sign-up form, so through Supabase Auth's sign-up endpoint (sign-ups are open locally, and need
+ * no confirmation), with the address and public key the app ships to the browser. Every new
+ * account is a listener; test-owners.ts makes the run's owners, by address.
+ */
+export async function createAccount(page: Page, email: string): Promise<void> {
+  if (!page.url().startsWith('http')) await page.goto('/login')
+  await waitForHydration(page)
+  const status = await page.evaluate(async ({ email, password }) => {
+    // The running app's config: `window.__NUXT__` is gone once the app has started.
+    const root = document.querySelector('#__nuxt') as unknown as { __vue_app__: { $nuxt: { $config: { public: { supabase: { url: string, key: string } } } } } }
+    const { url, key } = root.__vue_app__.$nuxt.$config.public.supabase
+    const response = await fetch(`${url}/auth/v1/signup`, {
+      method: 'POST',
+      headers: { 'apikey': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+    return response.status
+  }, { email, password: TEST_PASSWORD })
+  expect(status, `sign-up of ${email}`).toBe(200)
+}
+
+/** A new throwaway address, at the domain test-accounts.ts deletes after the run. */
+export function testEmail({ listener = false }: { listener?: boolean } = {}): string {
+  return `e2e-${listener ? 'listener-' : ''}${uniqueId()}@chronovault.test`
+}
+
+/**
+ * Signs up a new user and signs in: an owner, waiting for the library, or with `listener` a
+ * listener, on Shared with me. Returns the address.
  */
 export async function signUp(page: Page, { listener = false }: { listener?: boolean } = {}): Promise<string> {
-  // A throwaway account, unique per test, at the domain test-accounts.ts deletes after the run.
-  const email = `e2e-${listener ? 'listener-' : ''}${uniqueId()}@chronovault.test`
-  await page.goto('/login')
-  await page.getByRole('button', { name: 'Sign up' }).click()
-  await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.locator('input[name="password"]').fill('password-e2e-123')
-  await page.getByRole('button', { name: 'Sign up' }).click()
-  // A listener has no library to wait for.
-  if (listener) await page.waitForURL(url => url.pathname !== '/login')
+  const email = testEmail({ listener })
+  await createAccount(page, email)
+  await fillSignIn(page, email, TEST_PASSWORD)
+  if (listener) await expect(page.getByRole('heading', { name: 'Shared with me', exact: true })).toBeVisible()
   else await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
   return email
 }
 
 /** Signs in an existing user and waits for the library. */
 export async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/login')
+  await fillSignIn(page, email, password)
+  await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
+}
+
+/** Fills and sends the sign-in form, opened unless the page is on it already. */
+export async function fillSignIn(page: Page, email: string, password: string): Promise<void> {
+  if (new URL(page.url(), 'http://x').pathname !== '/login') await page.goto('/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
   await page.locator('input[name="password"]').fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
 }
 
 /** Uploads a generated WAV and waits until the track is registered. */

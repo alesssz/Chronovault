@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Sign in / sign up with email and password (Supabase Auth, in the browser),
- * or with Google where it is set up, and "Forgot password?": an email with a
- * link to choose a new one (reset-password.vue). `/login?forgot` opens on
- * that form.
+ * Sign in with email and password (Supabase Auth, in the browser), or with
+ * Google where it is set up, and "Forgot password?": an email with a link to
+ * choose a new one (reset-password.vue). `/login?forgot` opens on that form.
+ * No sign-up form: a friend's account is made by Google, from an invitation
+ * (/invite/<code>), and an owner's in the Supabase dashboard.
  * Client-rendered only (see nuxt.config.ts → routeRules): a form submitted
  * before hydration would send the password in the URL.
  * After sign-in, the user goes back to the page they were trying to open.
@@ -18,17 +19,17 @@ const supabase = useSupabaseClient()
 useSignedInRedirect()
 const toast = useToast()
 
-/** Which form is shown: sign in, create an account, or ask for a reset link. */
-const mode = ref<'login' | 'register' | 'forgot'>(useRoute().query.forgot === undefined ? 'login' : 'forgot')
+/** Which form is shown: sign in, or ask for a reset link. */
+const mode = ref<'login' | 'forgot'>(useRoute().query.forgot === undefined ? 'login' : 'forgot')
 /** The request is running (spinner, form locked). */
 const loading = ref(false)
-/** An email was sent (sign-up confirmation, or reset link to that address): "check your inbox" instead of the form. */
-const emailSent = ref<{ kind: 'confirm' } | { kind: 'reset', to: string } | null>(null)
-/** The reset address in two pieces, the name and "@domain": a narrow line breaks between them (see the template). */
+/** The address a reset link was sent to: "check your inbox" instead of the form. */
+const emailSent = ref<string | null>(null)
+/** That address in two pieces, the name and "@domain": a narrow line breaks between them (see the template). */
 const sentTo = computed(() => {
-  if (emailSent.value?.kind !== 'reset') return null
-  const at = emailSent.value.to.lastIndexOf('@')
-  return { name: emailSent.value.to.slice(0, at), domain: emailSent.value.to.slice(at) }
+  if (!emailSent.value) return null
+  const at = emailSent.value.lastIndexOf('@')
+  return { name: emailSent.value.slice(0, at), domain: emailSent.value.slice(at) }
 })
 
 const email = z.email('Invalid email')
@@ -76,31 +77,15 @@ async function signInWithGoogle() {
   toast.add({ title: 'Sign-in failed', description: getErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
 }
 
-/** Signs in (useSignedInRedirect then enters the app) or signs up. */
+/** Signs in (useSignedInRedirect then enters the app). */
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   loading.value = true
   try {
-    if (mode.value === 'login') {
-      const { error } = await supabase.auth.signInWithPassword(event.data)
-      if (error) throw error
-      return
-    }
-
-    const { data, error } = await supabase.auth.signUp({
-      ...event.data,
-      options: { emailRedirectTo: `${window.location.origin}/confirm` },
-    })
+    const { error } = await supabase.auth.signInWithPassword(event.data)
     if (error) throw error
-    // With email confirmation enabled, the session only arrives after clicking the link.
-    if (!data.session) emailSent.value = { kind: 'confirm' }
   }
   catch (error) {
-    toast.add({
-      title: mode.value === 'login' ? 'Sign-in failed' : 'Sign-up failed',
-      description: getErrorMessage(error),
-      color: 'error',
-      icon: 'i-lucide-circle-alert',
-    })
+    toast.add({ title: 'Sign-in failed', description: getErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     loading.value = false
@@ -120,7 +105,7 @@ async function sendResetLink(event: FormSubmitEvent<ForgotSchema>) {
       redirectTo: `${window.location.origin}/reset-password`,
     })
     if (error) throw error
-    emailSent.value = { kind: 'reset', to: event.data.email }
+    emailSent.value = event.data.email
   }
   catch (error) {
     toast.add({ title: 'Could not send the link', description: getErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
@@ -130,7 +115,7 @@ async function sendResetLink(event: FormSubmitEvent<ForgotSchema>) {
   }
 }
 
-/** Shows another form (sign in, sign up, forgot password). */
+/** Shows another form (sign in, forgot password). */
 function setMode(value: typeof mode.value) {
   mode.value = value
   emailSent.value = null
@@ -144,7 +129,7 @@ function setMode(value: typeof mode.value) {
     data-testid="email-sent"
   >
     <!--
-      An email is on its way: sign-up confirmation (production) or reset link. Its icon, title and
+      The reset link is on its way. Its icon, title and
       text in the classes of UAuthForm's header, so the message reads as the next step of the form
       it replaces rather than as a smaller note. The address is two inline blocks, the name and
       "@domain": each moves to the next line whole, so a narrow line breaks at the @, never at a
@@ -160,10 +145,7 @@ function setMode(value: typeof mode.value) {
         Check your email
       </h1>
       <p class="mt-1 text-base text-pretty text-muted">
-        <template v-if="emailSent.kind === 'confirm'">
-          We sent you a link to confirm your account.
-        </template>
-        <template v-else-if="sentTo">
+        <template v-if="sentTo">
           If an account exists for <span
             class="text-default"
             data-testid="email-sent-address"
@@ -204,21 +186,17 @@ function setMode(value: typeof mode.value) {
 
   <UAuthForm
     v-else
-    :key="mode"
     :schema="schema"
     :fields="fields"
     :providers="providers"
     :loading="loading"
-    :title="mode === 'login' ? 'Welcome back' : 'Create an account'"
-    :description="mode === 'login' ? 'Sign in to your music library.' : 'Your music library, everywhere.'"
-    :submit="{ label: mode === 'login' ? 'Sign in' : 'Sign up', block: true }"
+    title="Welcome back"
+    description="Sign in to your music library."
+    :submit="{ label: 'Sign in', block: true }"
     @submit="onSubmit"
   >
-    <!-- Signing in: a way out for a forgotten password, next to its label -->
-    <template
-      v-if="mode === 'login'"
-      #password-hint
-    >
+    <!-- A way out for a forgotten password, next to its label -->
+    <template #password-hint>
       <UButton
         variant="link"
         class="p-0"
@@ -226,16 +204,13 @@ function setMode(value: typeof mode.value) {
         @click="setMode('forgot')"
       />
     </template>
-    <!-- Switch between signing in and signing up -->
+    <!-- No sign-up: where a new friend's account comes from -->
     <template #footer>
-      <p class="text-center text-sm text-muted">
-        {{ mode === 'login' ? 'No account yet?' : 'Already have an account?' }}
-        <UButton
-          variant="link"
-          class="p-0"
-          :label="mode === 'login' ? 'Sign up' : 'Sign in'"
-          @click="setMode(mode === 'login' ? 'register' : 'login')"
-        />
+      <p
+        class="text-center text-sm text-pretty text-muted"
+        data-testid="login-invitation-hint"
+      >
+        New here? Ask the friend who shares music with you for an invitation link.
       </p>
     </template>
   </UAuthForm>

@@ -7,7 +7,7 @@ pnpm install       # after a pull that changed the dependencies (the package sto
 pnpm local         # Docker Desktop open → 1. Supabase in Docker + .env  2. Nuxt (pages + API) here, hot reload
 ```
 
-Open **http://localhost:3100** and sign in with **`demo@chronovault.local` / `chronovault`** (or create an account: email confirmation is off locally). <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the app; `pnpm stop` stops Supabase too, keeping the data. There is no separate API server to start: the API (`server/api`) runs inside Nuxt, and reloads with the pages ([5.3](05-architecture.md#53-where-everything-runs)).
+Open **http://localhost:3100** and sign in with **`demo@chronovault.local` / `chronovault`** (the app has no sign-up form: another account, made in Studio at http://127.0.0.1:54323 → Authentication → Users, is a listener, a friend's account with Shared with me only). <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the app; `pnpm stop` stops Supabase too, keeping the data. There is no separate API server to start: the API (`server/api`) runs inside Nuxt, and reloads with the pages ([5.3](05-architecture.md#53-where-everything-runs)).
 
 ## 2.1 I want to…
 

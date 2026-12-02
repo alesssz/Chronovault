@@ -50,29 +50,29 @@ Nothing pending.
 
 ### FEAT-4 What was sent to a friend is only as safe as each link: no "Shared with me"
 
-**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30 · **Needs:** FEAT-7
+**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30
 
-**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. With FEAT-7 a friend has an account: what is sent to them should be there when they sign in, on any device, the installed app included.
+**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. A friend now has an account ([7.20](07-data-flows.md#720-friends-and-invitations)): what is sent to them should be there when they sign in, on any device, the installed app included.
 
 **Where.**
 - **A migration:**
-  - `friend_items`: the friend (FEAT-7's `friends`), a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
+  - `friend_items`: the friend (`friends`, [7.20](07-data-flows.md#720-friends-and-invitations)), a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
   - RLS: the owner adds and removes rows for their own friends and their own items only.
-  - `security definer` functions for a listener, keyed on the signed-in user (`friends.user_id = auth.uid()`, set when they accepted the invitation, FEAT-7) and on the owner's approval, so a friend waiting for it reaches nothing: the items sent to them, by any owner, with the same shareable fields as `get_shared_*` and never `suno_prompt` or `mastered`; one playlist or group sent to them, with its tracks; the audio path of a track reached that way, so the server signs only what was sent ([7.14](07-data-flows.md#714-sharing)).
+  - `security definer` functions for a listener, keyed on the signed-in user (`friends.user_id = auth.uid()`, set when they accepted the invitation) and on the owner's approval, so a friend waiting for it reaches nothing: the items sent to them, by any owner, with the same shareable fields as `get_shared_*` and never `suno_prompt` or `mastered`; one playlist or group sent to them, with its tracks; the audio path of a track reached that way, so the server signs only what was sent ([7.14](07-data-flows.md#714-sharing)).
   - pgTAP tests.
-- **Server:** repository, service and routes for the owner (sending, unsending) and for the listener (`/api/shared-with-me/…`), behind FEAT-7's role checks.
+- **Server:** repository, service and routes for the owner (sending, unsending) and for the listener (`/api/shared-with-me/…`), behind the role checks ([7.1](07-data-flows.md#71-authentication-and-route-protection)).
 - **Pages:**
-  - the listener's **Shared with me** (FEAT-7's empty page), newest first, by owner;
+  - the listener's **Shared with me** (`pages/shared.vue`, empty until then), newest first, by owner;
   - a track plays in place; a playlist or group opens at `/shared/p/<id>`, signed in, reusing the share pages' components (`SharePlayer`, `TrackShowcase`, the playlist list, the hearts).
-- **Owner's side:** **Send to…** in a track's menu, on the playlist page and on a group's page (the friends of FEAT-7, those not joined yet included: what is sent to them is there once they are approved); on the Friends page, what each friend was sent, each with *Unsend*.
+- **Owner's side:** **Send to…** in a track's menu, on the playlist page and on a group's page (the owner's friends, those not joined yet included: what is sent to them is there once they are approved); on the Friends page, what each friend was sent, each with *Unsend*.
 - **Docs:** [7.14](07-data-flows.md#714-sharing), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), [8.5](08-data-model-and-security.md#85-security-guarantees), [01-features.md](01-features.md), [06-project-structure.md](06-project-structure.md).
 
 **Options.**
 - A) **"Shared with me" for friends' accounts.**
   - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only.
   - **Downloads:** none, as on the share pages; whether a signed-in friend may download what was sent to them is decided in an entry of its own.
-  - **Revoking:** *Unsend* removes one item; removing the friend (FEAT-7) removes everything.
-- B) **A page per friend reached by a link** (`/f/<code>`), without accounts: one link to keep instead of many, but it can still be lost, and an installed app opens on the sign-in page, which such a friend cannot pass. Set aside once FEAT-7 showed that accounts need neither an email service nor open sign-ups.
+  - **Revoking:** *Unsend* removes one item; removing the friend removes everything.
+- B) **A page per friend reached by a link** (`/f/<code>`), without accounts: one link to keep instead of many, but it can still be lost, and an installed app opens on the sign-in page, which such a friend cannot pass. Set aside: friends' accounts need neither an email service nor sign-ups open to everyone (7.20).
 - C) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only, and the friend still keeps a link.
 
 **Recommended.** A). Done when:
@@ -88,7 +88,7 @@ Nothing pending.
 
 **Where.**
 - **A migration:**
-  - `plays.listener` gains `friend`, with `listener_id` the friend's user id; `version_votes.voter_id` the same, and its name the friend's (FEAT-7). `cast_version_vote` and the play recording learn both.
+  - `plays.listener` gains `friend`, with `listener_id` the friend's user id; `version_votes.voter_id` the same, and its name the friend's. `cast_version_vote` and the play recording learn both.
   - The current caps (100 visitors per track a day, 50 votes per group) count a friend once.
 - **Statistics** ([7.16](07-data-flows.md#716-statistics)): a breakdown by friend.
 - **The Versions page's feedback** ([7.17](07-data-flows.md#717-draft-versions-and-feedback)): the friend's name on their vote.
@@ -100,50 +100,11 @@ Nothing pending.
 
 **Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
 
-### FEAT-7 Friends cannot join: no invitation page, no listener pages
-
-**Priority:** medium · **Kind:** accounts, sign-in · **Found:** 2026-11-30
-
-**What is wrong.** Sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)), so a friend can only be given links. The database and the API are in place: every new account is a listener, writes nothing and gets `403` from every route that takes a session ([8.5](08-data-model-and-security.md#85-security-guarantees)); an owner invites a friend from the Friends page, a listener accepts the link through the API, and the owner approves or refuses that account on the page ([7.20](07-data-flows.md#720-friends-and-invitations)); the *Before User Created* hook that lets in Google accounts only exists, switched off. What is missing is what the friend sees: no invitation page, no pages for a listener, and production's sign-ups and hook are off. For FEAT-4 a friend needs an account that receives what is sent to them.
-
-**Where.**
-- **App:**
-  - **`/invite/<code>`:** the invitation, by the name the owner gave the friend ("Marco, you have music waiting", `GET /api/invitations/:code`), then **Continue with Google**. The code has to survive the round trip through Google (in the address `/confirm` comes back to, as the requested page does today); back from Google, the page accepts it (`POST /api/invitations/:code/accept`) and opens Shared with me. An expired or spent link, and an owner's session, each get their own message.
-  - **For a listener:** a shell with **Shared with me** only: no library, upload, playlists, versions, statistics or storage, chosen by the role (`GET /api/me`). `/` leads there, so the installed app opens on it after sign-in. It says "Waiting for approval" until the owner approves, then "Nothing has been shared with you yet" until FEAT-4 sends something; an account no invitation reached (a stranger's) sees the second.
-  - **The sign-in page:** "Sign up" leaves it, since only Google makes accounts.
-- **Supabase settings (production), once the pages are online:** **Allow new users to sign up** on; the hook on (Authentication → Hooks → Before User Created → Postgres, `public.hook_before_user_created`); anonymous sign-ins off. [13.4](13-deployment.md#134-after-the-first-deploy) lists these Auth settings as the ones to check after any change in the dashboard, and [13.10](13-deployment.md#1310-signing-in-with-google) is rewritten to match.
-- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection) and [7.20](07-data-flows.md#720-friends-and-invitations) (the friend's pages), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md) (the Friends row's last sentence).
-
-**Options.**
-- A) **An invitation link, accounts with Google, sign-ups open to Google only, the owner approving.**
-  - **How the friend gets in:** they open the link, sign in with whichever Google account they like, and the code ties that account to them; the owner sees which Google address it is and approves it.
-  - **The gate is the role, not the sign-up:** anyone with a Google account could make an account, and it would be a listener that nobody sent anything to, able to read nothing and upload nothing. The hook cannot ask for an invitation instead: it sees the new user, not the page's address, which holds the code.
-  - **Supabase's check:** the hook keeps every other way of making an account shut. It runs for every new user and never for an existing one (read in Supabase Auth's code, and seen in the trial below). Switched off by mistake, it would let in password accounts, which production's email confirmation then leaves unusable, and which would be listeners anyway.
-  - **A forwarded link:** an invitation works once, so whoever accepts it first is tied to that friend, but reaches nothing until the owner, seeing a Google address they do not expect, approves; Refuse undoes it.
-- B) **Sign-ups stay closed; the owner adds each friend in Supabase** (Authentication → Users → *Add user*, the friend's Google address, *Auto Confirm User*), and the friend's Google sign-in joins that user, as the owner's own did (13.10). Nothing in Auth changes, but it needs the friend's Google address in advance, which the owner rarely knows.
-- C) **Friends with passwords:** confirmation and reset emails need an SMTP service (Supabase's own sender writes only to the project team).
-
-**Recommended.** A). Nobody needs to know an address in advance, a stranger who signs up gains nothing, and a forwarded link gains nothing without the owner's approval.
-- **Tried on 2026-11-30**, on a throwaway Supabase project with production's Google client, sign-ups on, email confirmation on, a `profiles` trigger and the hook on:
-  - a new Google account was made, and the trigger gave it the listener role;
-  - a password sign-up through `/auth/v1/signup` was refused, `403` with the hook's message;
-  - the existing owner (made before the hook was on, *Auto Confirm User*) signed in with the password, and with Google, which joined the same user without calling the hook;
-  - a hook that failed answered `500` (`unexpected_failure`, "Error running hook URI") and made no user.
-- **What the trial taught:**
-  - **The hook runs as `supabase_auth_admin`:** a table it reads or writes needs a grant and an RLS policy for that role, or the hook fails. The trial's log table had RLS on and no policy, and every sign-up failed until it got one. Hence a hook that writes nothing.
-  - **A broken hook shuts every new sign-up, Google's too:** nobody gets in by mistake, but an invited friend sees an error on `/confirm`. Section 16 gets a row for it: check the function, its grants, and that Authentication → Hooks still names it.
-  - **Sign-in can be tried without the app:** with the Site URL pointing where nothing answers, opening `https://<project-ref>.supabase.co/auth/v1/authorize?provider=google` ends on an address with `#access_token=` (signed in) or `error=` (refused).
-- **Google's screens** name `<project-ref>.supabase.co`, not the app (13.10): say so on the invitation page. Google's own sign-in button, with `signInWithIdToken`, might show the site's domain instead; try it in its own entry if it matters.
-- **Strangers' accounts** take a row each and nothing else; DATA-2 deletes them if they ever appear.
-- **Anonymous sessions:** the TV page planned in [15.2](15-limitations-and-next-steps.md#152-next-steps) signs the TV in anonymously. Turning anonymous sign-ins on for it makes users that the trigger makes listeners and that the hook may see: that work has to let them through the hook and keep them out of DATA-2's clean-up.
-- **Security rests on the role**, since anyone with a Google account can make one: the checks that keep a write from being left open, one added later included, are in place (`listener_role.test.sql`, `listener.spec.ts`) and must keep passing.
-- **Done when,** in the e2e tests, a listener opening an invitation sees the friend's name and, once accepted, "Waiting for approval"; the owner approves them on the Friends page, and the listener's page becomes Shared with me; the listener sees none of the owner's pages (each leads back to Shared with me); an expired link says so. The rules underneath are tested already (`friends.test.sql`, and the invitation through the API in `listener.spec.ts`).
-
 ### FEAT-8 No profile page: the account is a menu, and has no name or picture
 
 **Priority:** low · **Kind:** accounts, missing feature · **Found:** 2026-12-02
 
-**What is wrong.** What belongs to the account is scattered in the account menu (the email as a label, Statistics, Storage, Export & import metadata, Keyboard shortcuts, Sign out), and the theme is a button of its own in the header. The account has no name or picture of its own: friends will see the owner only by email, where FEAT-7's invitation page would rather say who invited them ("Anna invited you") and FEAT-4's Shared with me who sent what. Changing the password exists only through the "Forgot password?" email, and nothing shows how one signs in (password, Google, both).
+**What is wrong.** What belongs to the account is scattered in the account menu (the email as a label, Statistics, Storage, Export & import metadata, Keyboard shortcuts, Sign out), and the theme is a button of its own in the header (an entry of that menu on phones). The account has no name or picture of its own: friends will see the owner only by email, where the invitation page would rather say who invited them ("Anna invited you") and FEAT-4's Shared with me who sent what. Changing the password exists only through the "Forgot password?" email, and nothing shows how one signs in (password, Google, both).
 
 **Where.**
 - **Database:** a migration giving `profiles` a `display_name` (1–60) and an `avatar_path` (in the `covers` bucket, or none to use the Google picture from `user_metadata`); a column grant so each user updates those two of their own row only, the role staying unwritable; the friend's side reading the owner's name through the `security definer` functions (`get_invitation`, `get_friendships`); pgTAP tests.
@@ -164,6 +125,21 @@ Nothing pending.
 
 **Recommended.** A), before FEAT-4, so the friend's pages can name who sent what. The name starts as the Google one when there is one. Done when the account button opens the profile; the name and picture changed there show on reload and in a friend's `GET /api/me` (pgTAP: a user changes their own name and picture only, never their role or another's); every entry of today's account menu is reachable from the page; and the e2e tests open it on desktop and phone.
 
+### FEAT-9 Google's sign-in names `<project-ref>.supabase.co`, not the app
+
+**Priority:** low · **Kind:** sign-in, trust · **Found:** 2026-12-02
+
+**What is wrong.** "Continue with Google" sends the browser to Google, which comes back to Supabase's callback, so Google's screens say "Choose an account to continue to `<project-ref>.supabase.co`" ([13.10](13-deployment.md#1310-signing-in-with-google)). A friend opening an invitation ([7.20](07-data-flows.md#720-friends-and-invitations)) is asked to trust an address that names neither the app nor its owner, which looks like phishing; the invitation page can only warn about it. Google shows the app's name instead of a domain only for a brand it has verified, and verifying one needs a home page and a privacy policy on a domain the owner proves is theirs: `chronovault-music.vercel.app` is Vercel's.
+
+**Where.** The sign-in page and the invitation page ([login.vue](../app/pages/login.vue), [invite/[code].vue](../app/pages/invite/%5Bcode%5D.vue)), where "Continue with Google" starts; the Content Security Policy ([content-security-policy.ts](../server/utils/content-security-policy.ts)); the Google client's *Authorized JavaScript origins* and Supabase's Google provider (13.10); [7.1](07-data-flows.md#71-authentication-and-route-protection); e2e tests.
+
+**Options.**
+- A) **Google's own button, signing in with its ID token:** Google Identity Services draws "Sign in with Google" on the app's page and hands it an ID token, which `supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })` turns into a session. Nothing goes through Supabase's callback, so Google names the app's own address (`chronovault-music.vercel.app`). Free. To do: Google's script on the two pages and its hosts in the CSP (`accounts.google.com`), a nonce made per sign-in (hashed for Google, plain for Supabase), the app's origins in the Google client, the invitation's code carried without the redirect, the button's look (Google's, not the app's); and a try on an iPhone with the app installed, where popups are fragile (Google's redirect mode posts the token to a route of the app instead).
+- B) **A domain of the owner's and Google's brand verification:** Google then shows "Chronovault". About 10 € a year for the domain, a public home page and a privacy policy on it, and a review by Google; combined with A, or with Supabase's custom domain, so the callback is on that domain too.
+- C) **Supabase's custom domain** (`auth.<domain>`): the current flow unchanged, Google naming that domain. A paid add-on, outside the Free plan the project runs on.
+
+**Recommended.** A): free, and the address shown is the one the friend's link opened. Done when, with Google's screens checked by hand in a private window (they cannot run in CI), "Continue with Google" on the sign-in page and on an invitation names the app's address and ends signed in, the invitation accepted; the installed app on an iPhone signs in too; and no request is blocked by the CSP (the e2e tests, which stub Google's script).
+
 ## Database (DATA)
 
 ### DATA-1 Plays are kept forever, though the statistics read 30 days
@@ -182,9 +158,9 @@ Nothing pending.
 
 ### DATA-2 Accounts that no invitation reached are kept forever
 
-**Priority:** low, until such accounts appear · **Kind:** data growth, privacy · **Found:** 2026-11-30 · **Needs:** FEAT-7
+**Priority:** low, until such accounts appear · **Kind:** data growth, privacy · **Found:** 2026-11-30
 
-**What is wrong.** With FEAT-7 sign-ups are open to Google, so anyone pressing *Continue with Google* on the sign-in page gets a listener account: a row in `auth.users` and one in `profiles`, with the person's Google address and name. Such an account reaches nothing, but it is kept for good, and the app holds the address of someone nobody invited. The same goes for an account the owner refused, or one replaced by a friend's new link. Picked up when the owner's count of listeners shows accounts that are not friends (`select count(*) from profiles where role = 'listener'` against the friends that joined).
+**What is wrong.** With sign-ups open to Google for friends ([13.4](13-deployment.md#134-after-the-first-deploy)), so anyone pressing *Continue with Google* on the sign-in page gets a listener account: a row in `auth.users` and one in `profiles`, with the person's Google address and name. Such an account reaches nothing, but it is kept for good, and the app holds the address of someone nobody invited. The same goes for an account the owner refused, or one replaced by a friend's new link. Picked up when the owner's count of listeners shows accounts that are not friends (`select count(*) from profiles where role = 'listener'` against the friends that joined).
 
 **Where.** A migration: a function that deletes the accounts to drop, run daily; pgTAP tests; [8.1](08-data-model-and-security.md#81-entities), [8.5](08-data-model-and-security.md#85-security-guarantees).
 

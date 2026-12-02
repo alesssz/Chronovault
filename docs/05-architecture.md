@@ -154,6 +154,8 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `waveformColors` | `app/lib/theme.ts` | Colors of every waveform, from the current theme (the played part in spectral blue) |
 | `<IconButton>` | component | Every button that shows only an icon: one `label` is both its `aria-label` and its tooltip; all other props go to `UButton` (menu triggers included) |
 | `<ThemeButton>` | component | The light/dark switch with its tooltip (the header from `md`, public pages; on phones the account menu has it as an entry) |
+| `useAccount` | composable | The signed-in account's role and a listener's friendships (`GET /api/me`), read once per session and per user: the role middleware, Shared with me, the invitation page |
+| `useSignOut` | composable | Sign-out with the player stopped and a toast on failure: the owner's header and the listener's layout |
 | `useSections` | composable | The app's sections (name, address, icon, when active, the dot and what it means) for the header and the phones' tab bar |
 
 ## 5.6 Brand and theme

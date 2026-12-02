@@ -7,7 +7,7 @@ import type { PlaylistCreateInput, PlaylistUpdateInput } from '~~/shared/schemas
 import type { StorageCleanupResult, StorageReport } from '~~/shared/types/storage'
 import type { AnalyticsPeriod, AnalyticsReport, PlaysReport } from '~~/shared/types/analytics'
 import type { FeedbackSeenInput, PlayRecordInput, VersionVoteInput } from '~~/shared/schemas/feedback'
-import type { Friend } from '~~/shared/types/friend'
+import type { Account, Friend, Invitation } from '~~/shared/types/friend'
 import type { FriendName } from '~~/shared/schemas/friend'
 
 /**
@@ -133,4 +133,18 @@ export const friendsApi = {
   approve: (id: string) => $fetch<Friend>(`/api/friends/${id}/approve`, { method: 'POST' }),
   /** Unties the account waiting for approval: the friend needs a new link. */
   refuse: (id: string) => $fetch<Friend>(`/api/friends/${id}/refuse`, { method: 'POST' }),
+}
+
+/** The signed-in account, owner or listener. */
+export const accountApi = {
+  /** Its role, and a listener's friendships. */
+  me: () => $fetch<Account>('/api/me'),
+}
+
+/** An invitation, by the code of its link (`/invite/<code>`). */
+export const invitationsApi = {
+  /** The friend's name, before sign-in; 404 for a link that no longer works (unknown, expired or spent). */
+  get: (code: string) => $fetch<Invitation>(`/api/invitations/${code}`),
+  /** Ties the signed-in listener to the friend, waiting for approval; 403 for an owner, 409 when this account is already another friend of that owner. */
+  accept: (code: string) => $fetch<null>(`/api/invitations/${code}/accept`, { method: 'POST' }),
 }

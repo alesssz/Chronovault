@@ -11,8 +11,13 @@ export function useSignedInRedirect(): void {
   const redirect = useSupabaseCookieRedirect()
   const router = useRouter()
 
+  // Once: signing in updates the user more than once (the session, then its claims), and a second
+  // pass, the saved page already plucked, would go to the library over it.
+  let entered = false
   watch(user, (value) => {
-    if (value) void navigateTo(appPageOrNull(router, redirect.pluck()) ?? '/', { replace: true })
+    if (!value || entered) return
+    entered = true
+    void navigateTo(appPageOrNull(router, redirect.pluck()) ?? '/', { replace: true })
   }, { immediate: true })
 }
 

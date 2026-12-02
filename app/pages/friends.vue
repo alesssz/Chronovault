@@ -180,25 +180,30 @@ async function confirm(): Promise<void> {
       data-testid="friends-empty"
     />
 
-    <!-- The friends, those waiting for approval first -->
-    <ul
+    <!-- The friends, those waiting for approval first, in a card like the library's list -->
+    <UCard
       v-else
-      class="divide-y divide-default"
-      aria-label="Friends"
+      variant="outline"
+      :ui="{ body: 'p-0 sm:p-0' }"
     >
-      <FriendRow
-        v-for="friend in ordered"
-        :key="friend.id"
-        :friend="friend"
-        :busy="busyId === friend.id"
-        @approve="approve(friend)"
-        @refuse="ask('refuse', friend)"
-        @copy="copy(friend)"
-        @renew="renew(friend)"
-        @rename="openRename(friend)"
-        @remove="ask('remove', friend)"
-      />
-    </ul>
+      <ul
+        class="divide-y divide-default"
+        aria-label="Friends"
+      >
+        <FriendRow
+          v-for="friend in ordered"
+          :key="friend.id"
+          :friend="friend"
+          :busy="busyId === friend.id"
+          @approve="approve(friend)"
+          @refuse="ask('refuse', friend)"
+          @copy="copy(friend)"
+          @renew="renew(friend)"
+          @rename="openRename(friend)"
+          @remove="ask('remove', friend)"
+        />
+      </ul>
+    </UCard>
 
     <!-- Inviting (a name) and renaming -->
     <FriendNameDialog
