@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
  * Header of the signed-in app: logo, section links (Library, Playlists,
- * Versions: the groups of versions shared for feedback), "Add" (upload),
+ * Versions: the groups of versions shared for feedback, Friends), "Add" (upload),
  * light/dark switch and the account menu (Statistics, Storage, Keyboard
  * shortcuts, Sign out).
- * Below `lg` (64rem = 1024px) the section links show only their icons, and on
- * phones the logo shows only its mark. The names come at `lg`, not `sm`: with
+ * Below `xl` (80rem = 1280px) the section links show only their icons, and on
+ * phones the logo shows only its mark. The names come at `xl`, not `sm`: with
  * the logo's name, the names and the labelled "Add" from 640px, the left
- * group does not fit below about 890px and slides under the right one.
+ * group does not fit below about 1020px and slides under the right one.
  *
  * A dot on "Versions" says that friends voted or commented on a group since
- * the owner's last visit to it (useUnseenFeedback). It is checked again
- * whenever the app comes back to the screen, since votes arrive while the
- * owner is elsewhere.
+ * the owner's last visit to it (useUnseenFeedback); one on "Friends", that an
+ * account accepted an invitation and waits for approval (useFriends). Both
+ * are checked again whenever the app comes back to the screen, since votes
+ * and acceptances arrive while the owner is elsewhere.
  */
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { APP_NAME } from '~~/shared/brand'
@@ -40,26 +41,32 @@ async function logout() {
 
 // New votes and comments on the groups of versions (the dot on "Versions").
 const { unseen, refresh: refreshUnseen } = useUnseenFeedback()
-// Back on screen (another app, another tab, the phone unlocked): friends may have voted meanwhile.
+// Accounts waiting for approval (the dot on "Friends").
+const { waiting, refresh: refreshFriends } = useFriends()
+// Back on screen (another app, another tab, the phone unlocked): friends may have voted or accepted meanwhile.
 const visibility = useDocumentVisibility()
 watch(visibility, (state) => {
-  if (state === 'visible') void refreshUnseen()
+  if (state !== 'visible') return
+  void refreshUnseen()
+  void refreshFriends()
 })
 
 // Which section link is active.
 const route = useRoute()
 /**
  * Section links; `active` also covers sub-pages (a track's edit page belongs
- * to Library); `dot` marks a section with something new in it.
+ * to Library); `dot` marks a section with something new in it, which `news`
+ * names for screen readers.
  */
 const sections = [
-  { label: 'Library', to: '/', icon: 'i-lucide-library', active: () => route.path === '/' || route.path.startsWith('/tracks'), dot: () => false },
-  { label: 'Playlists', to: '/playlists', icon: 'i-lucide-list-music', active: () => route.path.startsWith('/playlists'), dot: () => false },
-  { label: 'Versions', to: '/versions', icon: 'i-lucide-layers', active: () => route.path.startsWith('/versions'), dot: () => unseen.value.total > 0 },
+  { label: 'Library', to: '/', icon: 'i-lucide-library', active: () => route.path === '/' || route.path.startsWith('/tracks'), dot: () => false, news: '' },
+  { label: 'Playlists', to: '/playlists', icon: 'i-lucide-list-music', active: () => route.path.startsWith('/playlists'), dot: () => false, news: '' },
+  { label: 'Versions', to: '/versions', icon: 'i-lucide-layers', active: () => route.path.startsWith('/versions'), dot: () => unseen.value.total > 0, news: 'new feedback' },
+  { label: 'Friends', to: '/friends', icon: 'i-lucide-users', active: () => route.path.startsWith('/friends'), dot: () => waiting.value > 0, news: 'waiting for approval' },
 ]
 
-/** From `lg` the section links show their names, so their tooltips would only repeat them. */
-const namesShown = useMediaQuery('(width >= 64rem)')
+/** From `xl` the section links show their names, so their tooltips would only repeat them. */
+const namesShown = useMediaQuery('(width >= 80rem)')
 
 /** The Storage dialog (usage and clean-up of orphaned files). */
 const storageOpen = ref(false)
@@ -113,8 +120,8 @@ const menu = computed<DropdownMenuItem[][]>(() => [
           aria-label="Sections"
         >
           <!--
-            One link per section; the name shows from `lg`, the icon alone below, in a square like
-            the icon buttons on the right (`max-lg:px-1.5`: the hidden name would otherwise keep
+            One link per section; the name shows from `xl`, the icon alone below, in a square like
+            the icon buttons on the right (`max-xl:px-1.5`: the hidden name would otherwise keep
             the padding of a labelled button). The name stays the accessible name (aria-label),
             and shows in a tooltip while it is hidden, as for the other icon-only buttons.
           -->
@@ -128,16 +135,16 @@ const menu = computed<DropdownMenuItem[][]>(() => [
             <UButton
               :to="link.to"
               :icon="link.icon"
-              :aria-label="link.dot() ? `${link.label}, new feedback` : link.label"
+              :aria-label="link.dot() ? `${link.label}, ${link.news}` : link.label"
               color="neutral"
               variant="ghost"
               active-color="primary"
               active-variant="soft"
               :active="link.active()"
-              class="relative max-lg:px-1.5"
+              class="relative max-xl:px-1.5"
             >
-              <span class="hidden lg:inline">{{ link.label }}</span>
-              <!-- Something new in the section: a dot on the top right corner (on the icon, below `lg`) -->
+              <span class="hidden xl:inline">{{ link.label }}</span>
+              <!-- Something new in the section: a dot on the top right corner (on the icon, below `xl`) -->
               <span
                 v-if="link.dot()"
                 class="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-default"

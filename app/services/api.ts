@@ -7,6 +7,8 @@ import type { PlaylistCreateInput, PlaylistUpdateInput } from '~~/shared/schemas
 import type { StorageCleanupResult, StorageReport } from '~~/shared/types/storage'
 import type { AnalyticsPeriod, AnalyticsReport, PlaysReport } from '~~/shared/types/analytics'
 import type { FeedbackSeenInput, PlayRecordInput, VersionVoteInput } from '~~/shared/schemas/feedback'
+import type { Friend } from '~~/shared/types/friend'
+import type { FriendName } from '~~/shared/schemas/friend'
 
 /**
  * Typed client for the server API. The only place where the frontend
@@ -112,4 +114,23 @@ export const genresApi = {
     $fetch<Subgenre>(`/api/subgenres/${id}`, { method: 'PATCH', body }),
   /** Deletes one of the user's own subgenres; its tracks keep their genre. */
   deleteSubgenre: (id: string) => $fetch<null>(`/api/subgenres/${id}`, { method: 'DELETE' }),
+}
+
+/**
+ * The owner's friends and their invitations (an owner's session: a listener
+ * gets 403). Each change answers with the friend as it now is.
+ */
+export const friendsApi = {
+  /** Newest first. */
+  list: () => $fetch<Friend[]>('/api/friends'),
+  /** A new friend, with a link valid 7 days (`invitationCode`). */
+  invite: (body: FriendName) => $fetch<Friend>('/api/friends', { method: 'POST', body }),
+  rename: (id: string, body: FriendName) => $fetch<Friend>(`/api/friends/${id}`, { method: 'PATCH', body }),
+  remove: (id: string) => $fetch<null>(`/api/friends/${id}`, { method: 'DELETE' }),
+  /** A new link, replacing any unspent one; a joined friend keeps their account until it is accepted. */
+  renew: (id: string) => $fetch<Friend>(`/api/friends/${id}/invitation`, { method: 'POST' }),
+  /** Approves the account that accepted the link; 409 while nobody has. */
+  approve: (id: string) => $fetch<Friend>(`/api/friends/${id}/approve`, { method: 'POST' }),
+  /** Unties the account waiting for approval: the friend needs a new link. */
+  refuse: (id: string) => $fetch<Friend>(`/api/friends/${id}/refuse`, { method: 'POST' }),
 }

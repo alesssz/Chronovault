@@ -26,6 +26,8 @@ Chronovault/
 │   │   │                             #   + PlaylistAddTracksDialog (its "Add tracks / versions": the library, searchable),
 │   │   │                             #   PlaylistGrid (cards),
 │   │   │                             #   PlaylistVersionFeedback (a group's votes, plays and comments)
+│   │   ├── friend/                   # FriendRow (one friend: state, the action it asks for, the menu), FriendNameDialog
+│   │   │                             #   (invite, rename), FriendLinkDialog (the link just made, to copy or share: 7.20)
 │   │   ├── share/                    # ShareLinkBox (editors' sharing box), SharePlayer + ShareMiniPlayer, ShareUnavailable,
 │   │   │                             #   ShareVersionVote (a group's vote panel: the pick, saved, and its note), ShareLyrics (lyrics following the player) (public pages)
 │   │   ├── stats/                    # StatsDailyChart (one number per day: views, plays), StatsBreakdown (referrers, countries, devices)
@@ -45,6 +47,7 @@ Chronovault/
 │   │                                 #   useLongPress (a long press on a library row starts selecting, 7.17),
 │   │                                 #   useRemotePlayback (Cast to a TV or speaker, 7.5), useVersionVote (a visitor's pick, 7.17),
 │   │                                 #   useUnseenFeedback (new votes: the dot on "Versions", 7.17),
+│   │                                 #   useFriends (the owner's friends: the Friends page, the dot on "Friends", 7.20),
 │   │                                 #   useVersionFeedback (a group's feedback on its owner page, the visit recorded: 7.17),
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault")
@@ -63,6 +66,7 @@ Chronovault/
 │   │   ├── lyrics-sync.ts            #   the sync editor's rows and actions: stamp, undo, replay, nudge… (7.9)
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
 │   │   ├── feedback-playlist.ts      #   name of the "Share for feedback" playlist
+│   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first (7.20)
 │   │   ├── track-title.ts            #   where a title is cut on a narrow line: before its last word or closing (…)
 │   │   ├── play-tracker.ts           #   when listening becomes a play (30 s or half; completed at 90%)
 │   │   ├── keyboard-shortcuts.ts     #   the player's shortcuts: which key does what, and when a key is someone else's
@@ -89,6 +93,7 @@ Chronovault/
 │   │   ├── versions/index.vue        # Versions (groups made by "Share for feedback")
 │   │   ├── versions/[id].vue         # Group of versions (PlaylistEditor)
 │   │   ├── stats.vue                 # Statistics (visits and plays of the share links)
+│   │   ├── friends.vue               # Friends: invitations, and the accounts to approve (7.20)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)
