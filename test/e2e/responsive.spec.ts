@@ -16,7 +16,7 @@
  * description under the controls, the lyrics in a view of their own.
  *
  * Layout checks measured on the pages: the header's section links never slide under "Add" (at
- * risk from 640 to about 890px), the library's search box keeps a readable width (not just its
+ * risk from 640 to about 1020px), the library's search box keeps a readable width (not just its
  * icon), a title too long for a phone is cut before its last word (the library row, the player
  * bar, the full-screen view), and on a short phone the full-screen view and a track's share page keep
  * their play button in the first screen; the full-screen view's ✕ closes the player, the phones'
@@ -36,7 +36,7 @@ import { clickAndWaitForApi, signUp, uploadTrack, waitForHydration } from './hel
 const SAVE_TRACK = { method: 'PATCH', path: /^\/api\/tracks\/[0-9a-f-]+$/ }
 
 /** Pages of the signed-in app that must fit the screen width. */
-const PAGES = ['/', '/playlists', '/versions', '/stats', '/tracks/new']
+const PAGES = ['/', '/playlists', '/versions', '/friends', '/stats', '/tracks/new']
 
 /** Fails when the page is wider than the screen (it would scroll sideways). */
 async function expectNoSidewaysScroll(page: Page, path: string): Promise<void> {
@@ -276,7 +276,7 @@ test.describe('touch screens', () => {
 
     await page.goto('/')
     // The header's left group (logo, section links) ends before "Add" starts: from 640px up to
-    // about 890px the section names could slide under it (the tablet is 820px wide).
+    // about 1020px the section names could slide under it (the tablet is 820px wide).
     const sections = (await page.getByRole('navigation', { name: 'Sections' }).boundingBox())!
     const add = (await page.locator('header a[href="/tracks/new"]').filter({ visible: true }).boundingBox())!
     expect(sections.x + sections.width).toBeLessThanOrEqual(add.x)

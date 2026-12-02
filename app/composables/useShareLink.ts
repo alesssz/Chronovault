@@ -1,8 +1,18 @@
-/** What a link points to. */
+/** What a share page shows. */
 export type ShareKind = 'track' | 'playlist'
 
+/** What a link points to: a share page, or a friend's invitation (by its code). */
+export type LinkKind = ShareKind | 'invitation'
+
 /** Public page path of each kind. */
-const SHARE_PREFIX: Record<ShareKind, string> = { track: '/t/', playlist: '/p/' }
+const SHARE_PREFIX: Record<LinkKind, string> = { track: '/t/', playlist: '/p/', invitation: '/invite/' }
+
+/** The toast's title once the link is copied. */
+const COPIED_TITLE: Record<LinkKind, string> = {
+  track: 'Share link copied',
+  playlist: 'Share link copied',
+  invitation: 'Invitation link copied',
+}
 
 /**
  * Whether links go through the device's share sheet: a touch screen whose
@@ -20,7 +30,8 @@ function detectNativeShare(): boolean {
 /**
  * Share links of unlisted/public items: `<site>/t/<track id>` and
  * `<site>/p/<playlist id>`. Anyone with the link can open the public page,
- * without an account.
+ * without an account. A friend's invitation goes the same way
+ * (`<site>/invite/<code>`).
  *
  * `shareLink` is the one action buttons and menus call: the device's share
  * sheet where it fits (see detectNativeShare), otherwise a copy to the
@@ -40,15 +51,15 @@ export function useShareLink() {
   })
 
   /** Absolute URL of the public page. */
-  function shareUrl(id: string, kind: ShareKind = 'track'): string {
+  function shareUrl(id: string, kind: LinkKind = 'track'): string {
     return `${origin}${SHARE_PREFIX[kind]}${id}`
   }
 
   /** Copies the link to the clipboard and confirms with a toast (showing the link). */
-  async function copyShareLink(id: string, kind: ShareKind = 'track'): Promise<void> {
+  async function copyShareLink(id: string, kind: LinkKind = 'track'): Promise<void> {
     const url = shareUrl(id, kind)
     if (await copyText(url)) {
-      toast.add({ title: 'Share link copied', description: url, icon: 'i-lucide-link', color: 'success' })
+      toast.add({ title: COPIED_TITLE[kind], description: url, icon: 'i-lucide-link', color: 'success' })
     }
     else {
       // Clipboard not available (e.g. permission denied): show the link to copy by hand.
@@ -60,9 +71,9 @@ export function useShareLink() {
    * Shares the link: through the device's share sheet on touch screens,
    * otherwise by copying it.
    *
-   * @param title shown by the share sheet and by the receiving app (the track or playlist name).
+   * @param title shown by the share sheet and by the receiving app (the track or playlist name, the invitation's words).
    */
-  async function shareLink(id: string, kind: ShareKind = 'track', title?: string): Promise<void> {
+  async function shareLink(id: string, kind: LinkKind = 'track', title?: string): Promise<void> {
     if (!nativeShare.value) return copyShareLink(id, kind)
     try {
       await navigator.share({ title, url: shareUrl(id, kind) })

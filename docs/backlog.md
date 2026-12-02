@@ -42,6 +42,24 @@ This page is not a numbered section of the docs: it changes all the time, and it
 **Recommended.** Which option, why, and how to check it is done.
 ```
 
+## Interface (UI)
+
+### UI-49 On phones the header is crowded: four sections, Add, theme and account in one row
+
+**Priority:** medium · **Kind:** phones, navigation · **Found:** 2026-12-02
+
+**What is wrong.** With Friends the phone header holds seven buttons: the logo's mark, four section icons without names (Library, Playlists, Versions, Friends), Add, the theme switch and the account menu, with almost no room between the groups. Playlists and Versions are told apart by their icons alone, and each new section takes room from the others. On desktop the section names now show only from 1280px, where four of them fit beside Add.
+
+**Where.** [AppHeader.vue](../app/components/AppHeader.vue) (the sections and the dots, the theme switch); a new tab bar beside it, in [default.vue](../app/layouts/default.vue); [PlayerBar.vue](../app/components/player/PlayerBar.vue) and `.has-player` in [main.css](../app/assets/css/main.css) (the player and the page's bottom padding sit above the tabs); what is already at the bottom on phones: the library's selection bar ([TrackList.vue](../app/components/track/TrackList.vue), [index.vue](../app/pages/index.vue)), the editors' [SaveBar.vue](../app/components/SaveBar.vue), the lyrics editor's Stamp line, the player's swipes; [responsive.spec.ts](../test/e2e/responsive.spec.ts); [01-features.md](01-features.md) (Interface), [7.5](07-data-flows.md#75-playback), [14.2](14-conventions.md#142-code-conventions) (sections and sub-pages).
+
+**Options.**
+- A) **A tab bar at the bottom below `md` (768px):** Library, Playlists, Versions and Friends with their names and their dots, the player bar right above it; the phone header keeps the logo, Add and the account. The selection bar takes the tab bar's place while selecting, sub-pages (an editor, Upload) hide it so Save stays within reach, the full-screen player covers it, and it keeps the safe area of the home indicator. Tablets and desktops keep the sections in the header.
+- B) **Fewer buttons in the header:** Friends and the theme move into the account menu, beside Statistics and Storage, and the dot moves onto the account button. The smallest change, but Friends grows into a place used every week with FEAT-4, and it would be a tap further away.
+- C) **A side menu (☰)** holding the sections and the account's entries: a clean header for good, but Library and Playlists, used all the time, take two taps.
+- D) **Versions as a tab inside Playlists** (they are playlists in the database): one section fewer, but the groups and their "N new" badges would be less in view, and the addresses and tests change.
+
+**Recommended.** A), with the theme switch moving into the account menu (or into the profile page, FEAT-8). Playlists, Versions and Friends stay three sections: listening, choosing between versions, and the people things are sent to are three different jobs. Done when, on a phone, the tabs are reachable on every section page with the player open, the selection bar and an editor's Save each take the bottom without overlapping the tabs, the header shows logo, Add and account only, and `responsive.spec.ts` checks it on the phone project, the tablet keeping the header's sections.
+
 ## Features (FEAT)
 
 ### FEAT-4 What was sent to a friend is only as safe as each link: no "Shared with me"
@@ -100,19 +118,15 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **Priority:** medium · **Kind:** accounts, sign-in · **Found:** 2026-11-30
 
-**What is wrong.** Sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)), so a friend can only be given links. The database and the API are in place: every new account is a listener, writes nothing and gets `403` from every route that takes a session ([8.5](08-data-model-and-security.md#85-security-guarantees)); an owner can invite a friend, a listener accept the link, and the owner approve or refuse that account ([7.20](07-data-flows.md#720-friends-and-invitations)); the *Before User Created* hook that lets in Google accounts only exists, switched off. What is missing is everything a person sees: no invitation page, no pages for a listener, no Friends page for the owner, and production's sign-ups and hook are off. For FEAT-4 a friend needs an account that receives what is sent to them.
+**What is wrong.** Sign-ups are closed ([13.4](13-deployment.md#134-after-the-first-deploy)), so a friend can only be given links. The database and the API are in place: every new account is a listener, writes nothing and gets `403` from every route that takes a session ([8.5](08-data-model-and-security.md#85-security-guarantees)); an owner invites a friend from the Friends page, a listener accepts the link through the API, and the owner approves or refuses that account on the page ([7.20](07-data-flows.md#720-friends-and-invitations)); the *Before User Created* hook that lets in Google accounts only exists, switched off. What is missing is what the friend sees: no invitation page, no pages for a listener, and production's sign-ups and hook are off. For FEAT-4 a friend needs an account that receives what is sent to them.
 
 **Where.**
 - **App:**
   - **`/invite/<code>`:** the invitation, by the name the owner gave the friend ("Marco, you have music waiting", `GET /api/invitations/:code`), then **Continue with Google**. The code has to survive the round trip through Google (in the address `/confirm` comes back to, as the requested page does today); back from Google, the page accepts it (`POST /api/invitations/:code/accept`) and opens Shared with me. An expired or spent link, and an owner's session, each get their own message.
   - **For a listener:** a shell with **Shared with me** only: no library, upload, playlists, versions, statistics or storage, chosen by the role (`GET /api/me`). `/` leads there, so the installed app opens on it after sign-in. It says "Waiting for approval" until the owner approves, then "Nothing has been shared with you yet" until FEAT-4 sends something; an account no invitation reached (a stranger's) sees the second.
-  - **For the owner, a Friends page** (`/api/friends`):
-    - **Invite:** a name, then the link to send (Copy, or the share sheet on phones); the friend's row keeps the link to copy again until it is accepted.
-    - **Per friend:** "invited" (or "link expired"), "waiting for approval" with the Google address that accepted and **Approve** / **Refuse**, or "joined" with that address; **New link** at any time (replacing the account once accepted); Rename; Remove.
-    - **A badge** on Friends in the navigation counting the friends waiting for approval, as the feedback badge counts new votes, so an acceptance is noticed without opening the page.
   - **The sign-in page:** "Sign up" leaves it, since only Google makes accounts.
 - **Supabase settings (production), once the pages are online:** **Allow new users to sign up** on; the hook on (Authentication → Hooks → Before User Created → Postgres, `public.hook_before_user_created`); anonymous sign-ins off. [13.4](13-deployment.md#134-after-the-first-deploy) lists these Auth settings as the ones to check after any change in the dashboard, and [13.10](13-deployment.md#1310-signing-in-with-google) is rewritten to match.
-- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection) and [7.20](07-data-flows.md#720-friends-and-invitations) (the pages), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md).
+- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection) and [7.20](07-data-flows.md#720-friends-and-invitations) (the friend's pages), 13.4, 13.10, [16](16-troubleshooting.md) (a broken hook, below), [01-features.md](01-features.md) (the Friends row's last sentence).
 
 **Options.**
 - A) **An invitation link, accounts with Google, sign-ups open to Google only, the owner approving.**
@@ -137,7 +151,32 @@ This page is not a numbered section of the docs: it changes all the time, and it
 - **Strangers' accounts** take a row each and nothing else; DATA-2 deletes them if they ever appear.
 - **Anonymous sessions:** the TV page planned in [15.2](15-limitations-and-next-steps.md#152-next-steps) signs the TV in anonymously. Turning anonymous sign-ins on for it makes users that the trigger makes listeners and that the hook may see: that work has to let them through the hook and keep them out of DATA-2's clean-up.
 - **Security rests on the role**, since anyone with a Google account can make one: the checks that keep a write from being left open, one added later included, are in place (`listener_role.test.sql`, `listener.spec.ts`) and must keep passing.
-- **Done when,** in the e2e tests, a listener opening an invitation sees the friend's name and, once accepted, "Waiting for approval"; the owner sees the badge and the address, approves, and the listener's page becomes Shared with me; the listener sees none of the owner's pages (each leads back to Shared with me); an expired link says so. The rules underneath are tested already (`friends.test.sql`, and the invitation through the API in `listener.spec.ts`).
+- **Done when,** in the e2e tests, a listener opening an invitation sees the friend's name and, once accepted, "Waiting for approval"; the owner approves them on the Friends page, and the listener's page becomes Shared with me; the listener sees none of the owner's pages (each leads back to Shared with me); an expired link says so. The rules underneath are tested already (`friends.test.sql`, and the invitation through the API in `listener.spec.ts`).
+
+### FEAT-8 No profile page: the account is a menu, and has no name or picture
+
+**Priority:** low · **Kind:** accounts, missing feature · **Found:** 2026-12-02
+
+**What is wrong.** What belongs to the account is scattered in the account menu (the email as a label, Statistics, Storage, Export & import metadata, Keyboard shortcuts, Sign out), and the theme is a button of its own in the header. The account has no name or picture of its own: friends will see the owner only by email, where FEAT-7's invitation page would rather say who invited them ("Anna invited you") and FEAT-4's Shared with me who sent what. Changing the password exists only through the "Forgot password?" email, and nothing shows how one signs in (password, Google, both).
+
+**Where.**
+- **Database:** a migration giving `profiles` a `display_name` (1–60) and an `avatar_path` (in the `covers` bucket, or none to use the Google picture from `user_metadata`); a column grant so each user updates those two of their own row only, the role staying unwritable; the friend's side reading the owner's name through the `security definer` functions (`get_invitation`, `get_friendships`); pgTAP tests.
+- **Server:** `GET /api/me` gains the name and the picture; `PATCH /api/me` changes them; the avatar's upload as a cover's.
+- **App:** a `/profile` page, opened by the account button (on phones its only door with UI-49's tab bar), with:
+  - **who you are:** picture, name (as friends see it), email, how you sign in, Change password;
+  - **your library at a glance:** tracks, playlists, groups of versions, friends, the storage used, with links to Statistics and Storage;
+  - **preferences:** theme (light, dark, as the device), keyboard shortcuts (with a mouse);
+  - **your data:** Export & import metadata, the storage clean-up;
+  - **Sign out.**
+- **A listener's profile** is the same page with less: picture, name, how they sign in, the owners who invited them (approved or waiting, `GET /api/me`), Sign out.
+- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection), [8](08-data-model-and-security.md), [9](09-api-reference.md), [01-features.md](01-features.md).
+
+**Options.**
+- A) **A profile page that takes over the account menu:** the account button opens `/profile`, and the menu's entries become its sections. One place for everything about the account, and room to add to it.
+- B) **A small profile dialog** for the name and picture only, the account menu kept as it is: less to build, but the menu keeps growing, and on phones it is one more popup.
+- C) **Name and picture from Google only:** nothing to edit, but a password account has neither, and the owner cannot choose how friends see them.
+
+**Recommended.** A), after UI-49 (which decides what stays in the phone header) and before FEAT-4, so the friend's pages can name who sent what. The name starts as the Google one when there is one. Done when the account button opens the profile; the name and picture changed there show on reload and in a friend's `GET /api/me` (pgTAP: a user changes their own name and picture only, never their role or another's); every entry of today's account menu is reachable from the page; and the e2e tests open it on desktop and phone.
 
 ## Database (DATA)
 
