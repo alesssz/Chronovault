@@ -18,10 +18,24 @@ import { toHttpError } from '../utils/errors'
 /** A friend row as the API needs it. */
 export type FriendRow = Pick<Tables<'friends'>, 'id' | 'name' | 'user_id' | 'account_email' | 'approved_at' | 'invite_code' | 'invite_expires_at' | 'created_at'>
 
-/** A listener's place with an owner, as get_friendships() returns it. */
-export interface FriendshipRow {
+/** An owner's profile card, as get_invitation() and get_friendships() give it with the friend's row. */
+export interface OwnerCardColumns {
+  owner_name: string
+  owner_tagline: string | null
+  owner_bio: string | null
+  owner_avatar_path: string | null
+  owner_google_picture: string | null
+}
+
+/** A listener's place with an owner, as get_friendships() returns it: the owner's card with it. */
+export interface FriendshipRow extends OwnerCardColumns {
   name: string
   approved: boolean
+}
+
+/** What get_invitation() returns: the friend's name, and who invited them. */
+export interface InvitationRow extends OwnerCardColumns {
+  name: string
 }
 
 /** Columns read from `friends`. */
@@ -85,11 +99,11 @@ export async function deleteFriendRow(db: DbClient, id: string): Promise<boolean
 
 // --- The friend ----------------------------------------------------------------------
 
-/** The friend's name on an unspent, unexpired link, or null (anyone, signed in or not). */
-export async function findInvitationName(db: DbClient, code: string): Promise<string | null> {
+/** The friend's name on an unspent, unexpired link and who invited them, or null (anyone, signed in or not). */
+export async function findInvitation(db: DbClient, code: string): Promise<InvitationRow | null> {
   const { data, error } = await db.rpc('get_invitation', { p_code: code }).maybeSingle()
   if (error) throw toHttpError(error, 'invitations.find')
-  return data?.name ?? null
+  return data
 }
 
 /**
@@ -107,4 +121,11 @@ export async function listFriendshipRows(db: DbClient): Promise<FriendshipRow[]>
   const { data, error } = await db.rpc('get_friendships')
   if (error) throw toHttpError(error, 'friendships.list')
   return data
+}
+
+/** How many friends the owner has, whatever their state. */
+export async function countFriends(db: DbClient): Promise<number> {
+  const { count, error } = await db.from('friends').select('id', { count: 'exact', head: true })
+  if (error) throw toHttpError(error, 'friends.count')
+  return count ?? 0
 }

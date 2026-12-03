@@ -133,14 +133,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"role": Database["public"]['Enums']["account_role"],"user_id": string
+                    "avatar_path": string | null,"bio": string | null,"created_at": string,"display_name": string | null,"role": Database["public"]['Enums']["account_role"],"tagline": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"role"?: Database["public"]['Enums']["account_role"],"user_id": string
+                    "avatar_path"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string | null,"role"?: Database["public"]['Enums']["account_role"],"tagline"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"role"?: Database["public"]['Enums']["account_role"],"user_id"?: string
+                    "avatar_path"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string | null,"role"?: Database["public"]['Enums']["account_role"],"tagline"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -240,12 +240,17 @@ isOneToOne: false
                            },
 "get_friendships":
 { Args: Record<PropertyKey, never>; Returns: {
-              "approved": boolean,"name": string
+              "approved": boolean,"name": string,"owner_avatar_path": string,"owner_bio": string,"owner_google_picture": string,"owner_name": string,"owner_tagline": string
             }[]
                            },
 "get_invitation":
 { Args: { "p_code": string }; Returns: {
-              "name": string
+              "name": string,"owner_avatar_path": string,"owner_bio": string,"owner_google_picture": string,"owner_name": string,"owner_tagline": string
+            }[]
+                           },
+"get_profile":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "avatar_path": string,"bio": string,"google_picture": string,"member_since": string,"name": string,"tagline": string
             }[]
                            },
 "get_shared_playlist":

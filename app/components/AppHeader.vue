@@ -1,27 +1,23 @@
 <script setup lang="ts">
 /**
- * Header of the signed-in app: logo, section links (useSections), light/dark
- * switch and the account menu (Statistics, Storage, Keyboard shortcuts, Sign
- * out). Only places to go: adding tracks is the library's own action, in its
- * page.
+ * Header of the signed-in app: logo, section links (useSections) and, set
+ * apart by a rule, the account's picture, which opens its menu (AccountMenu:
+ * Edit profile, the theme, Statistics, Storage, Export & import, Keyboard
+ * shortcuts, Sign out). Only places to go: adding tracks is the library's own
+ * action, in its page; the theme has its three choices in the menu, so no
+ * switch of its own here.
  *
- * On phones (below `md`) it keeps the logo and the account menu: the
- * sections are in the tab bar at the bottom (AppTabBar), the light/dark
- * switch in the account menu. From `md` the section links show only their
- * icons up to `lg` (64rem = 1024px), their names in tooltips: with the
- * logo's name and the four names, the header needs about 940px.
+ * On phones (below `md`) it keeps the logo and the account: the sections are
+ * in the tab bar at the bottom (AppTabBar). From `md` the section links show
+ * only their icons up to `lg` (64rem = 1024px), their names in tooltips:
+ * with the logo's name and the four names, the header needs about 940px.
  *
  * The sections' dots (new feedback on "Versions", friends waiting for
  * approval on "Friends") are checked again whenever the app comes back to
  * the screen, since votes and acceptances arrive while the owner is
  * elsewhere. Here, not in the tab bar: the header is on every page.
  */
-import type { DropdownMenuItem } from '@nuxt/ui'
 import { APP_NAME } from '~~/shared/brand'
-
-// The account email shown in the menu.
-const user = useSupabaseUser()
-const logout = useSignOut()
 
 // The counts behind the sections' dots.
 const { refresh: refreshUnseen } = useUnseenFeedback()
@@ -38,53 +34,6 @@ const sections = useSections()
 
 /** From `lg` the section links show their names, so their tooltips would only repeat them. */
 const namesShown = useMediaQuery('(width >= 64rem)')
-
-/** The Storage dialog (usage and clean-up of orphaned files). */
-const storageOpen = ref(false)
-/** The list of keyboard shortcuts (also opened by the ? key). */
-const shortcutsOpen = useShortcutsHelp()
-/**
- * A mouse or trackpad is the primary pointer: only then does the menu offer
- * "Keyboard shortcuts". On phones and tablets there is usually no keyboard;
- * one that has one still opens the list with "?". The pointer, not
- * the width, decides, as for the volume slider (pageControlsVolume).
- */
-const finePointer = useMediaQuery('(pointer: fine)')
-
-/** Below `md` the light/dark switch is an entry of the menu, not a button of the header. */
-const phone = useMediaQuery('(width < 48rem)')
-// The theme the entry switches away from.
-const colorMode = useColorMode()
-/** The menu's light/dark entry, saying what it switches to (as ThemeButton does). */
-const themeItem = computed<DropdownMenuItem>(() => {
-  const dark = colorMode.value === 'dark'
-  return {
-    label: dark ? 'Light mode' : 'Dark mode',
-    icon: dark ? 'i-lucide-sun' : 'i-lucide-moon',
-    onSelect: () => (colorMode.preference = dark ? 'light' : 'dark'),
-  }
-})
-
-/**
- * Account menu: who is signed in, Statistics, Storage, Export & import
- * metadata, Keyboard shortcuts (with a fine pointer), the light/dark switch
- * (on phones), Sign out.
- */
-const menu = computed<DropdownMenuItem[][]>(() => [
-  [{ label: user.value?.email ?? 'Account', type: 'label', icon: 'i-lucide-user' }],
-  [
-    // Visits to the share links (pages/stats.vue).
-    { label: 'Statistics', icon: 'i-lucide-chart-column', to: '/stats' },
-    { label: 'Storage', icon: 'i-lucide-hard-drive', onSelect: () => (storageOpen.value = true) },
-    // Every track's metadata in one file, and many tracks filled in from one (pages/tracks/import.vue).
-    { label: 'Export & import metadata', icon: 'i-lucide-file-spreadsheet', to: '/tracks/import' },
-    ...(finePointer.value
-      ? [{ label: 'Keyboard shortcuts', icon: 'i-lucide-keyboard', onSelect: () => (shortcutsOpen.value = true) }]
-      : []),
-    ...(phone.value ? [themeItem.value] : []),
-  ],
-  [{ label: 'Sign out', icon: 'i-lucide-log-out', onSelect: logout }],
-])
 </script>
 
 <template>
@@ -146,25 +95,14 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         </nav>
       </div>
 
-      <!-- Right: theme (from `md`, in the account menu on phones), account menu -->
-      <div class="flex items-center gap-1">
-        <div class="hidden md:flex">
-          <ThemeButton />
-        </div>
-        <UDropdownMenu
-          :items="menu"
-          :content="{ align: 'end' }"
-        >
-          <IconButton
-            icon="i-lucide-circle-user-round"
-            color="neutral"
-            variant="ghost"
-            label="User menu"
-          />
-        </UDropdownMenu>
+      <!-- Right, set apart from the sections by a rule from `md`: the account's menu, the theme in it -->
+      <div class="flex items-center gap-3">
+        <USeparator
+          orientation="vertical"
+          class="hidden h-6 md:flex"
+        />
+        <AccountMenu />
       </div>
     </UContainer>
-    <!-- The Storage dialog, opened from the account menu -->
-    <StorageDialog v-model:open="storageOpen" />
   </header>
 </template>

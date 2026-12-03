@@ -2,10 +2,11 @@
 /**
  * The invitation a friend opens (`/invite/<code>`, the link the owner sent
  * from the Friends page). Before sign-in it greets them by the name the owner
- * gave them and offers Continue with Google, which makes their account (a
- * listener) the first time. Back from Google, or opened while signed in, it
- * accepts the invitation and opens Shared with me, where they wait for the
- * owner's approval.
+ * gave them, says who invited them (InvitationGreeting: the owner's picture,
+ * name, tagline and bio, as their profile sets them) and offers Continue
+ * with Google, which makes their account (a listener) the first time. Back
+ * from Google, or opened while signed in, it accepts the invitation and
+ * opens Shared with me, where they wait for the owner's approval.
  *
  * The code survives the round trip through Google in the cookie of the page
  * to return to after sign-in, the one the auth middleware saves for any page
@@ -125,16 +126,15 @@ async function signIn() {
       class="flex flex-col gap-6 text-center"
       data-testid="invitation"
     >
-      <div class="flex flex-col">
-        <UIcon
-          name="i-lucide-music"
-          class="mx-auto mb-2 size-8 text-primary"
+      <!-- Who invited them, as their profile sets them, then the friend greeted by name; how to accept -->
+      <div class="flex flex-col items-center">
+        <InvitationGreeting
+          v-if="invitation"
+          :friend-name="invitation.name"
+          :owner="invitation.owner"
         />
-        <h1 class="text-xl font-semibold text-pretty text-highlighted">
-          {{ invitation?.name }}, you have music waiting
-        </h1>
-        <p class="mt-1 text-base text-pretty text-muted">
-          A friend invited you to listen to what they share with you here. Sign in to accept: they approve your account, then it's all in one place.
+        <p class="mt-2 text-sm text-pretty text-muted">
+          Sign in to accept: they approve your account, then it's all in one place.
         </p>
       </div>
       <div

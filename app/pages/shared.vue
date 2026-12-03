@@ -25,6 +25,11 @@ watch(visibility, (state) => {
 
 /** Where the friend stands, once the account is read. */
 const status = computed(() => (account.value ? listenerStatus(account.value) : null))
+/** Who will approve them: the owner by name when there is one, as their profile names them. */
+const waitingFor = computed(() => {
+  const owners = account.value?.friendships.map(friendship => friendship.owner.name) ?? []
+  return owners.length === 1 ? owners[0] : 'Your friend'
+})
 </script>
 
 <template>
@@ -38,7 +43,7 @@ const status = computed(() => (account.value ? listenerStatus(account.value) : n
       v-if="status === 'waiting'"
       icon="i-lucide-hourglass"
       title="Waiting for approval"
-      :description="`Your friend will see ${user?.email ?? 'your account'} and approve it. What they share with you will show up here.`"
+      :description="`${waitingFor} will see ${user?.email ?? 'your account'} and approve it. What they share with you will show up here.`"
       class="py-16"
       data-testid="shared-waiting"
     />

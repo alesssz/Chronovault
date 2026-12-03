@@ -57,6 +57,9 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
 }
 
+/** Where Google serves account pictures (server/mappers/profile.ts shows them from there only). */
+const GOOGLE_PICTURES_ORIGIN = 'https://lh3.googleusercontent.com'
+
 /**
  * The policy of one page, allowing inline scripts that carry `nonce`;
  * `castSdk` adds the Cast SDK's origin, for /cast-test only (loadsCastSdk).
@@ -75,9 +78,10 @@ export function contentSecurityPolicy(nonce: string, origins: CspOrigins, castSd
     // Vue's :style bindings and Nuxt UI's inline styles: not worth a nonce each.
     'style-src': ['\'self\'', '\'unsafe-inline\''],
     // blob: the cover crop editor previews the picked file; data: small inlined icons;
-    // Supabase: the covers of the share pages (/t, /p), signed Storage URLs. The owner's
-    // pages use the app's own /api/covers addresses instead.
-    'img-src': ['\'self\'', 'data:', 'blob:', ...(supabase ? [supabase] : [])],
+    // Supabase: the covers of the share pages (/t, /p), signed Storage URLs, and the profile
+    // pictures (the public avatars bucket). The owner's pages use the app's own /api/covers
+    // addresses for covers. Google: a Google account's own picture, until one is uploaded.
+    'img-src': ['\'self\'', 'data:', 'blob:', ...(supabase ? [supabase] : []), GOOGLE_PICTURES_ORIGIN],
     'font-src': ['\'self\'', 'data:'],
     // blob: wavesurfer can play audio it fetched itself (lyrics sync timeline).
     'media-src': ['\'self\'', 'blob:', ...(audio ? [audio] : [])],

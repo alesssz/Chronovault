@@ -1,8 +1,10 @@
-import type { Account, AccountRole, Friend, Invitation } from '~~/shared/types/friend'
+import type { Friend, Invitation } from '~~/shared/types/friend'
 import type { DbClient } from '../utils/auth'
 import { conflict, forbidden, notFound } from '../utils/errors'
 import { toFriend } from '../mappers/friend'
 import * as friendsRepo from '../repositories/friends.repository'
+import { avatarUrl } from '../repositories/profiles.repository'
+import { ownerCard } from './profiles.service'
 
 /**
  * Friends and their invitations. The owner invites a friend by name and
@@ -84,11 +86,11 @@ export async function refuseFriend(db: DbClient, id: string): Promise<Friend> {
   return ownFriend(db, id)
 }
 
-/** What the invitation page shows; 404 for an unknown, expired or spent code, which look the same. */
+/** What the invitation page shows, who invited the friend included; 404 for an unknown, expired or spent code, which look the same. */
 export async function getInvitation(db: DbClient, code: string): Promise<Invitation> {
-  const name = await friendsRepo.findInvitationName(db, code)
-  if (name === null) throw notFound('This invitation has expired or was already used')
-  return { name }
+  const row = await friendsRepo.findInvitation(db, code)
+  if (row === null) throw notFound('This invitation has expired or was already used')
+  return { name: row.name, owner: ownerCard(row, path => avatarUrl(db, path)) }
 }
 
 /** The signed-in listener accepts an invitation, and waits for the owner's approval. */
@@ -104,10 +106,4 @@ export async function acceptInvitation(db: DbClient, code: string): Promise<void
       default: throw error
     }
   }
-}
-
-/** The signed-in account: its role, and the owners who invited it. */
-export async function getAccount(db: DbClient, role: AccountRole): Promise<Account> {
-  // An owner is nobody's friend (accept_invitation refuses them): no need to ask.
-  return { role, friendships: role === 'owner' ? [] : await friendsRepo.listFriendshipRows(db) }
 }

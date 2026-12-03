@@ -3,8 +3,8 @@ import { accountApi } from '~/services/api'
 
 /**
  * The signed-in account (GET /api/me): its role, which decides the pages the
- * app shows (the role middleware), and a listener's friendships (Shared with
- * me). Read once per user and kept for the session: a role changes only in
+ * app shows (the role middleware), its name and picture (the account button,
+ * the profile), and a listener's friendships (Shared with me). Read once per user and kept for the session: a role changes only in
  * the database. The cache names the user it belongs to, so signing in as
  * someone else reads it again.
  */
@@ -29,5 +29,11 @@ export function useAccount() {
     return account.value ?? refresh()
   }
 
-  return { account, load, refresh }
+  /** Keeps the cache in step with the account the API just answered with (a profile change). */
+  function remember(fresh: Account): void {
+    const userId = user.value?.sub
+    if (userId) cache.value = { userId, account: fresh }
+  }
+
+  return { account, load, refresh, remember }
 }

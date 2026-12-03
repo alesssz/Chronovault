@@ -7,7 +7,8 @@ import type { PlaylistCreateInput, PlaylistUpdateInput } from '~~/shared/schemas
 import type { StorageCleanupResult, StorageReport } from '~~/shared/types/storage'
 import type { AnalyticsPeriod, AnalyticsReport, PlaysReport } from '~~/shared/types/analytics'
 import type { FeedbackSeenInput, PlayRecordInput, VersionVoteInput } from '~~/shared/schemas/feedback'
-import type { Account, Friend, Invitation } from '~~/shared/types/friend'
+import type { Account, Friend, Invitation, LibrarySummary } from '~~/shared/types/friend'
+import type { ProfileUpdate } from '~~/shared/schemas/profile'
 import type { FriendName } from '~~/shared/schemas/friend'
 
 /**
@@ -137,8 +138,12 @@ export const friendsApi = {
 
 /** The signed-in account, owner or listener. */
 export const accountApi = {
-  /** Its role, and a listener's friendships. */
+  /** Its role, name and picture, and a listener's friendships. */
   me: () => $fetch<Account>('/api/me'),
+  /** The owner's name and picture (a picture uploaded first; null removes it); answers with the account as it now is. */
+  update: (body: ProfileUpdate) => $fetch<Account>('/api/me', { method: 'PATCH', body }),
+  /** What the owner's library holds, counted. */
+  library: () => $fetch<LibrarySummary>('/api/me/library'),
 }
 
 /** An invitation, by the code of its link (`/invite/<code>`). */

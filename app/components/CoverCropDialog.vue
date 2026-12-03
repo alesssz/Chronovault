@@ -10,7 +10,8 @@ import {
 } from '~/lib/image'
 
 /**
- * Crop editor for a cover picked by the user (tracks and playlists).
+ * Crop editor for a cover picked by the user (tracks and playlists), and for
+ * a profile picture.
  *
  * The image fills a square frame; what the frame shows is what the cover
  * will be. Drag (mouse or finger) to move the image, zoom with the slider,
@@ -21,10 +22,14 @@ import {
  * The state is a CropView in source pixels (screen independent); on confirm
  * it emits the CropRect to cut, and the page converts and uploads.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** The image to crop; the dialog shows it while open. */
   file: File | null
-}>()
+  /** The dialog's title ("Crop the photo" for a profile picture). */
+  title?: string
+  /** The confirm button's label. */
+  confirmLabel?: string
+}>(), { title: 'Crop the cover', confirmLabel: 'Use cover' })
 
 /** `v-model:open`: the parent opens the editor when an image is picked. */
 const open = defineModel<boolean>('open', { default: false })
@@ -193,7 +198,7 @@ function confirm() {
 <template>
   <UModal
     v-model:open="open"
-    title="Crop the cover"
+    :title="title"
     description="Drag to move · scroll, pinch or use the slider to zoom."
   >
     <template #body>
@@ -311,7 +316,7 @@ function confirm() {
             @click="open = false"
           />
           <UButton
-            label="Use cover"
+            :label="confirmLabel"
             icon="i-lucide-check"
             :disabled="!ready"
             data-testid="crop-confirm"

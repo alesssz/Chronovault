@@ -3,9 +3,12 @@
  * Rows are converted by server/mappers/friend.ts.
  *
  *   Account    → who is signed in: an owner, or a listener and their friendships
+ *   Person     → a name, tagline, bio and picture, as friends see an owner
  *   Friend     → the owner's Friends page
  *   Invitation → the invitation page /invite/:code (anyone with the link)
  */
+
+import type { TrackSummary } from './track'
 
 /**
  * What an account may do (also the Postgres enum `account_role`):
@@ -40,10 +43,27 @@ export interface Friend {
   createdAt: string
 }
 
+/**
+ * Someone as others see them: the name they chose (or Google's, or their
+ * email before the @), a tagline and a bio if they wrote them, and a
+ * picture, or null for the default one (DEFAULT_AVATAR).
+ */
+export interface Person {
+  name: string
+  /** One line under the name ("Chronovault · history in music"); null for none. */
+  tagline: string | null
+  /** A few lines about them; null for none. */
+  bio: string | null
+  /** A picture they uploaded, or their Google account's; null: show the default one. */
+  pictureUrl: string | null
+}
+
 /** What the invitation page shows before sign-in. */
 export interface Invitation {
   /** The name the owner gave the friend. */
   name: string
+  /** Who invited them. */
+  owner: Person
 }
 
 /** A listener's place with an owner who invited them. */
@@ -52,11 +72,28 @@ export interface Friendship {
   name: string
   /** The owner approved this account: it reaches what they send. */
   approved: boolean
+  /** That owner. */
+  owner: Person
 }
 
 /** The signed-in account (GET /api/me). */
-export interface Account {
+export interface Account extends Person {
   role: AccountRole
+  /** The picture is one they uploaded (Remove photo), not Google's nor the default one. */
+  ownPicture: boolean
+  /** When the account was made (ISO 8601): "Member since", shown to the account alone. */
+  memberSince: string | null
   /** The owners who invited this account, oldest first; none for an owner. */
   friendships: Friendship[]
+}
+
+/** What a library holds, for the profile page (GET /api/me/library). */
+export interface LibrarySummary {
+  tracks: number
+  playlists: number
+  /** Groups of versions shared for feedback. */
+  groups: number
+  friends: number
+  /** The last tracks uploaded, newest first (at most 3). */
+  latest: TrackSummary[]
 }

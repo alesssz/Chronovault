@@ -5,6 +5,7 @@
  *                                                      <userId>/<trackId>.<revision>.<ext>  (a replaced file)
  *   covers  (Supabase Storage)                         <userId>/<trackId>.webp
  *                                                      <userId>/playlists/<playlistId>.webp
+ *   avatars (Supabase Storage, public)                 <userId>/<uuid>.webp  (a new name per picture)
  *
  * The first folder is always the owner's id: the storage RLS policies
  * (upload only into your own folder) rely on this rule, and the `tracks` /
@@ -18,6 +19,8 @@
 export const AUDIO_BUCKET = 'audio'
 /** Supabase Storage bucket of track and playlist covers. */
 export const COVERS_BUCKET = 'covers'
+/** Supabase Storage bucket of profile pictures: public, so the invitation page shows one before sign-in. */
+export const AVATARS_BUCKET = 'avatars'
 
 /**
  * True when a storage key names one file by a plain path: no empty, `.` or
@@ -67,6 +70,23 @@ export function buildCoverPath(userId: string, trackId: string): string {
 /** Custom playlist covers: `<userId>/playlists/<playlistId>.webp` (never mistaken for a track file). */
 export function buildPlaylistCoverPath(userId: string, playlistId: string): string {
   return `${userId}/playlists/${playlistId}.webp`
+}
+
+/**
+ * A profile picture's path, `<userId>/<uuid>.webp`: a new name for each
+ * picture, so a cached address never shows an old one for a new one.
+ */
+export function buildAvatarPath(userId: string, pictureId: string): string {
+  return `${userId}/${pictureId}.webp`
+}
+
+/** A lower-case random UUID, as crypto.randomUUID() makes them. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** True when the path is a profile picture of this user, as the database accepts it (profiles.avatar_path). */
+export function isAvatarPath(path: string, userId: string): boolean {
+  const prefix = `${userId}/`
+  return path.startsWith(prefix) && path.endsWith('.webp') && UUID.test(path.slice(prefix.length, -'.webp'.length))
 }
 
 /** An audio file's extension as the database accepts it: 1 to 10 lower-case letters and digits. */

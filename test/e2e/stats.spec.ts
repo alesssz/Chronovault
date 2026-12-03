@@ -23,9 +23,9 @@ test.describe('statistics', () => {
     }, groupTitle)
     await page.getByRole('link', { name: 'Go to library' }).click()
 
-    // --- Opened from the account menu ---
-    await page.getByRole('button', { name: 'User menu' }).click()
-    await page.getByRole('menuitem', { name: 'Statistics' }).click()
+    // --- Opened from the account's menu ---
+    await page.getByRole('button', { name: 'Account' }).click()
+    await page.getByRole('link', { name: 'Statistics' }).click()
     await expect(page).toHaveURL(/\/stats$/)
     await expect(page.getByRole('heading', { name: 'Statistics' })).toBeVisible()
 

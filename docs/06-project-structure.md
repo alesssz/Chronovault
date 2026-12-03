@@ -7,7 +7,7 @@ Chronovault/
 │   ├── app.config.ts                 # Nuxt UI theme: gold, spectral blue, night blue (5.6)
 │   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the tab bar and the player bar
 │   ├── components/
-│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue
+│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
@@ -26,6 +26,9 @@ Chronovault/
 │   │   │                             #   + PlaylistAddTracksDialog (its "Add tracks / versions": the library, searchable),
 │   │   │                             #   PlaylistGrid (cards),
 │   │   │                             #   PlaylistVersionFeedback (a group's votes, plays and comments)
+│   │   ├── account/                  # AccountMenu (the picture and its menu) + AccountMenuBody (what the menu holds, 7.21)
+│   │   ├── profile/                  # ProfileHero (cover, picture, name, tagline, bio), ProfileEditDialog (Edit profile),
+│   │   │                             #   ProfilePicture (the owner's photo: crop, upload to the avatars bucket, remove)
 │   │   ├── friend/                   # FriendRow (one friend: state, the action it asks for, the menu), FriendNameDialog
 │   │   │                             #   (invite, rename), FriendLinkDialog (the link just made, to copy or share: 7.20)
 │   │   ├── share/                    # ShareLinkBox (editors' sharing box), SharePlayer + ShareMiniPlayer, ShareUnavailable,
@@ -71,6 +74,7 @@ Chronovault/
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
 │   │   ├── feedback-playlist.ts      #   name of the "Share for feedback" playlist
 │   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first (7.20)
+│   │   ├── relative-time.ts          #   "2 days ago", "October 2026" (the profile)
 │   │   ├── account.ts                #   which pages each role reaches; what a listener's Shared with me says (7.1, 7.20)
 │   │   ├── track-title.ts            #   where a title is cut on a narrow line: before its last word or closing (…)
 │   │   ├── play-tracker.ts           #   when listening becomes a play (30 s or half; completed at 90%)
@@ -100,7 +104,8 @@ Chronovault/
 │   │   ├── stats.vue                 # Statistics (visits and plays of the share links)
 │   │   ├── friends.vue               # Friends: invitations, and the accounts to approve (7.20)
 │   │   ├── invite/[code].vue         # The invitation a friend opens: Continue with Google, then accepted (7.20)
-│   │   ├── shared.vue                # Shared with me: a listener's only page (7.20)
+│   │   ├── shared.vue                # Shared with me: a listener's home (7.20)
+│   │   ├── profile.vue               # Profile: what friends see, the last uploads, the account; "As a friend" (7.21)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)
@@ -111,12 +116,12 @@ Chronovault/
 │   └── utils/                        # errors (human-readable messages) · clipboard · visibility (labels, icons) · playlist-purpose
 ├── server/                           # Backend (Nitro)
 │   ├── api/                          # HTTP routes (see section 9)
-│   ├── services/                     # tracks · genres · playlists · sharing · friends (invitations, approval) · storage-cleanup · covers · analytics (+ analytics-demo)
+│   ├── services/                     # tracks · genres · playlists · sharing · friends (invitations, approval) · profiles (the account, name and photo, 7.21) · storage-cleanup · covers · analytics (+ analytics-demo)
 │   │                                 #   · plays (Statistics) · feedback (plays, votes, new feedback)
 │   │                                 #   · playback (streaming addresses, cover file removal)
-│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role) · friends (friends, invitations, friendships) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
+│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role, name and photo) · friends (friends, invitations, friendships) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
 │   │                                 #   · pages (readAllPages: lists past PostgREST's 1000 rows)
-│   ├── mappers/                      # track.ts · playlist.ts · friend.ts (rows ↔ domain types) · cover-urls.ts (cacheable cover addresses)
+│   ├── mappers/                      # track.ts · playlist.ts · friend.ts · profile.ts (rows ↔ domain types) · cover-urls.ts (cacheable cover addresses)
 │   ├── plugins/                      # content-security-policy.ts (the pages' CSP and its nonce, 8.5)
 │   ├── dev/stale-service-worker.ts   # development only: a /sw.js that unregisters a production service worker left on the port
 │   └── utils/                        # auth (requireAuth, requireSession, visitorClient) · cron-auth (Vercel Cron's secret) · validation · errors · audio-storage · covers (cache headers) · web-analytics (data source)
@@ -124,7 +129,7 @@ Chronovault/
 │                                     #   · content-security-policy (the policy, built from the runtime config)
 ├── shared/                           # Pure code used by client and server
 │   ├── brand.ts                      # Name, tagline, colours, fallback cover, the mark's geometry (5.6)
-│   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts · friend.ts (Zod)
+│   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts · friend.ts · profile.ts (Zod)
 │   ├── types/                        # track.ts · playlist.ts · friend.ts (accounts, friends, invitations) · storage.ts · analytics.ts · database.types.ts (generated)
 │   └── utils/                        # lyrics (LRC) · peaks · storage-paths · audio-files · time · text · numbers · arrays
 │                                     #   · metadata-import (columns, cells, matching by title: 7.18)
@@ -158,7 +163,7 @@ Chronovault/
 ├── brand/chronovault.jpg             # The Chronovault artwork: source of the fallback cover
 ├── docs/                             # This documentation: 00-setup.md … 16-troubleshooting.md, one file per section (index in README.md)
 │   └── backlog.md                    # Work known and waiting, one entry per point (UI-n, FEAT-n…); deleted when done
-├── public/                           # Favicon, PWA icons, fallback cover (generated, see 5.6) · cast-test.wav (the /cast-test page's WAV)
+├── public/                           # Favicon, PWA icons, fallback cover (generated, see 5.6) · avatar-default.svg (the default profile picture, hand-drawn) · cast-test.wav (the /cast-test page's WAV)
 ├── README.md · CLAUDE.md             # Introduction and index of these docs · guidance for Claude Code (a summary of 14)
 ├── Dockerfile · compose.yaml · .dockerignore
 ├── Makefile · package.json · pnpm-lock.yaml · pnpm-workspace.yaml

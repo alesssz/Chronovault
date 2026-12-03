@@ -129,8 +129,9 @@ export default defineNuxtConfig({
     '/versions/**': { ssr: false },
     '/stats': { ssr: false },
     '/friends': { ssr: false },
-    // A listener's pages: Shared with me, and the invitation they open.
+    // A listener's pages: Shared with me, the invitation they open, and every account's profile.
     '/shared': { ssr: false },
+    '/profile': { ssr: false },
     '/invite/**': { ssr: false },
     // The sign-in forms must never be server-rendered: submitted before
     // hydration they would trigger a native GET submit (password in the URL).

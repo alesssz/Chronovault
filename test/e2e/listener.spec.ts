@@ -132,7 +132,7 @@ test.describe('an invitation', () => {
     // The friend's page before sign-in, as a visitor.
     const visitor = await newContext(browser)
     const shown = await visitor.request.get(`/api/invitations/${code}`)
-    expect(await shown.json()).toEqual({ name: 'Marco' })
+    expect(await shown.json()).toMatchObject({ name: 'Marco', owner: { name: expect.any(String) } })
     expect((await visitor.request.post(`/api/invitations/${code}/accept`)).status()).toBe(401)
 
     // The owner cannot accept their own link.
@@ -140,22 +140,22 @@ test.describe('an invitation', () => {
 
     const marco = await listener(browser)
     expect((await marco.request.post(`/api/invitations/${code}/accept`)).status()).toBe(204)
-    expect(await (await marco.request.get('/api/me')).json()).toEqual({ role: 'listener', friendships: [{ name: 'Marco', approved: false }] })
+    expect(await (await marco.request.get('/api/me')).json()).toMatchObject({ role: 'listener', friendships: [{ name: 'Marco', approved: false }] })
 
     // A second account on the same link gets nothing.
     const other = await listener(browser)
     const refused = await other.request.post(`/api/invitations/${code}/accept`)
     expect(refused.status()).toBe(404)
     expect(await other.request.get(`/api/invitations/${code}`).then(r => r.status())).toBe(404)
-    expect(await (await other.request.get('/api/me')).json()).toEqual({ role: 'listener', friendships: [] })
+    expect(await (await other.request.get('/api/me')).json()).toMatchObject({ role: 'listener', friendships: [] })
 
     // The owner sees whose account waits, and approves it.
     const [waiting] = await (await page.request.get('/api/friends')).json()
     expect(waiting).toMatchObject({ id: friend.id, status: 'waiting', accountEmail: marco.email, invitationCode: null, invitationExpiresAt: null })
     const approved = await page.request.post(`/api/friends/${friend.id}/approve`)
     expect(await approved.json()).toMatchObject({ status: 'joined', accountEmail: marco.email })
-    expect(await (await marco.request.get('/api/me')).json()).toEqual({ role: 'listener', friendships: [{ name: 'Marco', approved: true }] })
-    expect(await (await page.request.get('/api/me')).json()).toEqual({ role: 'owner', friendships: [] })
+    expect(await (await marco.request.get('/api/me')).json()).toMatchObject({ role: 'listener', friendships: [{ name: 'Marco', approved: true }] })
+    expect(await (await page.request.get('/api/me')).json()).toMatchObject({ role: 'owner', friendships: [] })
 
     // The listener still reaches none of the owner's routes.
     expect((await marco.request.get('/api/friends')).status()).toBe(403)
@@ -169,12 +169,12 @@ test.describe('an invitation', () => {
 
     const refused = await page.request.post(`/api/friends/${friend.id}/refuse`)
     expect(await refused.json()).toMatchObject({ status: 'invited', accountEmail: null, invitationCode: null, invitationExpiresAt: null })
-    expect(await (await stranger.request.get('/api/me')).json()).toEqual({ role: 'listener', friendships: [] })
+    expect(await (await stranger.request.get('/api/me')).json()).toMatchObject({ role: 'listener', friendships: [] })
 
     const renewed = await (await page.request.post(`/api/friends/${friend.id}/invitation`)).json()
     expect(renewed.invitationCode).toMatch(/^[0-9a-f]{32}$/)
     expect(renewed.invitationCode).not.toBe(friend.invitationCode)
     expect(renewed.invitationExpiresAt).not.toBeNull()
-    expect(await (await stranger.request.get(`/api/invitations/${renewed.invitationCode}`)).json()).toEqual({ name: 'Anna' })
+    expect(await (await stranger.request.get(`/api/invitations/${renewed.invitationCode}`)).json()).toMatchObject({ name: 'Anna' })
   })
 })

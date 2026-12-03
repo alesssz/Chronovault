@@ -1,6 +1,6 @@
 /**
  * End-to-end, metadata export and import: tracks uploaded without tags (their file names as
- * titles) are filled in from one file. The account menu leads to the page; the CSV download holds
+ * titles) are filled in from one file. The account's menu leads to the page; the CSV download holds
  * the library's titles; a filled-in CSV, as Excel in Italian saves it (semicolons, lyrics on several
  * lines in a quoted cell), shows what it changes and what it skips before anything is saved; Apply
  * creates the new subgenre (under its genre) and saves the tracks, as the API then reads them.
@@ -18,8 +18,8 @@ test.describe('metadata import', () => {
     await uploadTrack(page, 'Night drive')
 
     await page.goto('/')
-    await page.getByRole('button', { name: 'User menu' }).click()
-    await page.getByRole('menuitem', { name: 'Export & import metadata' }).click()
+    await page.getByRole('button', { name: 'Account' }).click()
+    await page.getByRole('link', { name: 'Export & import metadata' }).click()
     await expect(page).toHaveURL(/\/tracks\/import$/)
 
     // --- The CSV template: the library's titles, the list's values ---

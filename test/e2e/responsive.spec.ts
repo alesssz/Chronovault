@@ -17,9 +17,9 @@
  *
  * Layout checks measured on the pages: on phones the sections are a tab bar at the bottom, the
  * player bar right above it, the selection bar taking its place and the track editor leaving it
- * out for its Save bar, while the header keeps the logo and the account menu (the theme inside
- * it) and Upload is an icon beside Select; on tablets the header's section links never slide
- * under the theme switch, as icons at 820px and named at 1024px; the library's search box keeps
+ * out for its Save bar, while the header keeps the logo and the account's picture (the theme in the
+ * menu it opens from the bottom) and Upload is an icon beside Select; on tablets the header's section links never slide
+ * under the account's picture, as icons at 820px and named at 1024px; the library's search box keeps
  * a readable width (not just its
  * icon), a title too long for a phone is cut before its last word (the library row, the player
  * bar, the full-screen view), and on a short phone the full-screen view and a track's share page keep
@@ -280,17 +280,19 @@ test.describe('touch screens', () => {
 
     await page.goto('/')
     if (testInfo.project.name === 'tablet') {
-      // The header's left group (logo, section links) ends before the theme switch starts: as
-      // icons at 820px, and with their names from 1024px, where the header needs about 940px.
+      // The header's left group (logo, section links) ends before the account's picture starts:
+      // as icons at 820px, and with their names from 1024px, where the header needs about 940px.
+      // No theme switch beside it: the theme is in the account's menu.
       const sections = page.getByRole('banner').getByRole('navigation', { name: 'Sections' })
-      const theme = page.getByRole('banner').getByRole('button', { name: /^Switch to/ })
+      const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
+      await expect(page.getByRole('banner').getByRole('button', { name: /^Switch to/ })).toHaveCount(0)
       await expect(sections).toBeVisible()
       await expect(page.getByTestId('tab-bar')).toBeHidden()
       for (const width of [820, 1024]) {
         await page.setViewportSize({ width, height: 1180 })
         await expect(sections.getByText('Library', { exact: true })).toBeVisible({ visible: width === 1024 })
         const box = (await sections.boundingBox())!
-        expect(box.x + box.width, `at ${width}px`).toBeLessThanOrEqual((await theme.boundingBox())!.x)
+        expect(box.x + box.width, `at ${width}px`).toBeLessThanOrEqual((await account.boundingBox())!.x)
       }
       await page.setViewportSize({ width: 820, height: 1180 })
       // Upload is the library's, beside Select, with its name.
@@ -334,7 +336,7 @@ test.describe('touch screens', () => {
     const height = page.viewportSize()!.height
     const tabs = page.getByTestId('tab-bar')
 
-    // The header keeps the logo and the account menu: no section links, no theme button, no Add
+    // The header keeps the logo and the account's picture: no section links, no theme button, no Add
     // (Upload is the library's own, an icon beside Select).
     const header = page.getByRole('banner')
     await expect(header.getByRole('link', { name: 'Chronovault home' })).toBeVisible()
@@ -342,11 +344,16 @@ test.describe('touch screens', () => {
     await expect(header.getByRole('button', { name: /^Switch to/ })).toBeHidden()
     await expect(header.locator('a[href="/tracks/new"]')).toHaveCount(0)
     await expect(page.getByRole('main').getByRole('link', { name: 'Upload tracks' })).toBeVisible()
-    // The theme is in the account menu instead.
+    // The theme is in the account's menu instead, a panel from the bottom that the picture opens.
     const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
-    await page.getByRole('button', { name: 'User menu' }).tap()
-    await page.getByRole('menuitem', { name: dark ? 'Light mode' : 'Dark mode' }).tap()
+    await header.getByRole('button', { name: 'Account' }).tap()
+    const menu = page.getByTestId('account-menu')
+    const menuBox = (await menu.boundingBox())!
+    expect(menuBox.y + menuBox.height).toBeGreaterThan(page.viewportSize()!.height - 80)
+    await menu.getByRole('radio', { name: dark ? 'Light' : 'Dark' }).tap()
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(!dark)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
 
     // The tabs: at the bottom of the screen, each section named, the current one marked.
     let box = (await tabs.boundingBox())!
@@ -781,12 +788,11 @@ test.describe('touch screens', () => {
     expect(sort.y).toBe(genre.y)
     await page.setViewportSize(phone)
 
-    // The account menu: no "Keyboard shortcuts" on a touch screen, usually without a keyboard.
-    await page.getByRole('button', { name: 'User menu' }).tap()
-    await expect(page.getByRole('menuitem', { name: 'Storage' })).toBeVisible()
-    await expect(page.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toHaveCount(0)
+    // The account's menu: no "Keyboard shortcuts" on a touch screen, usually without a keyboard.
+    await page.getByRole('button', { name: 'Account' }).tap()
+    await expect(page.getByRole('button', { name: 'Storage' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0)
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('menuitem', { name: 'Storage' })).toBeHidden()
 
     // --- Track editor: the form in the first screen, Save at the bottom while there are changes ---
     const id = await firstTrackId(page)

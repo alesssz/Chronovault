@@ -69,7 +69,7 @@ describe('contentSecurityPolicy', () => {
     const d = directivesOf(contentSecurityPolicy('n', LOCAL))
     expect(d['connect-src']).toEqual(['\'self\'', 'http://127.0.0.1:54321'])
     expect(d['media-src']).toEqual(['\'self\'', 'blob:', 'http://127.0.0.1:54321'])
-    expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'http://127.0.0.1:54321'])
+    expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'http://127.0.0.1:54321', 'https://lh3.googleusercontent.com'])
   })
 
   it('lists each origin of a deployment with Supabase Cloud and R2', () => {
@@ -80,13 +80,13 @@ describe('contentSecurityPolicy', () => {
     expect(d['connect-src']).toEqual(['\'self\'', 'https://xyz.supabase.co', 'https://abc.r2.cloudflarestorage.com'])
     expect(d['media-src']).toEqual(['\'self\'', 'blob:', 'https://abc.r2.cloudflarestorage.com'])
     // The share pages' covers are signed Supabase Storage URLs; the audio storage holds no images.
-    expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'https://xyz.supabase.co'])
+    expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'https://xyz.supabase.co', 'https://lh3.googleusercontent.com'])
   })
 
   it('leaves out a missing setting instead of writing an invalid source', () => {
     const policy = contentSecurityPolicy('n', { supabaseUrl: '', audioEndpoint: '' })
     expect(directivesOf(policy)['connect-src']).toEqual(['\'self\''])
-    expect(directivesOf(policy)['img-src']).toEqual(['\'self\'', 'data:', 'blob:'])
+    expect(directivesOf(policy)['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'https://lh3.googleusercontent.com'])
     expect(policy).not.toContain('null')
   })
 })

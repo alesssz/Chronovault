@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { toSharedTrack, toTrackDetail, toTrackInsert, toTrackUpdate, type TrackRow } from '~~/server/mappers/track'
 import { toSharedPlaylistTrack } from '~~/server/mappers/playlist'
 import { playlistCoverUrlOf, trackCoverUrlOf } from '~~/server/mappers/cover-urls'
+import { toPerson } from '~~/server/mappers/profile'
 
 // Fixed ids for the row below.
 const USER = '11111111-1111-4111-8111-111111111111'
@@ -160,5 +161,22 @@ describe('toTrackUpdate', () => {
 
   it('adds no keys for undefined fields', () => {
     expect(toTrackUpdate({ title: 'x', album: undefined })).toEqual({ title: 'x' })
+  })
+})
+
+describe('toPerson', () => {
+  const url = (path: string) => `https://storage.test/avatars/${path}`
+  const google = 'https://lh3.googleusercontent.com/a/anna'
+
+  const card = { name: 'Anna', tagline: 'History in music', bio: 'Songs.' }
+
+  it('keeps the name, tagline and bio, and shows an uploaded picture first, then Google\'s, then none', () => {
+    expect(toPerson({ ...card, avatarPath: 'u/p.webp', googlePicture: google }, url)).toEqual({ ...card, pictureUrl: 'https://storage.test/avatars/u/p.webp' })
+    expect(toPerson({ ...card, avatarPath: null, googlePicture: google }, url).pictureUrl).toBe(google)
+    expect(toPerson({ ...card, avatarPath: null, googlePicture: null }, url).pictureUrl).toBeNull()
+  })
+
+  it('takes a Google picture only from where Google serves them', () => {
+    expect(toPerson({ ...card, avatarPath: null, googlePicture: 'https://evil.example/p.png' }, url).pictureUrl).toBeNull()
   })
 })

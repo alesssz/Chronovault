@@ -1,23 +1,12 @@
 <script setup lang="ts">
 /**
- * Layout of a listener's app (a friend's account): the logo, the light/dark
- * switch and an account menu with who is signed in and Sign out. None of the
- * owner's header: its sections and dots read the owner's library, which a
- * listener has not.
+ * Layout of a listener's app (a friend's account): the logo and the
+ * account's picture, which opens its menu (AccountMenu: Profile, the theme's
+ * three choices, Sign out). None of the owner's header: its sections and dots
+ * read the owner's library, which a listener has not.
  */
-import type { DropdownMenuItem } from '@nuxt/ui'
 import { APP_NAME } from '~~/shared/brand'
 import { LISTENER_HOME } from '~/lib/account'
-
-// The address shown in the menu.
-const user = useSupabaseUser()
-const logout = useSignOut()
-
-/** Account menu: who is signed in, Sign out. */
-const menu = computed<DropdownMenuItem[][]>(() => [
-  [{ label: user.value?.email ?? 'Account', type: 'label', icon: 'i-lucide-user' }],
-  [{ label: 'Sign out', icon: 'i-lucide-log-out', onSelect: logout }],
-])
 </script>
 
 <template>
@@ -32,20 +21,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         >
           <AppLogo />
         </NuxtLink>
-        <div class="flex items-center gap-1">
-          <ThemeButton />
-          <UDropdownMenu
-            :items="menu"
-            :content="{ align: 'end' }"
-          >
-            <IconButton
-              icon="i-lucide-circle-user-round"
-              color="neutral"
-              variant="ghost"
-              label="User menu"
-            />
-          </UDropdownMenu>
-        </div>
+        <AccountMenu />
       </UContainer>
     </header>
 

@@ -33,10 +33,10 @@ test.describe('authentication', () => {
   test('a new account signs in and out; protected pages', async ({ page }) => {
     await signUp(page)
 
-    await page.getByRole('button', { name: 'User menu' }).click()
-    // With a mouse the menu offers the keyboard shortcuts (touch screens do not: responsive.spec).
-    await expect(page.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('button', { name: 'Account' }).click()
+    // With a mouse the account's menu offers the keyboard shortcuts (touch screens do not: responsive.spec).
+    await expect(page.getByRole('button', { name: 'Keyboard shortcuts' })).toBeVisible()
+    await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login/)
 
     await page.goto('/tracks/new')

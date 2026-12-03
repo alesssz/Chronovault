@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { MAX_DURATION_SECONDS, plausibleDuration, resolveAudioMimeType, storageExtension, titleFromFileName } from '~~/shared/utils/audio-files'
-import { buildAudioPath, buildCoverPath, buildPlaylistCoverPath, isAudioPath, isAudioRevisionPath, isSafeStorageKey, newAudioRevision } from '~~/shared/utils/storage-paths'
+import { buildAudioPath, buildAvatarPath, buildCoverPath, buildPlaylistCoverPath, isAudioPath, isAudioRevisionPath, isAvatarPath, isSafeStorageKey, newAudioRevision } from '~~/shared/utils/storage-paths'
 import { computePeaks } from '~~/shared/utils/peaks'
 
 // Fixed ids and the storage paths they lead to (the format checks only care about the shape).
@@ -61,6 +61,15 @@ describe('plausibleDuration', () => {
 })
 
 describe('storage paths', () => {
+  it('a profile picture: a new uuid name in the user\'s folder, and nothing else', () => {
+    expect(buildAvatarPath(USER, TRACK)).toBe(`${USER}/${TRACK}.webp`)
+    expect(isAvatarPath(buildAvatarPath(USER, TRACK), USER)).toBe(true)
+    expect(isAvatarPath(buildAvatarPath(TRACK, USER), USER)).toBe(false)
+    expect(isAvatarPath(`${USER}/me.webp`, USER)).toBe(false)
+    expect(isAvatarPath(`${USER}/${TRACK}.png`, USER)).toBe(false)
+    expect(isAvatarPath(`${USER}/playlists/${TRACK}.webp`, USER)).toBe(false)
+  })
+
   it('builds paths inside the user folder', () => {
     expect(buildAudioPath(USER, TRACK, '.FLAC')).toBe(`${USER}/${TRACK}.flac`)
     expect(buildCoverPath(USER, TRACK)).toBe(`${USER}/${TRACK}.webp`)
