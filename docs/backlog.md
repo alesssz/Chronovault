@@ -83,6 +83,26 @@ Nothing pending.
 
 **Recommended.** A): free, and the address shown is the one the friend's link opened. Done when, with Google's screens checked by hand in a private window (they cannot run in CI), "Continue with Google" on the sign-in page and on an invitation names the app's address and ends signed in, the invitation accepted; the installed app on an iPhone signs in too; and no request is blocked by the CSP (the e2e tests, which stub Google's script).
 
+### FEAT-10 Friends can join with Google only, not with an email and a password
+
+**Priority:** medium · **Kind:** sign-in, invitations · **Found:** 2026-12-03
+
+**What is wrong.** The invitation page offers only **Continue with Google** ([7.20](07-data-flows.md#720-friends-and-invitations)), and in production the *Before User Created* hook refuses every new account that does not come from Google ([13.4](13-deployment.md#134-after-the-first-deploy)): a friend without a Google account, or who would rather not use it, cannot join. The sign-in page's password form serves accounts that have a password, and a friend's has none. "Forgot password?" cannot give them one either: Supabase's own email sender delivers only to the project team's addresses.
+
+**Where.**
+- **A migration:** a new `hook_before_user_created` that also lets in an email sign-up carrying an invitation code that still works (sent in the sign-up's metadata); reading `friends` from the hook needs a grant to `supabase_auth_admin`, or a security definer function it calls. pgTAP tests for the hook.
+- **The invitation page** ([invite/[code].vue](../app/pages/invite/%5Bcode%5D.vue)): beside Continue with Google, an email and password form that makes the account; the confirmation link comes back through `/confirm` to the invitation, which is accepted as now. "Already have an account? Sign in" stays.
+- **Emails:** a confirmation template (`supabase/templates/confirmation.html`, as `recovery.html` is) in `config.toml` and in the dashboard; **Confirm email** on; a custom SMTP server in the dashboard (13.4).
+- **Tests:** `invitation.spec.ts` (the form, the email read from Mailpit, sign-in with the password), `listener.spec.ts`.
+- **Docs:** 7.1, 7.20, 13.4, 01.
+
+**Options.**
+- A) **Email and password on the invitation, the address confirmed by email,** through a free SMTP server: Gmail with an app password, on a Gmail account made for the app (500 emails a day, no domain needed; friends see that address, not the owner's own, and the app password opens no personal mailbox), or Brevo (300 a day; a Gmail sender address fails its checks there, so it wants a domain). The confirmation proves the friend owns the address, and the same server makes "Forgot password?" reach friends.
+- B) **The same without confirming the address:** no SMTP, but whoever holds a link could make an account on someone else's address, and Supabase would then hand a Google sign-in with that address to an account whose password they know. A forgotten password would also stay forgotten.
+- C) **The owner sets the friend's password:** needs the service key on the server, which the app never holds ([5](05-architecture.md)). Excluded.
+
+**Recommended.** A) with Gmail's SMTP on a dedicated account: free, no domain, and the only option that keeps an address proven. Its settings (Authentication → Emails → SMTP Settings): `smtp.gmail.com`, port 465, the full address as both user and sender (Gmail rewrites any other sender), the app password, sender name Chronovault; the account needs 2-Step Verification for app passwords to be offered. With a domain later (FEAT-9 B), Resend replaces it. The hook still refuses an email sign-up without a working code, so the form makes no accounts that no invitation reached ([DATA-2](#data-2-accounts-that-no-invitation-reached-are-kept-forever)). Done when, in the e2e tests, a friend creates an account from an invitation with an email and a password, confirms it from the email in Mailpit, lands on Shared with me waiting for approval, and once approved signs out and back in with the password; "Forgot password?" reaches them; pgTAP shows the hook refusing an email sign-up with no code, a spent one or an expired one, and letting Google's through as before.
+
 ## Database (DATA)
 
 ### DATA-1 Plays are kept forever, though the statistics read 30 days
