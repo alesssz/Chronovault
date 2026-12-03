@@ -100,31 +100,6 @@ Nothing pending.
 
 **Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
 
-### FEAT-8 No profile page: the account is a menu, and has no name or picture
-
-**Priority:** low · **Kind:** accounts, missing feature · **Found:** 2026-12-02
-
-**What is wrong.** What belongs to the account is scattered in the account menu (the email as a label, Statistics, Storage, Export & import metadata, Keyboard shortcuts, Sign out), and the theme is a button of its own in the header (an entry of that menu on phones). The account has no name or picture of its own: friends will see the owner only by email, where the invitation page would rather say who invited them ("Anna invited you") and FEAT-4's Shared with me who sent what. Changing the password exists only through the "Forgot password?" email, and nothing shows how one signs in (password, Google, both).
-
-**Where.**
-- **Database:** a migration giving `profiles` a `display_name` (1–60) and an `avatar_path` (in the `covers` bucket, or none to use the Google picture from `user_metadata`); a column grant so each user updates those two of their own row only, the role staying unwritable; the friend's side reading the owner's name through the `security definer` functions (`get_invitation`, `get_friendships`); pgTAP tests.
-- **Server:** `GET /api/me` gains the name and the picture; `PATCH /api/me` changes them; the avatar's upload as a cover's.
-- **App:** a `/profile` page, opened by the account button (on phones the header's only door to the account, the sections being in the tab bar), with:
-  - **who you are:** picture, name (as friends see it), email, how you sign in, Change password;
-  - **your library at a glance:** tracks, playlists, groups of versions, friends, the storage used, with links to Statistics and Storage;
-  - **preferences:** theme (light, dark, as the device), keyboard shortcuts (with a mouse);
-  - **your data:** Export & import metadata, the storage clean-up;
-  - **Sign out.**
-- **A listener's profile** is the same page with less: picture, name, how they sign in, the owners who invited them (approved or waiting, `GET /api/me`), Sign out.
-- **Docs:** [7.1](07-data-flows.md#71-authentication-and-route-protection), [8](08-data-model-and-security.md), [9](09-api-reference.md), [01-features.md](01-features.md).
-
-**Options.**
-- A) **A profile page that takes over the account menu:** the account button opens `/profile`, and the menu's entries become its sections. One place for everything about the account, and room to add to it.
-- B) **A small profile dialog** for the name and picture only, the account menu kept as it is: less to build, but the menu keeps growing, and on phones it is one more popup.
-- C) **Name and picture from Google only:** nothing to edit, but a password account has neither, and the owner cannot choose how friends see them.
-
-**Recommended.** A), before FEAT-4, so the friend's pages can name who sent what. The name starts as the Google one when there is one. Done when the account button opens the profile; the name and picture changed there show on reload and in a friend's `GET /api/me` (pgTAP: a user changes their own name and picture only, never their role or another's); every entry of today's account menu is reachable from the page; and the e2e tests open it on desktop and phone.
-
 ### FEAT-9 Google's sign-in names `<project-ref>.supabase.co`, not the app
 
 **Priority:** low · **Kind:** sign-in, trust · **Found:** 2026-12-02

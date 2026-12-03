@@ -38,8 +38,8 @@ async function fontSize(locator: Locator): Promise<string> {
 test.describe('password reset', () => {
   test('a forgotten password is replaced through the emailed link, opened in another browser', async ({ page, browser, request }) => {
     const email = await signUp(page)
-    await page.getByRole('button', { name: 'User menu' }).click()
-    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('button', { name: 'Account' }).click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login/)
 
     await page.getByRole('button', { name: 'Forgot password?' }).click()

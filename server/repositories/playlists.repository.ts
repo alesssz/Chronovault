@@ -38,6 +38,13 @@ export function orderedTracks<T>(entries: PlaylistEntry<T>[]): T[] {
   return [...entries].sort(byPosition).flatMap(e => (e.tracks ? [e.tracks] : []))
 }
 
+/** How many playlists of one purpose (curated playlists or version groups) the user has. */
+export async function countPlaylists(db: DbClient, userId: string, purpose: PlaylistPurpose): Promise<number> {
+  const { count, error } = await db.from('playlists').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('purpose', purpose)
+  if (error) throw toHttpError(error, 'playlists.count')
+  return count ?? 0
+}
+
 /** All the user's playlists of one purpose (curated playlists or version groups), newest first, read in pages. */
 export async function listPlaylistRows(db: DbClient, userId: string, purpose: PlaylistPurpose): Promise<PlaylistListRow[]> {
   return readAllPages((from, to) => db

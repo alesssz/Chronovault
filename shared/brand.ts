@@ -80,6 +80,14 @@ export const FALLBACK_COVER = {
   size: 800,
 } as const
 
+/**
+ * The picture of an account without one of its own or a Google one: the
+ * artwork's night with the portal's gold glow and a figure in spectral blue,
+ * drawn by hand (public/avatar-default.svg). Initials would read as a
+ * placeholder; this reads as a picture, and the same for everyone.
+ */
+export const DEFAULT_AVATAR = '/avatar-default.svg'
+
 /** The two drawings of the mark: `full` where there is room, `small` at favicon sizes. */
 export type MarkVariant = 'full' | 'small'
 

@@ -8,6 +8,7 @@ import { playlistCreateSchema, playlistListQuerySchema, playlistTracksSchema, pl
 import { analyticsQuerySchema } from '~~/shared/schemas/analytics'
 import { playRecordSchema, versionVoteSchema, voterQuerySchema } from '~~/shared/schemas/feedback'
 import { friendNameSchema, invitationCodeSchema } from '~~/shared/schemas/friend'
+import { profileUpdateSchema } from '~~/shared/schemas/profile'
 
 /** A valid edit form, with spaces and empty texts the schema must normalize. */
 const validMetadata = {
@@ -208,5 +209,29 @@ describe('friend schemas', () => {
     expect(invitationCodeSchema.safeParse('0123456789ABCDEF0123456789ABCDEF').success).toBe(false)
     expect(invitationCodeSchema.safeParse('0123456789abcdef').success).toBe(false)
     expect(invitationCodeSchema.safeParse('11111111-1111-4111-8111-111111111111').success).toBe(false)
+  })
+})
+
+describe('profile schema', () => {
+  it('a name: trimmed, required, at most 60 characters', () => {
+    expect(profileUpdateSchema.parse({ name: '  Anna ' })).toEqual({ name: 'Anna' })
+    expect(profileUpdateSchema.safeParse({ name: '  ' }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ name: 'x'.repeat(61) }).success).toBe(false)
+  })
+
+  it('a tagline: one line, at most 80 characters, emptied to null; a bio: at most 1000, lines allowed', () => {
+    expect(profileUpdateSchema.parse({ tagline: '  History in music ' })).toEqual({ tagline: 'History in music' })
+    expect(profileUpdateSchema.parse({ tagline: ' ', bio: '' })).toEqual({ tagline: null, bio: null })
+    expect(profileUpdateSchema.safeParse({ tagline: 'two\nlines' }).success).toBe(false)
+    expect(profileUpdateSchema.safeParse({ tagline: 'x'.repeat(81) }).success).toBe(false)
+    expect(profileUpdateSchema.parse({ bio: 'Songs.\nAnd crowns.' })).toEqual({ bio: 'Songs.\nAnd crowns.' })
+    expect(profileUpdateSchema.safeParse({ bio: 'x'.repeat(1000) }).success).toBe(true)
+    expect(profileUpdateSchema.safeParse({ bio: 'x'.repeat(1001) }).success).toBe(false)
+  })
+
+  it('a picture\'s path, or null to remove it; at least one change', () => {
+    expect(profileUpdateSchema.parse({ picturePath: null })).toEqual({ picturePath: null })
+    expect(profileUpdateSchema.parse({ name: 'Anna', picturePath: 'u/p.webp' })).toEqual({ name: 'Anna', picturePath: 'u/p.webp' })
+    expect(profileUpdateSchema.safeParse({}).success).toBe(false)
   })
 })

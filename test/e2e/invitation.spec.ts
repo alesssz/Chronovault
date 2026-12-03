@@ -1,7 +1,8 @@
 /**
  * End-to-end, the friend's side of an invitation: the invitation page greets them by the name the
  * owner gave them; signing in from it comes back to it and accepts it, and the friend lands on
- * Shared with me, waiting for approval, with none of the owner's pages; once the owner approves
+ * Shared with me, waiting for approval, with none of the owner's pages, and their profile names
+ * who invited them; once the owner approves
  * on the Friends page, nothing shared yet. A spent link, an unknown or malformed one, and an
  * owner's session each say so; an account no invitation reached has nothing shared.
  *
@@ -34,13 +35,15 @@ async function visitor(browser: Browser): Promise<Page> {
 }
 
 test('a friend opens the invitation, signs in from it, waits for approval and is approved', async ({ page, browser }) => {
-  await signUp(page)
+  // The owner's name, until they choose one: their email before the @.
+  const ownerName = (await signUp(page)).split('@')[0]!
   const code = await invite(page, 'Marco')
 
   // The invitation, before sign-in: the friend's name, and a way in.
   const friend = await visitor(browser)
   await friend.goto(`/invite/${code}`)
   await expect(friend.getByRole('heading', { name: 'Marco, you have music waiting' })).toBeVisible()
+  await expect(friend.getByTestId('invitation')).toContainText(`${ownerName} invited you`)
 
   // Their account exists (Google makes it in production): Sign in leaves the page and comes back to it.
   const email = testEmail({ listener: true })
@@ -59,6 +62,17 @@ test('a friend opens the invitation, signs in from it, waits for approval and is
     await expect(friend.getByRole('heading', { name: 'Shared with me' }), path).toBeVisible()
     expect(new URL(friend.url()).pathname, path).toBe('/shared')
   }
+
+  // Their profile: who invited them, waiting; no name or photo of their own to change.
+  await friend.getByRole('button', { name: 'Account' }).click()
+  await friend.getByRole('link', { name: 'Profile' }).click()
+  const invitedBy = friend.getByRole('list', { name: 'Invited by' })
+  await expect(invitedBy).toContainText(ownerName)
+  await expect(invitedBy).toContainText('Waiting for approval')
+  await expect(friend.getByRole('button', { name: 'Edit profile' })).toHaveCount(0)
+  await expect(friend.getByRole('button', { name: 'Change photo' })).toHaveCount(0)
+  await expect(friend.getByRole('tab', { name: 'As a friend' })).toHaveCount(0)
+  await friend.getByRole('link', { name: 'Back to Shared with me' }).click()
 
   // The link is spent: opened again, by anyone, it says it no longer works.
   const other = await visitor(browser)

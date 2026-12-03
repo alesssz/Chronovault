@@ -67,8 +67,10 @@ Each answers `404` for another owner's friend.
 
 | Method | Path | Response |
 |---|---|---|
-| `GET` | `/api/me` | `Account { role, friendships }`: `owner` or `listener`, and for a listener each owner's name for them and whether that owner approved them |
-| `GET` | `/api/invitations/:code` | `Invitation { name }` (public); `404` for an unknown, expired or spent code alike, `400` for one that is not 32 hex characters |
+| `GET` | `/api/me` | `Account { role, name, tagline, bio, pictureUrl, ownPicture, memberSince, friendships }`: `owner` or `listener`; the account's card as friends see it (`pictureUrl` an uploaded picture's public address, a Google account's own picture, or null for the app's default picture; `ownPicture` true for an uploaded one) and when it was made; for a listener, each owner who invited them: the owner's name for them, whether they approved, and the owner (`Person { name, tagline, bio, pictureUrl }`) |
+| `PATCH` | `/api/me` | Owner only. Body `{ name?, tagline?, bio?, picturePath? }` (`profileUpdateSchema`, at least one): the name friends see (1–60, trimmed), the tagline (up to 80, one line) and the bio (up to 1000), each emptied to none, and an uploaded picture's path (`<own id>/<uuid>.webp` in the `avatars` bucket, uploaded by the browser first; `null` removes it). The picture replaced is deleted. → `Account`; `400` an invalid text or a picture that is not the owner's |
+| `GET` | `/api/me/library` | Owner only. `LibrarySummary { tracks, playlists, groups, friends, latest }`: counts, and the last 3 tracks uploaded (`TrackSummary[]`), for the profile |
+| `GET` | `/api/invitations/:code` | `Invitation { name, owner }` (public): the friend's name, and who invited them (`Person`, as for `/api/me`); `404` for an unknown, expired or spent code alike, `400` for one that is not 32 hex characters |
 | `POST` | `/api/invitations/:code/accept` | `204`: the signed-in listener's account is tied to the friend, waiting for approval, and the code spent; `401` without a session, `403` for an owner, `404` unknown, expired or spent, `409` an account already another friend of the same owner |
 
 **Statistics**

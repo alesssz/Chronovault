@@ -1,7 +1,10 @@
 import type { Account, AccountRole } from '~~/shared/types/friend'
 
-/** A listener's only page of the app: what friends sent them. */
+/** A listener's home: what friends sent them. */
 export const LISTENER_HOME = '/shared'
+
+/** The profile, every account's own. */
+export const PROFILE = '/profile'
 
 /**
  * Pages any account may open, whatever its role: the sign-in flow, an
@@ -12,11 +15,12 @@ const OPEN_TO_ALL = /^\/(?:login|confirm|reset-password|invite|t|p)(?:\/|$)/
 /**
  * Where an account with this role goes instead of `path`, or null to stay.
  * A listener has none of the owner's pages (they would answer 403): each
- * leads to Shared with me, `/` included, so the installed app opens there.
+ * leads to Shared with me, `/` included, so the installed app opens there;
+ * their own profile stays theirs.
  * An owner sent to Shared with me (an old link) goes to the library.
  */
 export function redirectForRole(role: AccountRole, path: string): string | null {
-  if (OPEN_TO_ALL.test(path)) return null
+  if (OPEN_TO_ALL.test(path) || path === PROFILE) return null
   if (role === 'listener') return path === LISTENER_HOME ? null : LISTENER_HOME
   return path === LISTENER_HOME ? '/' : null
 }

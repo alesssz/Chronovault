@@ -28,8 +28,8 @@ test.describe('storage clean-up', () => {
       if (!put.ok) throw new Error(`upload failed: ${put.status}`)
     })
 
-    await page.getByRole('button', { name: 'User menu' }).click()
-    await page.getByRole('menuitem', { name: 'Storage' }).click()
+    await page.getByRole('button', { name: 'Account' }).click()
+    await page.getByRole('button', { name: 'Storage' }).click()
     const report = page.getByTestId('storage-report')
     await expect(report).toBeVisible()
     await expect(report.getByTestId('storage-orphan')).toHaveCount(1)

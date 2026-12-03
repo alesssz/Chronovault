@@ -153,9 +153,13 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `concatBytes`, `asciiAt` | `app/lib/bytes.ts` | WAV parser, FLAC encoder, tag writers, streamed downloads |
 | `waveformColors` | `app/lib/theme.ts` | Colors of every waveform, from the current theme (the played part in spectral blue) |
 | `<IconButton>` | component | Every button that shows only an icon: one `label` is both its `aria-label` and its tooltip; all other props go to `UButton` (menu triggers included) |
-| `<ThemeButton>` | component | The light/dark switch with its tooltip (the header from `md`, public pages; on phones the account menu has it as an entry) |
+| `<ThemeButton>` | component | The light/dark switch with its tooltip, on the public pages; signed in, the theme's three choices are in the account's menu |
 | `useAccount` | composable | The signed-in account's role and a listener's friendships (`GET /api/me`), read once per session and per user: the role middleware, Shared with me, the invitation page |
-| `useSignOut` | composable | Sign-out with the player stopped and a toast on failure: the owner's header and the listener's layout |
+| `useSignOut` | composable | Sign-out with the player stopped and a toast on failure: the account's menu, the profile on phones |
+| `<PersonAvatar>` | component | An account's picture: uploaded, else Google's, else Chronovault's default one (`DEFAULT_AVATAR`, never initials) |
+| `<AccountMenu>` | component | The account's picture and its menu, a popover or a panel from the bottom: both headers |
+| `<InvitationGreeting>` | component | The top of an invitation (who invited the friend, their card, the friend greeted): the invitation page and the profile's "As a friend" view |
+| `timeAgo`, `monthYear` | `app/lib/relative-time.ts` | "2 days ago", "October 2026": the profile's dates |
 | `useSections` | composable | The app's sections (name, address, icon, when active, the dot and what it means) for the header and the phones' tab bar |
 
 ## 5.6 Brand and theme

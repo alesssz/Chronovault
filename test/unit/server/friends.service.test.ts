@@ -2,18 +2,19 @@
  * Friends service with a mocked repository: a friend's status from their row,
  * inviting and new links, approving and refusing only
  * an account that waits, and the friend's side: the invitation page, the
- * database's refusals turned into messages, and the account's friendships.
+ * database's refusals turned into messages.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createError } from 'h3'
 import type { DbClient } from '~~/server/utils/auth'
 import * as friendsRepo from '~~/server/repositories/friends.repository'
 import {
-  acceptInvitation, approveFriend, getAccount, getInvitation, inviteFriend, listFriends,
+  acceptInvitation, approveFriend, getInvitation, inviteFriend, listFriends,
   refuseFriend, removeFriend, renameFriend, renewInvitation,
 } from '~~/server/services/friends.service'
 
 vi.mock('~~/server/repositories/friends.repository')
+vi.mock('~~/server/repositories/profiles.repository', () => ({ avatarUrl: (_db: unknown, path: string) => `https://storage.test/avatars/${path}` }))
 
 // The repository is mocked: the client is never used.
 const db = {} as DbClient
@@ -126,13 +127,17 @@ describe('approving and refusing', () => {
 })
 
 describe('the friend\'s side', () => {
-  it('shows the name on a valid link', async () => {
-    vi.mocked(friendsRepo.findInvitationName).mockResolvedValue('Marco')
-    expect(await getInvitation(db, CODE)).toEqual({ name: 'Marco' })
+  it('shows the name on a valid link, and who invited them', async () => {
+    vi.mocked(friendsRepo.findInvitation).mockResolvedValue({
+      name: 'Marco', owner_name: 'Anna', owner_tagline: 'History in music', owner_bio: 'Songs.', owner_avatar_path: 'o/p.webp', owner_google_picture: null,
+    })
+    expect(await getInvitation(db, CODE)).toEqual({
+      name: 'Marco', owner: { name: 'Anna', tagline: 'History in music', bio: 'Songs.', pictureUrl: 'https://storage.test/avatars/o/p.webp' },
+    })
   })
 
   it('answers 404 for an unknown, expired or spent link', async () => {
-    vi.mocked(friendsRepo.findInvitationName).mockResolvedValue(null)
+    vi.mocked(friendsRepo.findInvitation).mockResolvedValue(null)
     await expect(getInvitation(db, CODE)).rejects.toMatchObject({ statusCode: 404, message: 'This invitation has expired or was already used' })
   })
 
@@ -154,12 +159,5 @@ describe('the friend\'s side', () => {
     const failure = createError({ statusCode: 500, message: 'Internal error' })
     vi.mocked(friendsRepo.acceptInvitation).mockRejectedValue(failure)
     await expect(acceptInvitation(db, CODE)).rejects.toBe(failure)
-  })
-
-  it('gives a listener their friendships, and an owner none without asking', async () => {
-    vi.mocked(friendsRepo.listFriendshipRows).mockResolvedValue([{ name: 'Marco', approved: false }])
-    expect(await getAccount(db, 'listener')).toEqual({ role: 'listener', friendships: [{ name: 'Marco', approved: false }] })
-    expect(await getAccount(db, 'owner')).toEqual({ role: 'owner', friendships: [] })
-    expect(friendsRepo.listFriendshipRows).toHaveBeenCalledTimes(1)
   })
 })

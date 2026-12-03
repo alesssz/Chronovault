@@ -69,8 +69,12 @@ select is(
       and not has_table_privilege(grantee, format('%I.%I', table_schema, table_name), privilege_type)
     order by 1
   ),
-  array['friends.name:authenticated:update', 'subgenres.name:authenticated:update'],
-  'privileges on a column alone: an owner renames their friends and their own subgenres, and changes nothing else of them'
+  array[
+    'friends.name:authenticated:update', 'profiles.avatar_path:authenticated:update',
+    'profiles.bio:authenticated:update', 'profiles.display_name:authenticated:update',
+    'profiles.tagline:authenticated:update', 'subgenres.name:authenticated:update'
+  ],
+  'privileges on a column alone: an owner renames their friends and their own subgenres, and changes their own name, tagline, bio and picture, nothing else of them'
 );
 
 select is_empty(

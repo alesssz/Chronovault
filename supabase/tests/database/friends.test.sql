@@ -284,7 +284,8 @@ select throws_ok(
 );
 
 reset role;
-update public.friends set invite_expires_at = now() - interval '1 second' where name = 'Marco';
+-- By id: the local database may hold a Marco of its own, outside this transaction's fixtures.
+update public.friends set invite_expires_at = now() - interval '1 second' where id = current_setting('test.marco_id')::uuid;
 set local role authenticated;
 
 select pg_temp.sign_in('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
@@ -303,7 +304,7 @@ select is_empty(
 select lives_ok($$ select public.accept_invitation(current_setting('test.anna')) $$, 'a listener accepts Anna''s invitation');
 
 reset role;
-update public.friends set invite_expires_at = now() + interval '1 day' where name = 'Marco';
+update public.friends set invite_expires_at = now() + interval '1 day' where id = current_setting('test.marco_id')::uuid;
 set local role authenticated;
 
 select throws_ok(
@@ -327,7 +328,7 @@ reset role;
 delete from auth.users where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
 select results_eq(
-  $$ select user_id, account_email, approved_at from public.friends where name = 'Anna B.' $$,
+  $$ select user_id, account_email, approved_at from public.friends where id = current_setting('test.anna_id')::uuid $$,
   $$ values (null::uuid, null::text, null::timestamptz) $$,
   'a deleted account is untied from its friend, its address with it'
 );
@@ -338,7 +339,8 @@ select lives_ok($$ delete from public.friends $$, 'the owner removes their frien
 
 reset role;
 
-select is_empty($$ select 1 from public.friends $$, 'and they are gone');
+-- The owner's own: the local database may hold friends of its own users.
+select is_empty($$ select 1 from public.friends where owner_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' $$, 'and they are gone');
 
 select * from finish();
 rollback;
