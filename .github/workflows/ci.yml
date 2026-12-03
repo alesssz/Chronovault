@@ -61,6 +61,12 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
+      # Linux picks the local port of every outgoing connection (the image pulls below
+      # included) from 32768-60999, where Supabase's ports (54320-54329) sit: one taken by
+      # chance made Mailpit fail with "address already in use". Above them, they never meet.
+      - name: Keep outgoing connections off Supabase's ports
+        run: sudo sysctl -w net.ipv4.ip_local_port_range="55000 65000"
+
       # The whole local stack in Docker, every migration applied (supabase/migrations), the seed
       # loaded. Only the services the tests need (no Studio, analytics…): faster startup. The mail
       # catcher (Mailpit) stays: password-reset.spec.ts reads the reset email from it.
