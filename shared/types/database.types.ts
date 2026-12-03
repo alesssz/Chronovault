@@ -43,6 +43,38 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"friend_items": {
+                  Row: {
+                    "friend_id": string,"id": string,"playlist_id": string | null,"sent_at": string,"track_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "friend_id": string,"id"?: string,"playlist_id"?: string | null,"sent_at"?: string,"track_id"?: string | null
+                  }
+                  Update: {
+                    "friend_id"?: string,"id"?: string,"playlist_id"?: string | null,"sent_at"?: string,"track_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "friend_items_friend_id_fkey"
+      columns: ["friend_id"]
+isOneToOne: false
+      referencedRelation: "friends"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "friend_items_playlist_id_fkey"
+      columns: ["playlist_id"]
+isOneToOne: false
+      referencedRelation: "playlists"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "friend_items_track_id_fkey"
+      columns: ["track_id"]
+isOneToOne: false
+      referencedRelation: "tracks"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"friends": {
                   Row: {
                     "account_email": string | null,"approved_at": string | null,"created_at": string,"id": string,"invite_code": string | null,"invite_expires_at": string | null,"name": string,"owner_id": string,"user_id": string | null
@@ -272,6 +304,11 @@ isOneToOne: false
 "get_shared_track":
 { Args: { "p_track_id": string }; Returns: {
               "album": string,"audio_path": string,"composers": string,"cover_path": string,"description": string,"duration_seconds": number,"genre": string,"id": string,"lyrics": string,"lyrics_synced": Json,"peaks": Json,"status": Database["public"]['Enums']["track_status"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["track_visibility"],"year": number
+            }[]
+                           },
+"get_shared_with_me":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "composers": string,"cover_path": string,"duration_seconds": number,"id": string,"owner_avatar_path": string,"owner_bio": string,"owner_google_picture": string,"owner_name": string,"owner_tagline": string,"playlist_id": string,"purpose": Database["public"]['Enums']["playlist_purpose"],"sent_at": string,"title": string,"track_count": number,"track_id": string
             }[]
                            },
 "get_version_vote":

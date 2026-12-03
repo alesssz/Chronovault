@@ -1,11 +1,12 @@
 /**
  * The Friends page's reading of a friend (app/lib/friends.ts): an invitation
  * that works, has expired or was spent by a refusal; the link that can still
- * be copied; the friends waiting for approval, counted and shown first.
+ * be copied; the friends waiting for approval, counted and shown first;
+ * what was sent, counted per friend and gathered per item.
  */
 import { describe, expect, it } from 'vitest'
-import type { Friend } from '~~/shared/types/friend'
-import { friendState, friendsInOrder, waitingCount, workingCode } from '~/lib/friends'
+import type { Friend, FriendItem } from '~~/shared/types/friend'
+import { friendState, friendsInOrder, sentByItem, sentCounts, waitingCount, workingCode } from '~/lib/friends'
 
 const NOW = Date.parse('2026-12-02T10:00:00Z')
 const CODE = '0123456789abcdef0123456789abcdef'
@@ -66,5 +67,39 @@ describe('the friends waiting for approval', () => {
 
   it('come first, each group keeping the API\'s order', () => {
     expect(friendsInOrder(list).map(f => f.id)).toEqual(['waiting', 'waiting-old', 'new', 'joined'])
+  })
+})
+
+describe('what was sent', () => {
+  /** An item sent to a friend on that day of December. */
+  const sentItem = (id: string, friendId: string, itemId: string, day: number): FriendItem => ({
+    id,
+    friendId,
+    kind: itemId === 'group' ? 'versions' : 'track',
+    itemId,
+    title: itemId === 'group' ? 'Night drive' : 'Secret song',
+    sentAt: `2026-12-0${day}T10:00:00Z`,
+  })
+  const items = [
+    sentItem('a', 'marco', 'song', 1),
+    sentItem('b', 'anna', 'group', 2),
+    sentItem('c', 'anna', 'song', 3),
+  ]
+
+  it('is counted per friend', () => {
+    expect(sentCounts(items)).toEqual(new Map([['marco', 1], ['anna', 2]]))
+    expect(sentCounts([]).size).toBe(0)
+  })
+
+  it('is gathered per item, the one sent last first, its friends newest first', () => {
+    expect(sentByItem(items).map(group => ({
+      itemId: group.itemId,
+      kind: group.kind,
+      friends: group.items.map(item => item.friendId),
+      lastSentAt: group.lastSentAt,
+    }))).toEqual([
+      { itemId: 'song', kind: 'track', friends: ['anna', 'marco'], lastSentAt: '2026-12-03T10:00:00Z' },
+      { itemId: 'group', kind: 'versions', friends: ['anna'], lastSentAt: '2026-12-02T10:00:00Z' },
+    ])
   })
 })

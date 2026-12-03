@@ -28,6 +28,8 @@ const PUBLIC_ROUTES = ['health.get.ts', 'invitations/[code].get.ts', 'keepalive.
  */
 const LISTENER_ROUTES: Record<string, number> = {
   'me.get.ts': 200,
+  // What was sent to them: nothing yet.
+  'shared-with-me.get.ts': 200,
   // A made-up id is not a code: refused before the database.
   'invitations/[code]/accept.post.ts': 400,
 }

@@ -687,8 +687,9 @@ test.describe('touch screens', () => {
     expect(plays.y).toBeGreaterThanOrEqual(link.y + link.height)
     expect(link.width).toBeGreaterThan(200)
 
-    // The group's own page at 375px (an iPhone SE): Play all and Edit details are icons there, so
-    // the title keeps most of its row; with "Play all" spelt out it kept "Teutobur…".
+    // The group's own page at 375px (an iPhone SE): Play all is an icon, and Send to… and Edit
+    // details share a ⋮ menu, so the title keeps most of its row; with "Play all" spelt out it kept
+    // "Teutobur…".
     await page.setViewportSize({ width: 375, height: page.viewportSize()!.height })
     await page.goto(new URL(groupUrl).pathname.replace(/^\/p\//, '/versions/'))
     const heading = page.getByTestId('playlist-title')
@@ -836,7 +837,9 @@ test.describe('touch screens', () => {
     await page.goto(`/playlists/${playlistId}`)
     const row = (await page.getByTestId('playlist-track').first().boundingBox())!
     expect(row.y + row.height).toBeLessThanOrEqual(height)
-    await page.getByRole('button', { name: 'Edit details' }).tap()
+    // On phones Edit details is in the header's ⋮ menu, beside Send to….
+    await page.getByRole('button', { name: 'More actions' }).tap()
+    await page.getByRole('menuitem', { name: 'Edit details' }).tap()
     const details = page.getByRole('dialog', { name: 'Edit playlist details' })
     await details.getByTestId('playlist-field-title').fill('Phone playlist, renamed')
     await clickAndWaitForApi(page, details.getByTestId('save-playlist'), { method: 'PATCH', path: /^\/api\/playlists\/[0-9a-f-]+$/ })

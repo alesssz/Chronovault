@@ -7,6 +7,9 @@ erDiagram
   AUTH_USERS ||--|| PROFILES : "has (role)"
   AUTH_USERS ||--o{ FRIENDS : "invites (owner)"
   AUTH_USERS |o--o{ FRIENDS : "is (the account that accepted)"
+  FRIENDS ||--o{ FRIEND_ITEMS : "is sent"
+  TRACKS |o--o{ FRIEND_ITEMS : "sent as"
+  PLAYLISTS |o--o{ FRIEND_ITEMS : "sent as"
   AUTH_USERS ||--o{ TRACKS : owns
   GENRES ||--o{ SUBGENRES : contains
   AUTH_USERS ||--o{ SUBGENRES : "creates (custom)"
@@ -29,6 +32,13 @@ erDiagram
     text bio "1-1000"
     text avatar_path "own folder of avatars, null: Google's picture or the default one"
     timestamptz created_at
+  }
+  FRIEND_ITEMS {
+    uuid id PK
+    uuid friend_id FK "cascade"
+    uuid track_id FK "cascade; or playlist_id"
+    uuid playlist_id FK "cascade; or track_id"
+    timestamptz sent_at
   }
   FRIENDS {
     uuid id PK
@@ -163,6 +173,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 | `20261201000000_friends.sql` | **Friends and their invitations.** Table `friends` (RLS: the owner reads their own, renames and deletes them; no insert, and the code, the account and the approval written by functions only); `invite_friend`, `renew_invitation`, `approve_friend`, `refuse_friend` for owners, `get_invitation` for anyone with a link, `accept_invitation` and `get_friendships` for listeners; the trigger `private.clear_untied_friend` |
 | `20261203000000_profile_name_picture.sql` | **A name and a picture for each account.** `profiles` gains `display_name` (1–60, trimmed; null for Google's name or the email before the @) and `avatar_path` (`<own id>/<uuid>.webp`), which an owner updates on their own row only (a column grant, a policy asking for the owner role); the public bucket `avatars` (WebP up to 3 MB) with its read, upload and delete policies on the owner's own folder and no update; `private.profile_card` (name and picture, Google's read from `auth.identities`, never from `user_metadata`); new `get_profile`; `get_invitation` and `get_friendships` recreated with the owner's name and picture |
 | `20261203100000_profile_tagline_bio.sql` | **A tagline and a bio.** `profiles` gains `tagline` (1–80, one line, trimmed) and `bio` (1–1000, trimmed), updated like the name (column grants under the owner-only policy); `private.profile_card`, `get_profile` (now with `member_since`, when the account was made), `get_invitation` and `get_friendships` recreated with them |
+| `20261204000000_friend_items.sql` | **Sending to friends.** Table `friend_items` (a friend and a track or a playlist, sent at; one row per friend and item; RLS: the owner reads, adds and removes rows of their own friends and items, adds them only for a friend whose account they approved, and only as an owner); `private.sent_to_me_track` / `sent_to_me_playlist`; `get_shared_track`, `get_shared_playlist*`, `shared_group_owner`, `get_version_vote`, `record_play` and `private.is_shared_track_file` recreated to accept "not private, or sent to me"; new `get_shared_with_me` |
 
 ## 8.3 Database functions
 
@@ -189,6 +200,8 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 | `private.profile_card(user)` | definer | A user's name (their own, else Google's, else the email before the @), tagline, bio and picture (an uploaded path, and Google's as Google sent it in `auth.identities`); called by the functions above only |
 | `accept_invitation(code)` | definer | Ties the signed-in listener's account (and its address, from `auth.users`) to the link's friend and spends the code, the row locked so a second acceptance finds it spent (`P0002`); the account waits for approval, unless it is the one already approved. `42501` for an owner or no session; `23505` for an account already another friend of that owner |
 | `get_friendships()` | definer | The signed-in account's friendships: the name each owner gave it, whether they approved it, and that owner's card (name, tagline, bio, picture) |
+| `get_shared_with_me()` | definer | What was sent to the signed-in account, approved, newest first: a track's or playlist's shareable fields (never the Suno prompt, mastering or audio path), a playlist's size and cover, and each owner's card |
+| `private.sent_to_me_track(id)`, `sent_to_me_playlist(id)` | definer | The item was sent to the signed-in account and its owner approved it: the share pages' functions, a group's vote, the plays and the covers' signing accept it beside "not private" |
 | `private.clear_untied_friend()` | trigger, invoker | Before a friend's account changes: an untied one (refused, or the account deleted, through the foreign key's `set null`) takes its address and approval with it |
 | `record_play(track, playlist, listener, completed)` | definer | Counts a play where the caller can listen (shared track page, shared playlist containing it, own track); the owner, recognised by the session, gets `owner` plays; at most 100 different visitors per track and day (`53400` → `429`) |
 | `cast_version_vote(group, track, voter, name, comment)` · `withdraw_version_vote(group, voter)` | definer | A visitor's pick in a shared group of versions: the version must belong to it; `403` for the owner, `409` once a version is final, `429` for a new voter in a group that has 50 votes already |
@@ -231,6 +244,7 @@ Verified by the pgTAP tests (`supabase/tests/database/`), plus unit and end-to-e
 - **A track holds no more data than the app sends** (`20261125000000_storage_writes_and_track_limits.sql`): the waveform (`peaks`), the synced lyrics and the MIME type have check constraints with the API's own limits (`shared/schemas/track.ts`), shape included (a synced line has `time`, `text` and optionally `section`, nothing else). A signed-in user may write their own rows straight through the Data API, and every page that lists or shares a track would carry whatever it holds.
 - **No text reaches the database with a NUL character** (U+0000), which Postgres cannot store in text or jsonb: every free text of the shared schemas refuses it (`safeText`, `400`), a storage path must be exactly the one the server builds (`400` too), and the error codes Postgres would raise (`22P05`, `22021`) map to `400` as a safety net, so it never surfaces as a `500`, anonymous votes' comments included.
 - **A row names only its own files, by the exact paths the app builds** (`20261026120000_storage_path_rules.sql`): `tracks.audio_path` is `<user_id>/<id>.<extension>` (or, after a Replace audio, `<user_id>/<id>.<revision>.<extension>`, 8 lower-case hex characters: `20261111000000_replace_audio.sql`), `tracks.cover_path` `<user_id>/<id>.webp`, `playlists.cover_path` `<user_id>/playlists/<id>.webp`, enforced by check constraints, since a signed-in user may write their own rows straight through the Data API without the app's server. Checking only the first folder is not enough: a path such as `<own id>/../<other id>/<track>.flac` would pass, URL parsing resolves the `..` when the server signs it, and the signature would cover another user's file (deleting the forged track would delete the victim's audio). The server also refuses to sign or touch any key with an empty, `.` or `..` segment (`isSafeStorageKey`, `shared/utils/storage-paths.ts`), whatever the database holds.
+- **What is sent to a friend reaches that friend only** (`20261204000000_friend_items.sql`): an owner sends their own items to their own friends whose account they approved, never another owner's; the friend reaches them through the share pages' functions whatever their visibility, a friend waiting for approval, another listener and a visitor still find a private item missing, and unsending or removing the friend takes it back at the next request.
 - Every bucket but `avatars` is private: files are reachable only through expiring signed URLs. The R2 keys exist only on the server. **`avatars` is public**, so the invitation page shows the owner's picture to a friend not signed in yet: a picture is reachable by anyone holding its address, which only the people it is shown to get, and each upload has a new random name (`<own id>/<uuid>.webp`), so an old address never shows a new picture. Only an owner uploads one, in their own folder; nothing is overwritten, and the server deletes the picture it replaces.
 - **A name and picture are an owner's own** (`20261203000000_profile_name_picture.sql`): an owner updates `display_name`, `tagline`, `bio` and `avatar_path` of their own profile only, never the role; a listener writes none of them. Google's name and picture come from `auth.identities`, what Google sent, never from `user_metadata`, which any user can edit; the server shows a Google picture only from `lh3.googleusercontent.com`, the one image origin the CSP adds for it.
 - The public Supabase key (`SUPABASE_KEY`) can live in the browser: protection comes from the policies, not from hiding the key. The service key is never used.

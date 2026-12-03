@@ -31,6 +31,8 @@ const route = useRoute()
     <PlayerQueue />
     <!-- Global dialog: "New playlist" can be opened from any page (usePlaylists). -->
     <PlaylistCreateDialog />
+    <!-- Global dialog: "Send to…", from a track's menu or a playlist's page (useSendToFriends). -->
+    <FriendSendDialog />
     <!-- The list of keyboard shortcuts (the ? key, or the account menu) -->
     <KeyboardShortcutsDialog />
   </div>

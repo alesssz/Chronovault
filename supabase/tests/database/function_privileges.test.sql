@@ -41,10 +41,10 @@ select is(
   array[
     'accept_invitation', 'append_playlist_tracks', 'approve_friend', 'cast_version_vote', 'get_friendships',
     'get_invitation', 'get_profile', 'get_shared_playlist', 'get_shared_playlist_cover', 'get_shared_playlist_track_audio',
-    'get_shared_playlist_tracks', 'get_shared_track', 'get_version_vote', 'invite_friend', 'record_play',
+    'get_shared_playlist_tracks', 'get_shared_track', 'get_shared_with_me', 'get_version_vote', 'invite_friend', 'record_play',
     'refuse_friend', 'renew_invitation', 'set_playlist_tracks', 'withdraw_version_vote'
   ],
-  'signed-in users can call the same, plus the playlist writes, the friends functions (each checks the role) and their own profile'
+  'signed-in users can call the same, plus the playlist writes, the friends functions (each checks the role), their own profile and what was sent to them'
 );
 
 -- -----------------------------------------------------------------------------

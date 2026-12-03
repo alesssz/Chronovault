@@ -83,6 +83,15 @@ function applyServerPlaylist(updated: PlaylistDetail) {
 }
 
 // --- Details --------------------------------------------------------------------------
+// "Send to…" (friends who joined): the dialog lives in the layout.
+const { open: sendToFriends } = useSendToFriends()
+
+/** The phones' "⋮" menu of the header: Send to… and Edit details. */
+const headerMenu = computed<DropdownMenuItem[]>(() => [
+  { label: 'Send to…', icon: 'i-lucide-send', onSelect: () => playlist.value && sendToFriends({ kind: props.purpose, id: playlist.value.id, title: playlist.value.title }) },
+  { label: 'Edit details', icon: 'i-lucide-pencil', onSelect: () => (detailsOpen.value = true) },
+])
+
 /** The "Edit details" dialog (title, description, visibility). */
 const detailsOpen = ref(false)
 
@@ -290,9 +299,9 @@ async function onDelete() {
     class="max-w-5xl py-6 sm:py-8"
   >
     <!--
-      Header: back, title, Play all, Edit details. On phones both buttons are icons only (their
-      names show from `sm`, and `aria-label` names them meanwhile): with "Play all" spelt out, the
-      title kept a few letters at 375px.
+      Header: back, title, Play all, Send to…, Edit details. On phones Play all is its icon alone
+      (its name from `sm`, `aria-label` naming it meanwhile) and Send to… and Edit details share a
+      "⋮" menu: with the three spelt out, or three icons, the title kept a few letters at 375px.
     -->
     <div class="flex flex-wrap items-center gap-2">
       <IconButton
@@ -320,15 +329,36 @@ async function onDelete() {
         <span class="hidden sm:inline">{{ isPlayingHere && player.isPlaying ? 'Pause' : 'Play all' }}</span>
       </UButton>
       <UButton
-        icon="i-lucide-pencil"
+        icon="i-lucide-send"
+        label="Send to…"
         color="neutral"
         variant="subtle"
-        aria-label="Edit details"
+        class="hidden sm:inline-flex"
+        data-testid="playlist-send"
+        @click="sendToFriends({ kind: purpose, id: playlist.id, title: playlist.title })"
+      />
+      <UButton
+        icon="i-lucide-pencil"
+        label="Edit details"
+        color="neutral"
+        variant="subtle"
+        class="hidden sm:inline-flex"
         data-testid="playlist-edit-details"
         @click="detailsOpen = true"
+      />
+      <!-- Phones: the two in one menu, so the title keeps most of its row -->
+      <UDropdownMenu
+        :items="headerMenu"
+        :content="{ align: 'end' }"
       >
-        <span class="hidden sm:inline">Edit details</span>
-      </UButton>
+        <IconButton
+          icon="i-lucide-ellipsis-vertical"
+          color="neutral"
+          variant="subtle"
+          label="More actions"
+          class="sm:hidden"
+        />
+      </UDropdownMenu>
     </div>
     <!-- The description under the title (set in "Edit details"; the share page shows it too) -->
     <p

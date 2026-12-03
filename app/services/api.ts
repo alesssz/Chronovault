@@ -7,9 +7,9 @@ import type { PlaylistCreateInput, PlaylistUpdateInput } from '~~/shared/schemas
 import type { StorageCleanupResult, StorageReport } from '~~/shared/types/storage'
 import type { AnalyticsPeriod, AnalyticsReport, PlaysReport } from '~~/shared/types/analytics'
 import type { FeedbackSeenInput, PlayRecordInput, VersionVoteInput } from '~~/shared/schemas/feedback'
-import type { Account, Friend, Invitation, LibrarySummary } from '~~/shared/types/friend'
+import type { Account, Friend, FriendItem, Invitation, LibrarySummary, SharedWithMeItem } from '~~/shared/types/friend'
 import type { ProfileUpdate } from '~~/shared/schemas/profile'
-import type { FriendName } from '~~/shared/schemas/friend'
+import type { FriendName, SendItem } from '~~/shared/schemas/friend'
 
 /**
  * Typed client for the server API. The only place where the frontend
@@ -67,9 +67,15 @@ export const playlistsApi = {
 
 /** Public endpoints of shared (unlisted/public) tracks and playlists: no sign-in needed. */
 export const sharedApi = {
-  get: (id: string) => $fetch<SharedTrack>(`/api/shared/${id}`),
+  /**
+   * `fetcher`: during server rendering, the page passes useRequestFetch(), which
+   * sends the visitor's cookies, so a friend signed in reaches what was sent to
+   * them; the global $fetch would ask as nobody.
+   */
+  get: (id: string, fetcher: typeof $fetch = $fetch) => fetcher<SharedTrack>(`/api/shared/${id}`),
   playback: (id: string) => $fetch<PlaybackSource>(`/api/shared/${id}/playback`),
-  playlist: (id: string) => $fetch<SharedPlaylist>(`/api/shared/playlists/${id}`),
+  /** `fetcher`: as for `get`. */
+  playlist: (id: string, fetcher: typeof $fetch = $fetch) => fetcher<SharedPlaylist>(`/api/shared/playlists/${id}`),
   playlistTrackPlayback: (playlistId: string, trackId: string) =>
     $fetch<PlaybackSource>(`/api/shared/playlists/${playlistId}/tracks/${trackId}/playback`),
   /** A group's vote state for this browser (`voter`: app/lib/listener-id.ts). */
@@ -152,4 +158,20 @@ export const invitationsApi = {
   get: (code: string) => $fetch<Invitation>(`/api/invitations/${code}`),
   /** Ties the signed-in listener to the friend, waiting for approval; 403 for an owner, 409 when this account is already another friend of that owner. */
   accept: (code: string) => $fetch<null>(`/api/invitations/${code}/accept`, { method: 'POST' }),
+}
+
+/** What the owner sends their friends (an owner's session). */
+export const friendItemsApi = {
+  /** Everything sent, newest first. */
+  list: () => $fetch<FriendItem[]>('/api/friends/items'),
+  /** Sends one track or playlist to joined friends; answers with every friend who has it now. */
+  send: (body: SendItem) => $fetch<FriendItem[]>('/api/friends/items', { method: 'POST', body }),
+  /** Takes one item back from the friend. */
+  unsend: (id: string) => $fetch<null>(`/api/friends/items/${id}`, { method: 'DELETE' }),
+}
+
+/** What owners sent the signed-in account (Shared with me). */
+export const sharedWithMeApi = {
+  /** Newest first, each with who sent it. */
+  list: () => $fetch<SharedWithMeItem[]>('/api/shared-with-me'),
 }

@@ -114,6 +114,9 @@ function groupItem(track: TrackSummary): DropdownMenuItem[] {
   return groups.length ? [{ label: 'Add to group', icon: PLAYLIST_PURPOSE_INFO.versions.icon, children: groups }] : []
 }
 
+// "Send to…": the dialog lives in the layout.
+const { open: sendToFriends } = useSendToFriends()
+
 /** The "⋮" menu of a row; groups are separated by dividers. */
 function menuFor(track: TrackSummary): DropdownMenuItem[][] {
   return [
@@ -122,6 +125,8 @@ function menuFor(track: TrackSummary): DropdownMenuItem[][] {
       { label: 'Edit', icon: 'i-lucide-pencil', to: `/tracks/${track.id}/edit` },
       { label: 'Download', icon: 'i-lucide-download', onSelect: () => void download(track.id) },
       { label: 'Add to playlist', icon: 'i-lucide-list-plus', children: addToPlaylistMenu(() => [track.id]) },
+      // To friends who joined, whatever the track's visibility (their Shared with me).
+      { label: 'Send to…', icon: 'i-lucide-send', onSelect: () => sendToFriends({ kind: 'track', id: track.id, title: track.title }) },
       // Drafts only, and once a group exists: an empty submenu would be a dead end.
       ...groupItem(track),
       // Draft ⇄ final in one click (also a switch on the edit page).

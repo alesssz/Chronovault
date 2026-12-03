@@ -1,4 +1,4 @@
-import type { Friend } from '~~/shared/types/friend'
+import type { Friend, FriendItem, SentKind } from '~~/shared/types/friend'
 
 /**
  * What the Friends page shows of a friend, from the API's status and their
@@ -45,4 +45,41 @@ export function friendsInOrder(friends: readonly Friend[]): Friend[] {
     ...friends.filter(friend => friend.status === 'waiting'),
     ...friends.filter(friend => friend.status !== 'waiting'),
   ]
+}
+
+/** Each kind of sent item's icon and word, as the Library, Playlists and Versions sections name them. */
+export const SENT_KINDS: Record<SentKind, { icon: string, label: string }> = {
+  track: { icon: 'i-lucide-music', label: 'Track' },
+  playlist: { icon: 'i-lucide-list-music', label: 'Playlist' },
+  versions: { icon: 'i-lucide-layers', label: 'Versions' },
+}
+
+/** How many items each friend was sent: the friend's id → the count (the Friends page's rows). */
+export function sentCounts(items: readonly FriendItem[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const item of items) counts.set(item.friendId, (counts.get(item.friendId) ?? 0) + 1)
+  return counts
+}
+
+/** One track or playlist the owner sent, with every friend who has it. */
+export interface SentGroup {
+  kind: SentKind
+  itemId: string
+  title: string
+  /** The sent items, one per friend, newest first (each one's id is what Unsend takes). */
+  items: FriendItem[]
+  /** When it was last sent to someone. */
+  lastSentAt: string
+}
+
+/** What was sent, one entry per item, the one sent last first (the Friends page's Sent tab). */
+export function sentByItem(items: readonly FriendItem[]): SentGroup[] {
+  const groups = new Map<string, SentGroup>()
+  const newestFirst = [...items].sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))
+  for (const item of newestFirst) {
+    const group = groups.get(item.itemId)
+    if (group) group.items.push(item)
+    else groups.set(item.itemId, { kind: item.kind, itemId: item.itemId, title: item.title, items: [item], lastSentAt: item.sentAt })
+  }
+  return [...groups.values()]
 }
