@@ -31,6 +31,10 @@ export default defineConfig({
     // Debugging aids, kept only for failed tests (in test-results/ and playwright-report/).
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The production build registers the PWA's service worker, which takes over the page whenever
+    // its precache ends: requests it then handles never reach page.route(), so an upload a test
+    // holds back goes straight through on a slow runner. No test is about the service worker.
+    serviceWorkers: 'block',
   },
   projects: [
     // Every flow, on the desktop layout; the touch-screen checks have their own projects below.
