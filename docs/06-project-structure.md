@@ -29,7 +29,8 @@ Chronovault/
 │   │   ├── account/                  # AccountMenu (the picture and its menu) + AccountMenuBody (what the menu holds, 7.21)
 │   │   ├── profile/                  # ProfileHero (cover, picture, name, tagline, bio), ProfileEditDialog (Edit profile),
 │   │   │                             #   ProfilePicture (the owner's photo: crop, upload to the avatars bucket, remove)
-│   │   ├── friend/                   # FriendRow (one friend: state, the action it asks for, the menu), FriendNameDialog
+│   │   ├── friend/                   # FriendSendDialog (Send to…: the friends who joined) · FriendSentDialog (what one was sent, Unsend) · FriendSentList (the Friends page's Sent tab)
+│   │   │                             #   FriendRow (one friend: state, the action it asks for, the menu), FriendNameDialog
 │   │   │                             #   (invite, rename), FriendLinkDialog (the link just made, to copy or share: 7.20)
 │   │   ├── share/                    # ShareLinkBox (editors' sharing box), SharePlayer + ShareMiniPlayer, ShareUnavailable,
 │   │   │                             #   ShareVersionVote (a group's vote panel: the pick, saved, and its note), ShareLyrics (lyrics following the player) (public pages)
@@ -53,11 +54,12 @@ Chronovault/
 │   │                                 #   useFriends (the owner's friends: the Friends page, the dot on "Friends", 7.20),
 │   │                                 #   useSections (the sections and their dots: the header, the phones' tab bar),
 │   │                                 #   useAccount (the role and a listener's friendships, read once per session: 7.1), useSignOut,
+│   │                                 #   useSendToFriends (which item Send to… sends: the dialog lives in the layout, 7.20), useSentItems (what was sent, one list for Send to… and the Friends page),
 │   │                                 #   useVersionFeedback (a group's feedback on its owner page, the visit recorded: 7.17),
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault")
 │   ├── layouts/                      # default (header + player), auth (sign-in, invitations, the error page's frame for a visitor),
-│   │                                 #   public (share pages + full-screen view), listener (a friend's account: logo, theme, Sign out)
+│   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Sign out)
 │   ├── middleware/role.global.ts     # each role its own pages: a listener only Shared with me (7.1)
 │   ├── lib/                          # Browser code without Vue
 │   │   ├── audio-engine.ts           #   the single <audio> element and its events
@@ -73,7 +75,8 @@ Chronovault/
 │   │   ├── lyrics-sync.ts            #   the sync editor's rows and actions: stamp, undo, replay, nudge… (7.9)
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
 │   │   ├── feedback-playlist.ts      #   name of the "Share for feedback" playlist
-│   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first (7.20)
+│   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first; what was sent, per friend and per item (7.20)
+│   │   ├── shared-with-me.ts         #   Shared with me: items under each sender, the line under a title, the page each opens on
 │   │   ├── relative-time.ts          #   "2 days ago", "October 2026" (the profile)
 │   │   ├── account.ts                #   which pages each role reaches; what a listener's Shared with me says (7.1, 7.20)
 │   │   ├── track-title.ts            #   where a title is cut on a narrow line: before its last word or closing (…)
@@ -104,7 +107,7 @@ Chronovault/
 │   │   ├── stats.vue                 # Statistics (visits and plays of the share links)
 │   │   ├── friends.vue               # Friends: invitations, and the accounts to approve (7.20)
 │   │   ├── invite/[code].vue         # The invitation a friend opens: Continue with Google, then accepted (7.20)
-│   │   ├── shared.vue                # Shared with me: a listener's home (7.20)
+│   │   ├── shared.vue                # Shared with me: what friends sent, under each sender (7.20)
 │   │   ├── profile.vue               # Profile: what friends see, the last uploads, the account; "As a friend" (7.21)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
@@ -116,10 +119,10 @@ Chronovault/
 │   └── utils/                        # errors (human-readable messages) · clipboard · visibility (labels, icons) · playlist-purpose
 ├── server/                           # Backend (Nitro)
 │   ├── api/                          # HTTP routes (see section 9)
-│   ├── services/                     # tracks · genres · playlists · sharing · friends (invitations, approval) · profiles (the account, name and photo, 7.21) · storage-cleanup · covers · analytics (+ analytics-demo)
+│   ├── services/                     # tracks · genres · playlists · sharing · friends (invitations, approval) · profiles (the account, name and photo, 7.21) · friend-items (sending to friends, Shared with me) · storage-cleanup · covers · analytics (+ analytics-demo)
 │   │                                 #   · plays (Statistics) · feedback (plays, votes, new feedback)
 │   │                                 #   · playback (streaming addresses, cover file removal)
-│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role, name and photo) · friends (friends, invitations, friendships) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
+│   ├── repositories/                 # tracks · genres · playlists · profiles (the user's role, name and photo) · friend-items (what was sent, Shared with me) · friends (friends, invitations, friendships) · sharing · storage (covers) · audio-storage (R2, signed streaming addresses) · web-analytics (Vercel API) · keepalive · feedback (plays, votes, visits)
 │   │                                 #   · pages (readAllPages: lists past PostgREST's 1000 rows)
 │   ├── mappers/                      # track.ts · playlist.ts · friend.ts · profile.ts (rows ↔ domain types) · cover-urls.ts (cacheable cover addresses)
 │   ├── plugins/                      # content-security-policy.ts (the pages' CSP and its nonce, 8.5)

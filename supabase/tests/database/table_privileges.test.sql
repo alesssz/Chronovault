@@ -48,6 +48,7 @@ select is(
   ),
   array[
     'feedback_seen:insert', 'feedback_seen:select', 'feedback_seen:update',
+    'friend_items:delete', 'friend_items:insert', 'friend_items:select',
     'friends:delete', 'friends:select',
     'genres:select',
     'playlist_tracks:delete', 'playlist_tracks:insert', 'playlist_tracks:select',

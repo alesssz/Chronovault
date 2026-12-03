@@ -9,11 +9,27 @@
   longer, it would make the track page, which fits a desktop screen, scroll
   by 4rem of nothing.
   The header carries the logo with its tagline: these are the pages other
-  people see, so they say whose music it is.
+  people see, so they say whose music it is. A signed-in visitor (a friend
+  opening what was sent to them) also gets Back: the page has no other way
+  into the app.
 -->
 <script setup lang="ts">
 // Whether the mini player is on screen (set by SharePlayer): room for it at the bottom.
 const miniPlayerShown = useState('share-mini-player', () => false)
+
+// Known during server rendering too (the session's cookie), so Back is there from the first paint.
+const user = useSupabaseUser()
+const router = useRouter()
+
+/**
+ * Back where the visitor came from in the app (Shared with me, its scroll
+ * kept); opened from a link instead, to the account's home, which the role
+ * middleware turns into Shared with me for a friend.
+ */
+function back(): void {
+  if (window.history.state?.back) router.back()
+  else void navigateTo('/')
+}
 </script>
 
 <template>
@@ -23,7 +39,18 @@ const miniPlayerShown = useState('share-mini-player', () => false)
   >
     <header class="border-b border-default">
       <UContainer class="flex h-14 items-center justify-between gap-3">
-        <AppLogo tagline />
+        <div class="flex min-w-0 items-center gap-2">
+          <IconButton
+            v-if="user"
+            icon="i-lucide-arrow-left"
+            label="Back"
+            color="neutral"
+            variant="ghost"
+            class="-ml-2"
+            @click="back"
+          />
+          <AppLogo tagline />
+        </div>
         <ThemeButton />
       </UContainer>
     </header>

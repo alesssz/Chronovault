@@ -48,43 +48,11 @@ Nothing pending.
 
 ## Features (FEAT)
 
-### FEAT-4 What was sent to a friend is only as safe as each link: no "Shared with me"
-
-**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-11-30
-
-**What is wrong.** Sharing is one link per item (`/t/<id>`, `/p/<id>`, [7.14](07-data-flows.md#714-sharing)). A friend who over time gets a few tracks, a playlist and a group of versions has to keep every link; a lost one means asking the owner for it again, and nothing shows a person everything they were sent. A friend now has an account ([7.20](07-data-flows.md#720-friends-and-invitations)): what is sent to them should be there when they sign in, on any device, the installed app included.
-
-**Where.**
-- **A migration:**
-  - `friend_items`: the friend (`friends`, [7.20](07-data-flows.md#720-friends-and-invitations)), a track **or** a playlist (a group of versions is a playlist), sent at, one row per friend and item. Deleting the friend, the track or the playlist deletes the row.
-  - RLS: the owner adds and removes rows for their own friends and their own items only.
-  - `security definer` functions for a listener, keyed on the signed-in user (`friends.user_id = auth.uid()`, set when they accepted the invitation) and on the owner's approval, so a friend waiting for it reaches nothing: the items sent to them, by any owner, with the same shareable fields as `get_shared_*` and never `suno_prompt` or `mastered`; one playlist or group sent to them, with its tracks; the audio path of a track reached that way, so the server signs only what was sent ([7.14](07-data-flows.md#714-sharing)).
-  - pgTAP tests.
-- **Server:** repository, service and routes for the owner (sending, unsending) and for the listener (`/api/shared-with-me/…`), behind the role checks ([7.1](07-data-flows.md#71-authentication-and-route-protection)).
-- **Pages:**
-  - the listener's **Shared with me** (`pages/shared.vue`, empty until then), newest first, by owner;
-  - a track plays in place; a playlist or group opens at `/shared/p/<id>`, signed in, reusing the share pages' components (`SharePlayer`, `TrackShowcase`, the playlist list, the hearts).
-- **Owner's side:** **Send to…** in a track's menu, on the playlist page and on a group's page (the owner's friends, those not joined yet included: what is sent to them is there once they are approved); on the Friends page, what each friend was sent, each with *Unsend*.
-- **Docs:** [7.14](07-data-flows.md#714-sharing), [8.1](08-data-model-and-security.md#81-entities), [8.3](08-data-model-and-security.md#83-database-functions), [8.5](08-data-model-and-security.md#85-security-guarantees), [01-features.md](01-features.md), [06-project-structure.md](06-project-structure.md).
-
-**Options.**
-- A) **"Shared with me" for friends' accounts.**
-  - **What it reaches:** sending an item lets that friend reach it **whatever its visibility**, as a private track inside a shared playlist is reached today, so sending a private track is how to share it with one person only.
-  - **Downloads:** none, as on the share pages; whether a signed-in friend may download what was sent to them is decided in an entry of its own.
-  - **Revoking:** *Unsend* removes one item; removing the friend removes everything.
-- B) **A page per friend reached by a link** (`/f/<code>`), without accounts: one link to keep instead of many, but it can still be lost, and an installed app opens on the sign-in page, which such a friend cannot pass. Set aside: friends' accounts need neither an email service nor sign-ups open to everyone (7.20).
-- C) **A playlist per friend**, unlisted, as can be done today: nothing to build, but it holds tracks only, and the friend still keeps a link.
-
-**Recommended.** A). Done when:
-- pgTAP shows a listener reading only the items sent to them, only shareable fields, and nothing of another friend's, nor anything while waiting for approval;
-- pgTAP shows that an owner can neither send another owner's track nor send to another owner's friend;
-- the e2e tests have an owner send a private track, a playlist and a group to a friend. The friend's account lands on Shared with me with the three, newest first; the track plays, with no Download; the group opens and takes a vote; after *Unsend* the item is gone, and its `/shared/p/<id>` answers `404`.
-
 ### FEAT-5 Plays and votes by friends are counted per browser
 
-**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30 · **Needs:** FEAT-4
+**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30
 
-**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. A friend signed in through FEAT-4 is known, yet would still count once per device and type their name by hand.
+**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. A friend signed in, opening what was sent to them from Shared with me ([7.20](07-data-flows.md#720-friends-and-invitations)), is known, yet still counts once per device and types their name by hand.
 
 **Where.**
 - **A migration:**

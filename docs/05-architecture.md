@@ -155,6 +155,8 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `<IconButton>` | component | Every button that shows only an icon: one `label` is both its `aria-label` and its tooltip; all other props go to `UButton` (menu triggers included) |
 | `<ThemeButton>` | component | The light/dark switch with its tooltip, on the public pages; signed in, the theme's three choices are in the account's menu |
 | `useAccount` | composable | The signed-in account's role and a listener's friendships (`GET /api/me`), read once per session and per user: the role middleware, Shared with me, the invitation page |
+| `useSendToFriends` | composable | Opens Send to… for a track, playlist or group from anywhere: the dialog lives in the default layout |
+| `useSentItems` | composable | What the owner sent, one list for Send to…, the Friends page's counts, its Sent tab and Sent to them: an Unsend in one shows in the others |
 | `useSignOut` | composable | Sign-out with the player stopped and a toast on failure: the account's menu, the profile on phones |
 | `<PersonAvatar>` | component | An account's picture: uploaded, else Google's, else Chronovault's default one (`DEFAULT_AVATAR`, never initials) |
 | `<AccountMenu>` | component | The account's picture and its menu, a popover or a panel from the bottom: both headers |

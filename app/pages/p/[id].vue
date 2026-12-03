@@ -31,7 +31,9 @@ const player = usePlayerStore()
 const origin = useRequestURL().origin
 
 // Private, missing or malformed links answer 404 (see useSharedItem).
-const { data: playlist, notFound } = await useSharedItem(`shared-playlist-${id}`, () => sharedApi.playlist(id))
+// With the visitor's cookies, also during server rendering: a friend signed in reaches what was sent to them.
+const requestFetch = useRequestFetch()
+const { data: playlist, notFound } = await useSharedItem(`shared-playlist-${id}`, () => sharedApi.playlist(id, requestFetch))
 
 // --- Link preview -----------------------------------------------------------------
 /** A group of versions of one song, rather than a playlist. */

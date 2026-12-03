@@ -7,7 +7,7 @@ import { trackCreateSchema, trackMetadataSchema, trackUpdateSchema } from '~~/sh
 import { playlistCreateSchema, playlistListQuerySchema, playlistTracksSchema, playlistUpdateSchema } from '~~/shared/schemas/playlist'
 import { analyticsQuerySchema } from '~~/shared/schemas/analytics'
 import { playRecordSchema, versionVoteSchema, voterQuerySchema } from '~~/shared/schemas/feedback'
-import { friendNameSchema, invitationCodeSchema } from '~~/shared/schemas/friend'
+import { friendNameSchema, invitationCodeSchema, sendItemSchema } from '~~/shared/schemas/friend'
 import { profileUpdateSchema } from '~~/shared/schemas/profile'
 
 /** A valid edit form, with spaces and empty texts the schema must normalize. */
@@ -233,5 +233,19 @@ describe('profile schema', () => {
     expect(profileUpdateSchema.parse({ picturePath: null })).toEqual({ picturePath: null })
     expect(profileUpdateSchema.parse({ name: 'Anna', picturePath: 'u/p.webp' })).toEqual({ name: 'Anna', picturePath: 'u/p.webp' })
     expect(profileUpdateSchema.safeParse({}).success).toBe(false)
+  })
+})
+
+describe('send schema', () => {
+  const FRIEND = '11111111-1111-4111-8111-111111111111'
+  const ITEM = '22222222-2222-4222-8222-222222222222'
+
+  it('one track or one playlist, to at least one friend', () => {
+    expect(sendItemSchema.safeParse({ friendIds: [FRIEND], trackId: ITEM }).success).toBe(true)
+    expect(sendItemSchema.safeParse({ friendIds: [FRIEND], playlistId: ITEM }).success).toBe(true)
+    expect(sendItemSchema.safeParse({ friendIds: [FRIEND], trackId: ITEM, playlistId: ITEM }).success).toBe(false)
+    expect(sendItemSchema.safeParse({ friendIds: [FRIEND] }).success).toBe(false)
+    expect(sendItemSchema.safeParse({ friendIds: [], trackId: ITEM }).success).toBe(false)
+    expect(sendItemSchema.safeParse({ friendIds: ['not-an-id'], trackId: ITEM }).success).toBe(false)
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Friend } from '~~/shared/types/friend'
 import { APP_NAME } from '~~/shared/brand'
-import { friendsInOrder, workingCode } from '~/lib/friends'
+import { friendsInOrder, sentCounts, workingCode } from '~/lib/friends'
 import { friendsApi } from '~/services/api'
 
 /**
@@ -9,7 +9,10 @@ import { friendsApi } from '~/services/api'
  * anyone else). The owner invites a friend by name and sends them the link;
  * whoever accepts it waits here, their Google address shown, until the
  * owner approves or refuses them. Friends waiting come first. Each row
- * also makes a new link, renames and removes.
+ * also makes a new link, renames and removes, and a joined friend's row
+ * counts what they were sent. The Sent tab lists it all, each item once
+ * with the friends who have it: a tab rather than a section below, since
+ * it grows with every item sent and would push the friends down.
  */
 usePageTitle('Friends')
 
@@ -20,8 +23,25 @@ const toast = useToast()
 // Copying a row's link, or the share sheet on phones.
 const { shareLink } = useShareLink()
 
-// A friend may have accepted a link since the list was last read.
-onMounted(() => void refresh())
+// What was sent, shared with Send to… and "Sent to them" (useSentItems).
+const sent = useSentItems()
+const counts = computed(() => sentCounts(sent.items.value))
+
+/** The page's two tabs: the friends, and what was sent (counted per item, as the tab lists it). */
+const tab = ref<'friends' | 'sent'>('friends')
+const sentItemCount = computed(() => new Set(sent.items.value.map(item => item.itemId)).size)
+const tabs = computed(() => [
+  { label: 'Friends', value: 'friends', icon: 'i-lucide-users' },
+  { label: 'Sent', value: 'sent', icon: 'i-lucide-send', badge: sentItemCount.value || undefined },
+])
+
+// A friend may have accepted a link since the list was last read, and Send to… may have run on another device.
+onMounted(() => {
+  void refresh()
+  sent.refresh().catch((error: unknown) => {
+    toast.add({ title: 'Could not read what you sent', description: getErrorMessage(error), color: 'error' })
+  })
+})
 
 const ordered = computed(() => friendsInOrder(friends.value))
 
@@ -66,6 +86,14 @@ watch(nameDialog, (open) => {
 function openInvite(): void {
   renaming.value = null
   nameDialog.value = true
+}
+
+/** "Sent to them": what this friend was sent. */
+const sentDialog = ref(false)
+const sentFriend = ref<Friend | null>(null)
+function showSent(friend: Friend): void {
+  sentFriend.value = friend
+  sentDialog.value = true
 }
 
 function openRename(friend: Friend): void {
@@ -145,6 +173,7 @@ async function confirm(): Promise<void> {
     else {
       await friendsApi.remove(friend.id)
       forget(friend.id)
+      sent.forgetFriend(friend.id)
     }
   }, kind === 'refuse' ? 'Not refused' : 'Not removed')
   if (done) confirmOpen.value = false
@@ -180,30 +209,59 @@ async function confirm(): Promise<void> {
       data-testid="friends-empty"
     />
 
-    <!-- The friends, those waiting for approval first, in a card like the library's list -->
-    <UCard
-      v-else
-      variant="outline"
-      :ui="{ body: 'p-0 sm:p-0' }"
-    >
-      <ul
-        class="divide-y divide-default"
-        aria-label="Friends"
+    <template v-else>
+      <UTabs
+        v-model="tab"
+        :items="tabs"
+        :content="false"
+        variant="pill"
+        size="sm"
+        class="mb-4 w-fit"
+        aria-label="Friends page view"
+      />
+
+      <!-- The friends, those waiting for approval first, in a card like the library's list -->
+      <UCard
+        v-if="tab === 'friends'"
+        variant="outline"
+        :ui="{ body: 'p-0 sm:p-0' }"
       >
-        <FriendRow
-          v-for="friend in ordered"
-          :key="friend.id"
-          :friend="friend"
-          :busy="busyId === friend.id"
-          @approve="approve(friend)"
-          @refuse="ask('refuse', friend)"
-          @copy="copy(friend)"
-          @renew="renew(friend)"
-          @rename="openRename(friend)"
-          @remove="ask('remove', friend)"
-        />
-      </ul>
-    </UCard>
+        <ul
+          class="divide-y divide-default"
+          aria-label="Friends"
+        >
+          <FriendRow
+            v-for="friend in ordered"
+            :key="friend.id"
+            :friend="friend"
+            :busy="busyId === friend.id"
+            :sent-count="counts.get(friend.id) ?? 0"
+            @approve="approve(friend)"
+            @refuse="ask('refuse', friend)"
+            @copy="copy(friend)"
+            @renew="renew(friend)"
+            @rename="openRename(friend)"
+            @remove="ask('remove', friend)"
+            @sent="showSent(friend)"
+          />
+        </ul>
+      </UCard>
+
+      <!-- What was sent, and to whom, the last sent first -->
+      <FriendSentList
+        v-else-if="sent.items.value.length"
+        :items="sent.items.value"
+        :friends="friends"
+      />
+      <UEmpty
+        v-else
+        icon="i-lucide-send"
+        title="Nothing sent yet"
+        description="Send to… on a track, a playlist or a group of versions: your friends find it on their Shared with me."
+        class="py-16"
+        data-testid="friends-sent-empty"
+      />
+    </template>
 
     <!-- Inviting (a name) and renaming -->
     <FriendNameDialog
@@ -215,6 +273,12 @@ async function confirm(): Promise<void> {
       :submit-label="renaming ? 'Save' : 'Create link'"
       :initial-name="renaming?.name ?? ''"
       :save="saveName"
+    />
+
+    <!-- What a joined friend was sent, with Unsend -->
+    <FriendSentDialog
+      v-model:open="sentDialog"
+      :friend="sentFriend"
     />
 
     <!-- The link just made -->

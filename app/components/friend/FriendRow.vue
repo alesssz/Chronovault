@@ -6,7 +6,8 @@ import { friendState, workingCode, type FriendState } from '~/lib/friends'
 /**
  * One friend on the Friends page: their name, where they are with the
  * invitation, and what the owner can do next, the one action that state
- * asks for as a button (Approve and Refuse, Copy link, New link) and the
+ * asks for as a button (Approve and Refuse, Copy link, New link; for a
+ * joined friend, how many items they were sent, which opens them) and the
  * rest in the "⋮" menu. The page does the requests (`busy` spins the
  * buttons meanwhile).
  */
@@ -14,6 +15,8 @@ const props = defineProps<{
   friend: Friend
   /** A request about this friend is running. */
   busy: boolean
+  /** How many items they were sent. */
+  sentCount: number
 }>()
 
 const emit = defineEmits<{
@@ -23,6 +26,7 @@ const emit = defineEmits<{
   renew: []
   rename: []
   remove: []
+  sent: []
 }>()
 
 // Copy, or Share on touch screens (the label only: the page does the sharing).
@@ -73,6 +77,8 @@ const menu = computed<DropdownMenuItem[][]>(() => [
       : [{ label: 'New link', icon: 'i-lucide-refresh-cw', onSelect: () => emit('renew') }]),
     { label: 'Rename', icon: 'i-lucide-pencil', onSelect: () => emit('rename') },
   ],
+  // What was sent them: only a joined friend can have been sent anything.
+  ...(state.value === 'joined' ? [[{ label: 'Sent to them', icon: 'i-lucide-send', onSelect: () => emit('sent') }]] : []),
   [{ label: 'Remove', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => emit('remove') }],
 ])
 </script>
@@ -136,6 +142,17 @@ const menu = computed<DropdownMenuItem[][]>(() => [
         variant="outline"
         size="sm"
         @click="emit('copy')"
+      />
+      <UButton
+        v-else-if="state === 'joined' && sentCount"
+        :label="`${sentCount} sent`"
+        :aria-label="`${sentCount} sent to ${friend.name}`"
+        icon="i-lucide-send"
+        color="neutral"
+        variant="outline"
+        size="sm"
+        :data-testid="`friend-sent-${friend.id}`"
+        @click="emit('sent')"
       />
       <UButton
         v-else-if="state === 'expired' || state === 'unlinked'"
