@@ -131,15 +131,21 @@ describe('merge-main script', () => {
 
   /** Runs the script with `checkCommand` as its checks, the fake gh and a short wait between looks. */
   function runScriptWithChecks(checkCommand: string, ...args: string[]) {
+    return runScriptWithEnv({ MERGE_MAIN_CHECK_COMMAND: checkCommand }, ...args)
+  }
+
+  /** Runs the script with these environment variables over the test's own (checks that pass, the fake gh, short waits). */
+  function runScriptWithEnv(env: Record<string, string>, ...args: string[]) {
     const result = spawnSync(process.execPath, [SCRIPT, ...args], {
       cwd: work,
       encoding: 'utf8',
       env: {
         ...process.env,
-        MERGE_MAIN_CHECK_COMMAND: checkCommand,
+        MERGE_MAIN_CHECK_COMMAND: checkExiting(0),
         MERGE_MAIN_GH: JSON.stringify([process.execPath, FAKE_GH]),
         MERGE_MAIN_POLL_MS: '5',
         FAKE_GH_STATE: ghState,
+        ...env,
       },
     })
     return { code: result.status, output: `${result.stdout}${result.stderr}` }
@@ -237,6 +243,37 @@ describe('merge-main script', () => {
     // the noreply address, as expectMergedAndCleanedUp checks on the merge commit.
     expect(merges[0]).not.toContain('--author-email')
     expect(output).not.toContain('Auto-merge could not be turned on')
+    expectMergedAndCleanedUp()
+  }, 30_000)
+
+  it('waits for GitHub\'s auto-merge under way instead of racing it from the terminal', () => {
+    pushedBranch()
+    // CI green, the pull request CLEAN, but GitHub takes a few looks to finish its own merge.
+    setGitHub({ required: true, checks: ['pending', 'pass'], autoMergeDelay: 3 })
+
+    const { code, output } = runScript('--yes')
+
+    expect(code, output).toBe(0)
+    expect(output).toContain('GitHub is merging')
+    // Only the auto-merge request: no second merge asked from here while GitHub's was under way.
+    const merges = callsOf('pr', 'merge')
+    expect(merges).toHaveLength(1)
+    expect(merges[0]).toContain('--auto')
+    expectMergedAndCleanedUp()
+  }, 30_000)
+
+  it('merges from the terminal when auto-merge has not happened in time, and takes a refusal as merged when GitHub got there', () => {
+    pushedBranch()
+    setGitHub({ required: true, checks: ['pending', 'pass'], autoMergeDelay: 3 })
+
+    // No grace at all: the script merges at once, GitHub refuses it (its own merge under way) and lands its own.
+    const { code, output } = runScriptWithEnv({ MERGE_MAIN_AUTO_MERGE_GRACE_MS: '0' }, '--yes')
+
+    expect(code, output).toBe(0)
+    expect(output).not.toContain('GitHub refused the merge')
+    const merges = callsOf('pr', 'merge')
+    expect(merges).toHaveLength(2)
+    expect(merges[1]).toEqual(expect.arrayContaining(['--author-email', NOREPLY]))
     expectMergedAndCleanedUp()
   }, 30_000)
 

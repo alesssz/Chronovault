@@ -12,6 +12,10 @@
  *                    --author-email (auto-merge) carries: the noreply one, emails kept private
  *   checks           CI over time: one entry ('pending' | 'pass' | 'fail') used up by each
  *                    `gh pr view`, the last one kept; auto-merge merges at the first 'pass'
+ *   autoMergeDelay   how many `gh pr view` calls after CI passed still find the pull request
+ *                    open, CLEAN, while GitHub's auto-merge is under way (default 0: merged at
+ *                    once); a merge asked from the terminal meanwhile is refused, as GitHub
+ *                    refuses it, and the auto-merge then completes
  *   prs              the pull requests (an open one can be put here before the run)
  *   calls            every call's arguments, in order, for the test to read
  *
@@ -132,8 +136,11 @@ if (group === 'pr' && command === 'view') {
     // The branch as "GitHub" has it now, and CI at this moment.
     pr.headRefOid = headOf(pr.headRefName)
     const check = nextCheck()
-    // Auto-merge on and CI green: GitHub merges by itself.
-    if (pr.autoMergeRequest && check === 'pass') merge(pr, pr.autoMergeRequest)
+    // Auto-merge on and CI green: GitHub merges by itself, after `autoMergeDelay` looks.
+    if (pr.autoMergeRequest && check === 'pass') {
+      if (pr.autoMergeWait > 0) pr.autoMergeWait -= 1
+      else merge(pr, pr.autoMergeRequest)
+    }
     pr.statusCheckRollup = [{
       __typename: 'CheckRun',
       name: 'CI',
@@ -159,9 +166,15 @@ if (group === 'pr' && command === 'merge') {
     if (how.authorEmail) finish(1, 'GraphQL: test does not have a verified email, which is required to enable auto-merging. (enablePullRequestAutoMerge)')
     if (pr.mergeStateStatus === 'CLEAN') finish(1, 'GraphQL: Pull request is in clean status (enablePullRequestAutoMerge)')
     pr.autoMergeRequest = how
+    pr.autoMergeWait = state.autoMergeDelay ?? 0
     finish(0)
   }
   if (pr.mergeStateStatus !== 'CLEAN') finish(1, 'Pull request is not mergeable: the base branch policy prohibits the merge.')
+  // GitHub's auto-merge under way: a second merge is refused, and the first one lands.
+  if (pr.autoMergeRequest && pr.autoMergeWait > 0) {
+    pr.autoMergeWait = 0
+    finish(1, 'GraphQL: Pull Request is not mergeable (mergePullRequest)')
+  }
   merge(pr, how)
   finish(0)
 }
