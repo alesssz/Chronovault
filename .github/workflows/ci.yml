@@ -1,8 +1,10 @@
-# Continuous integration: two jobs of checks, the second only when the first passes,
-# then, on main only, the production database's migrations.
+# Continuous integration: two jobs of checks side by side, then, on main only, the
+# production database's migrations.
+#   already-tested    main only: whether the merged code is the code its branch already tested
 #   quality           lint, typecheck, Vitest with the coverage floors (no database needed)
 #   database-and-e2e  local Supabase in the runner, schema checks, pgTAP, Playwright
-#   migrate           main only, once both passed: the migrations production lacks, applied
+#   migrate           main only, once both passed or were skipped: the migrations production
+#                     lacks, applied
 #
 # Runs on every push to any branch, not only main. A branch reaches main (which
 # deploys to production) only through a pull request GitHub merges once these
@@ -32,10 +34,43 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # A merge through `pnpm merge:main` (a merge commit) of a branch that already held main
+  # carries exactly the code of the branch's last commit, its second parent. That commit
+  # passed both check jobs before main's ruleset let it in, the only way into main; running
+  # them again would only hold production back ten minutes, since Vercel waits for the
+  # migrate job. They are skipped then. Any other commit on main (main moved on while the
+  # branch waited, a squash) is checked as usual, and so is a run started by hand.
+  already-tested:
+    name: Already tested before the merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    outputs:
+      tested: ${{ steps.compare.outputs.tested }}
+    steps:
+      # The commit and its parents (depth 2), enough to compare their trees.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: compare
+        run: |
+          # Equal trees: the same files, byte for byte. HEAD^2 exists only on a merge commit.
+          if git rev-parse --quiet --verify 'HEAD^2' > /dev/null \
+            && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'HEAD^2^{tree}')" ]; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tested=false" >> "$GITHUB_OUTPUT"
+          fi
+
   quality:
     name: Lint, types and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    needs: already-tested
+    # !cancelled(): runs on branches too, where already-tested is skipped (a skipped need
+    # would skip this job), and whenever already-tested could not tell.
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     steps:
       # The pushed commit's code; it also holds the local setup action below, so it comes first.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +88,10 @@ jobs:
     name: Database and end-to-end tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: quality
+    # Beside quality, not after it: waiting for it saved runner time when lint failed, but
+    # held every run back a minute and a half.
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     steps:
       # Same checkout and setup as the quality job (each job runs on a fresh machine).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,7 +157,8 @@ jobs:
 
   # Production's database brought up to the commit just checked: the migrations in
   # supabase/migrations that it has not applied yet (none, most of the time). On main
-  # only, and only once both jobs above passed on main itself, so a migration reaches
+  # only, and only once both jobs above passed on main itself, or were skipped because
+  # the branch had tested the same code (already-tested), so a migration reaches
   # production only after the merged code was tested against it. Vercel builds main at
   # the same moment; its Deployment Checks wait for this job before the new code goes
   # live, so the schema always comes first. Migrations must still suit the code already
@@ -131,7 +170,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [quality, database-and-e2e]
-    if: github.ref == 'refs/heads/main'
+    # !cancelled() lets skipped checks through (by default a skipped need skips this job);
+    # a failed or timed-out one still stops it.
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && !cancelled()
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     # The environment holding the database's address (secret SUPABASE_DB_URL: the Session
     # pooler's connection string, password included). It lets only main read it.
     environment: production
