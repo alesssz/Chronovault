@@ -13,7 +13,7 @@
  * duration, which a slow runner stretches.
  */
 import { expect, test, type Page } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createTrack, signUp } from './helpers'
 
 /** Simulated latency of the deployed API, per request. */
 const API_LATENCY_MS = 500
@@ -60,11 +60,10 @@ test.describe('track change', () => {
   test('the next track starts at once, its address asked for before the end', async ({ page }) => {
     test.setTimeout(120_000)
     await signUp(page)
-    // Three 8-second tracks: the library shows the newest first (Step 3, 2, 1).
-    for (const title of ['Step 1', 'Step 2', 'Step 3']) await uploadTrack(page, title, { seconds: 8 })
-    // Track ids by title, to recognise the next track's requests.
-    const ids = await page.evaluate(async () => Object.fromEntries(
-      (await (await fetch('/api/tracks')).json() as { id: string, title: string }[]).map(t => [t.title, t.id])))
+    // Three 8-second tracks: the library shows the newest first (Step 3, 2, 1). Their ids by
+    // title, to recognise the next track's requests.
+    const ids: Record<string, string> = {}
+    for (const title of ['Step 1', 'Step 2', 'Step 3']) ids[title] = await createTrack(page, title, { seconds: 8 })
 
     await recordPlayback(page)
     // The deployed app's API is far away (Vercel functions, sometimes cold): a local one answers

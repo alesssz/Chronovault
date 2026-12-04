@@ -10,7 +10,7 @@
  * it, and after a failed track the big Play tries that track again.
  */
 import { expect, test, type Page } from './fixtures'
-import { seedLibrary, signUp, uploadTrack, waitForHydration } from './helpers'
+import { createPlaylist, createTrack, listTracks, seedLibrary, signUp, updateTrack, waitForHydration } from './helpers'
 
 /**
  * Three 12-second tracks: long enough for the checks between two track changes (previous and
@@ -26,24 +26,13 @@ const SECONDS = 12
  */
 async function sharedPlaylist(page: Page): Promise<{ playlist: string, ids: Record<string, string> }> {
   await signUp(page)
-  for (const title of TRACKS) await uploadTrack(page, title, { seconds: SECONDS })
-  return page.evaluate(async (titles) => {
-    const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-    const ids = Object.fromEntries(tracks.map(t => [t.title, t.id]))
-    // Forty lines of lyrics: enough to make the page long on a phone.
-    const lyrics = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the tide`).join('\n')
-    await fetch(`/api/tracks/${ids[titles[0]!]}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ lyrics }),
-    })
-    const response = await fetch('/api/playlists', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'Tides', visibility: 'unlisted', trackIds: titles.map(t => ids[t]) }),
-    })
-    return { playlist: (await response.json() as { id: string }).id, ids }
-  }, TRACKS)
+  const ids: Record<string, string> = {}
+  for (const title of TRACKS) ids[title] = await createTrack(page, title, { seconds: SECONDS })
+  // Forty lines of lyrics: enough to make the page long on a phone.
+  const lyrics = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the tide`).join('\n')
+  await updateTrack(page, ids[TRACKS[0]!]!, { lyrics })
+  const playlist = await createPlaylist(page, { title: 'Tides', visibility: 'unlisted', trackIds: TRACKS.map(t => ids[t]!) })
+  return { playlist, ids }
 }
 
 test.describe('share page player', () => {
@@ -54,63 +43,60 @@ test.describe('share page player', () => {
 
     // --- A visitor on a desktop ---
     const desktop = await browser.newContext()
-    try {
-      const visitor = await desktop.newPage()
-      await visitor.goto(url)
-      await waitForHydration(visitor)
-      const nowPlaying = visitor.getByTestId('shared-now-playing-title')
-      await expect(nowPlaying).toHaveText('Tide 1')
-      // A playlist with tracks is never called empty.
-      await expect(visitor.getByTestId('shared-playlist-track')).toHaveCount(3)
-      await expect(visitor.getByTestId('shared-playlist-empty')).toHaveCount(0)
+    const visitor = await desktop.newPage()
+    await visitor.goto(url)
+    await waitForHydration(visitor)
+    const nowPlaying = visitor.getByTestId('shared-now-playing-title')
+    await expect(nowPlaying).toHaveText('Tide 1')
+    // A playlist with tracks is never called empty.
+    await expect(visitor.getByTestId('shared-playlist-track')).toHaveCount(3)
+    await expect(visitor.getByTestId('shared-playlist-empty')).toHaveCount(0)
 
-      // Previous and next move through the playlist.
-      await visitor.getByTestId('shared-next').click()
-      await expect(nowPlaying).toHaveText('Tide 2')
-      await visitor.getByTestId('shared-previous').click()
-      await expect(nowPlaying).toHaveText('Tide 1')
+    // Previous and next move through the playlist.
+    await visitor.getByTestId('shared-next').click()
+    await expect(nowPlaying).toHaveText('Tide 2')
+    await visitor.getByTestId('shared-previous').click()
+    await expect(nowPlaying).toHaveText('Tide 1')
 
-      // The volume: mute (and back), and a slider where the page can set it.
-      await visitor.getByRole('button', { name: 'Mute' }).click()
-      await expect(visitor.getByRole('button', { name: 'Unmute' })).toBeVisible()
-      await visitor.getByRole('button', { name: 'Unmute' }).click()
-      await expect(visitor.getByRole('slider', { name: 'Volume' })).toBeVisible()
+    // The volume: mute (and back), and a slider where the page can set it.
+    await visitor.getByRole('button', { name: 'Mute' }).click()
+    await expect(visitor.getByRole('button', { name: 'Unmute' })).toBeVisible()
+    await visitor.getByRole('button', { name: 'Unmute' }).click()
+    await expect(visitor.getByRole('slider', { name: 'Volume' })).toBeVisible()
 
-      // The full-screen view, without the owner's tools.
-      await visitor.getByTestId('shared-expand').click()
-      const expanded = visitor.getByTestId('player-expanded')
-      await expect(expanded).toContainText('Tide 1')
-      await expect(expanded.getByRole('button', { name: 'Edit track' })).toHaveCount(0)
-      await expect(expanded.getByRole('button', { name: 'Up next' })).toHaveCount(0)
-      await expanded.getByRole('button', { name: 'Collapse player' }).click()
-      await expect(expanded).toBeHidden()
+    // The full-screen view, without the owner's tools.
+    await visitor.getByTestId('shared-expand').click()
+    const expanded = visitor.getByTestId('player-expanded')
+    await expect(expanded).toContainText('Tide 1')
+    await expect(expanded.getByRole('button', { name: 'Edit track' })).toHaveCount(0)
+    await expect(expanded.getByRole('button', { name: 'Up next' })).toHaveCount(0)
+    await expanded.getByRole('button', { name: 'Collapse player' }).click()
+    await expect(expanded).toBeHidden()
 
-      // --- The screen goes off while Tide 1 plays: no frames, page hidden ---
-      // A fresh visit: Tide 1 ready and paused (previous and next above started the music).
-      await visitor.reload()
-      await waitForHydration(visitor)
-      await expect(nowPlaying).toHaveText('Tide 1')
-      // Tide 2 must still start by itself when Tide 1 ends, and its play be counted:
-      // that needs the position, reported by timeupdate once frames stop.
-      const tide2Completed = visitor.waitForRequest(request => request.url().endsWith('/api/plays')
-        && request.method() === 'POST'
-        && (request.postDataJSON() as { trackId: string, completed: boolean }).trackId === ids['Tide 2']
-        && (request.postDataJSON() as { completed: boolean }).completed, { timeout: 2 * SECONDS * 1000 + 15_000 })
-      await visitor.getByTestId('shared-play').click()
-      await expect(visitor.getByTestId('shared-play')).toHaveAccessibleName('Pause')
-      await visitor.evaluate(() => {
-        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
-        // A hidden page draws no frames: the ones asked for from now on never come.
-        window.requestAnimationFrame = () => 0
-        document.dispatchEvent(new Event('visibilitychange'))
-      })
-      // Tide 1 to its end, then 90% of Tide 2: a few seconds of margin on top.
-      await tide2Completed
-    }
-    finally {
-      await desktop.close()
-    }
+    // --- The screen goes off while Tide 1 plays: no frames, page hidden ---
+    // A fresh visit: Tide 1 ready and paused (previous and next above started the music).
+    await visitor.reload()
+    await waitForHydration(visitor)
+    await expect(nowPlaying).toHaveText('Tide 1')
+    // Tide 2 must still start by itself when Tide 1 ends, and its play be counted:
+    // that needs the position, reported by timeupdate once frames stop.
+    const tide2Completed = visitor.waitForRequest(request => request.url().endsWith('/api/plays')
+      && request.method() === 'POST'
+      && (request.postDataJSON() as { trackId: string, completed: boolean }).trackId === ids['Tide 2']
+      && (request.postDataJSON() as { completed: boolean }).completed, { timeout: 2 * SECONDS * 1000 + 15_000 })
+    await visitor.getByTestId('shared-play').click()
+    await expect(visitor.getByTestId('shared-play')).toHaveAccessibleName('Pause')
+    await visitor.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      // A hidden page draws no frames: the ones asked for from now on never come.
+      window.requestAnimationFrame = () => 0
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    // Tide 1 to its end, then 90% of Tide 2: a few seconds of margin on top.
+    await tide2Completed
+    // Closed here, not with the test: its hidden page would go on playing beside the phone's.
+    await desktop.close()
 
     // --- A visitor on a phone: the mini player once the page's player is scrolled away ---
     const phone = await browser.newContext({ viewport: { width: 412, height: 700 }, isMobile: true, hasTouch: true })
@@ -133,139 +119,117 @@ test.describe('share page player', () => {
         },
       })
     })
-    try {
-      const visitor = await phone.newPage()
-      await visitor.goto(url)
-      await waitForHydration(visitor)
-      const mini = visitor.getByTestId('shared-mini-player')
-      // The page's own player is on screen: no mini player yet.
-      await expect(visitor.getByTestId('shared-play')).toBeVisible()
-      await expect(mini).toHaveCount(0)
+    const phoneVisitor = await phone.newPage()
+    await phoneVisitor.goto(url)
+    await waitForHydration(phoneVisitor)
+    const mini = phoneVisitor.getByTestId('shared-mini-player')
+    // The page's own player is on screen: no mini player yet.
+    await expect(phoneVisitor.getByTestId('shared-play')).toBeVisible()
+    await expect(mini).toHaveCount(0)
 
-      // Down to Tide 1's lyrics: the player leaves the screen, the mini player arrives.
-      await visitor.getByTestId('shared-lyrics').scrollIntoViewIfNeeded()
-      await visitor.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-      await expect(mini).toBeVisible()
-      await expect(mini).toContainText('Tide 1')
+    // Down to Tide 1's lyrics: the player leaves the screen, the mini player arrives.
+    await phoneVisitor.getByTestId('shared-lyrics').scrollIntoViewIfNeeded()
+    await phoneVisitor.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(mini).toBeVisible()
+    await expect(mini).toContainText('Tide 1')
 
-      // It plays, and opens the full-screen view.
-      await mini.getByTestId('shared-mini-toggle').click()
-      await expect(mini.getByTestId('shared-mini-toggle')).toHaveAccessibleName('Pause')
-      await mini.getByTestId('shared-mini-open').click()
-      const expanded = visitor.getByTestId('player-expanded')
-      await expect(expanded).toBeVisible()
+    // It plays, and opens the full-screen view.
+    await mini.getByTestId('shared-mini-toggle').click()
+    await expect(mini.getByTestId('shared-mini-toggle')).toHaveAccessibleName('Pause')
+    await mini.getByTestId('shared-mini-open').click()
+    const phoneExpanded = phoneVisitor.getByTestId('player-expanded')
+    await expect(phoneExpanded).toBeVisible()
 
-      // The volume on a touch screen: mute alone, here and in the full-screen view; no slider.
-      await expect(expanded.getByRole('button', { name: 'Mute' })).toBeVisible()
-      await expect(visitor.getByRole('slider', { name: 'Volume' })).toHaveCount(0)
-      // The page plays at full level: the 0.3 saved on the device is never applied.
-      const levels = await visitor.evaluate(() => (window as unknown as { __volumes: number[] }).__volumes)
-      expect(levels.length).toBeGreaterThan(0)
-      expect(levels.every(level => level === 1)).toBe(true)
-    }
-    finally {
-      await phone.close()
-    }
+    // The volume on a touch screen: mute alone, here and in the full-screen view; no slider.
+    await expect(phoneExpanded.getByRole('button', { name: 'Mute' })).toBeVisible()
+    await expect(phoneVisitor.getByRole('slider', { name: 'Volume' })).toHaveCount(0)
+    // The page plays at full level: the 0.3 saved on the device is never applied.
+    const levels = await phoneVisitor.evaluate(() => (window as unknown as { __volumes: number[] }).__volumes)
+    expect(levels.length).toBeGreaterThan(0)
+    expect(levels.every(level => level === 1)).toBe(true)
   })
 
   test('the volume saved on this device shows on a share page, not the server\'s full level', async ({ page, browser }) => {
     await signUp(page)
     await seedLibrary(page, 1)
     // The seeded track, shared by link; its id.
-    const id = await page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      await fetch(`/api/tracks/${track!.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ visibility: 'unlisted' }),
-      })
-      return track!.id
-    })
+    const id = (await listTracks(page))[0]!.id
+    await updateTrack(page, id, { visibility: 'unlisted' })
 
     const desktop = await browser.newContext()
-    try {
-      // A visitor who left the volume at 30% on an earlier visit (saved before any page runs).
-      await desktop.addInitScript(() => localStorage.setItem('chronovault:volume', '0.3'))
-      const visitor = await desktop.newPage()
-      await visitor.goto(`/t/${id}`)
-      await waitForHydration(visitor)
-      // Not the server-rendered 100%, which hydration must not keep.
-      await expect(visitor.getByRole('slider', { name: 'Volume' })).toHaveAttribute('aria-valuenow', '30')
-      await expect(visitor.getByRole('button', { name: 'Mute' }).locator('.iconify')).toHaveClass(/volume-1/)
-    }
-    finally {
-      await desktop.close()
-    }
+    // A visitor who left the volume at 30% on an earlier visit (saved before any page runs).
+    await desktop.addInitScript(() => localStorage.setItem('chronovault:volume', '0.3'))
+    const visitor = await desktop.newPage()
+    await visitor.goto(`/t/${id}`)
+    await waitForHydration(visitor)
+    // Not the server-rendered 100%, which hydration must not keep.
+    await expect(visitor.getByRole('slider', { name: 'Volume' })).toHaveAttribute('aria-valuenow', '30')
+    await expect(visitor.getByRole('button', { name: 'Mute' }).locator('.iconify')).toHaveClass(/volume-1/)
   })
 
   test('a playlist page follows the track being moved to, and retries a failed one', async ({ page, browser }) => {
     test.setTimeout(150_000)
     const { playlist, ids } = await sharedPlaylist(page)
     const desktop = await browser.newContext()
-    try {
-      // A visitor on the playlist's page, with Tide 1 playing.
-      const visitor = await desktop.newPage()
-      await visitor.goto(`/p/${playlist}`)
-      await waitForHydration(visitor)
-      const rows = visitor.getByTestId('shared-playlist-track')
-      const nowPlaying = visitor.getByTestId('shared-now-playing-title')
-      const play = visitor.getByTestId('shared-play')
-      await rows.nth(0).getByRole('button').first().click()
-      await expect(play).toHaveAttribute('aria-label', 'Pause')
-      // A second click on the row playing opens it full screen (its description is there, not in
-      // the page), and the music goes on.
-      await rows.nth(0).getByRole('button').first().click()
-      const expanded = visitor.getByTestId('player-expanded')
-      await expect(expanded).toContainText('Tide 1')
-      await expect(play).toHaveAttribute('aria-label', 'Pause')
-      await expanded.getByRole('button', { name: 'Collapse player' }).click()
-      await expect(expanded).toBeHidden()
+    // A visitor on the playlist's page, with Tide 1 playing.
+    const visitor = await desktop.newPage()
+    await visitor.goto(`/p/${playlist}`)
+    await waitForHydration(visitor)
+    const rows = visitor.getByTestId('shared-playlist-track')
+    const nowPlaying = visitor.getByTestId('shared-now-playing-title')
+    const play = visitor.getByTestId('shared-play')
+    await rows.nth(0).getByRole('button').first().click()
+    await expect(play).toHaveAttribute('aria-label', 'Pause')
+    // A second click on the row playing opens it full screen (its description is there, not in
+    // the page), and the music goes on.
+    await rows.nth(0).getByRole('button').first().click()
+    const expanded = visitor.getByTestId('player-expanded')
+    await expect(expanded).toContainText('Tide 1')
+    await expect(play).toHaveAttribute('aria-label', 'Pause')
+    await expanded.getByRole('button', { name: 'Collapse player' }).click()
+    await expect(expanded).toBeHidden()
 
-      // --- Tide 3 chosen, its address held back: while it loads, it is Tide 3 that shows ---
-      // The address of the track being moved to, held until the test lets it go.
-      let release!: () => void
-      const held = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      // Tide 3's address requests, from then on (the first one is held).
-      const tide3 = new RegExp(`/tracks/${ids['Tide 3']}/playback$`)
-      await visitor.route(tide3, async (route) => {
-        await held
-        await route.continue()
-      })
-      await rows.nth(2).getByRole('button').first().click()
-      // Tide 3 shows as playing although Tide 1 is still the loaded track.
-      await expect(rows.nth(2).getByRole('button').first()).toHaveAttribute('aria-current', 'true')
-      await expect(nowPlaying).toHaveText('Tide 3')
-      // A click back on Tide 1 meanwhile goes back to it (instead of pausing the track loading).
-      await rows.nth(0).getByRole('button').first().click()
-      release()
-      await expect(nowPlaying).toHaveText('Tide 1')
-      await expect(play).toHaveAttribute('aria-label', 'Pause')
-      await visitor.unroute(tide3)
+    // --- Tide 3 chosen, its address held back: while it loads, it is Tide 3 that shows ---
+    // The address of the track being moved to, held until the test lets it go.
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // Tide 3's address requests, from then on (the first one is held).
+    const tide3 = new RegExp(`/tracks/${ids['Tide 3']}/playback$`)
+    await visitor.route(tide3, async (route) => {
+      await held
+      await route.continue()
+    })
+    await rows.nth(2).getByRole('button').first().click()
+    // Tide 3 shows as playing although Tide 1 is still the loaded track.
+    await expect(rows.nth(2).getByRole('button').first()).toHaveAttribute('aria-current', 'true')
+    await expect(nowPlaying).toHaveText('Tide 3')
+    // A click back on Tide 1 meanwhile goes back to it (instead of pausing the track loading).
+    await rows.nth(0).getByRole('button').first().click()
+    release()
+    await expect(nowPlaying).toHaveText('Tide 1')
+    await expect(play).toHaveAttribute('aria-label', 'Pause')
+    await visitor.unroute(tide3)
 
-      // --- Tide 2 fails to load: the big Play tries Tide 2 again, not Tide 1 ---
-      // Tide 2's address requests: refused once, then let through. A 404, which $fetch does not
-      // retry by itself (it retries a 503 once, and the track would simply load).
-      const tide2 = new RegExp(`/tracks/${ids['Tide 2']}/playback$`)
-      let refusals = 0
-      await visitor.route(tide2, async (route) => {
-        if (refusals++ === 0) await route.fulfill({ status: 404, contentType: 'application/json', body: '{"statusCode":404}' })
-        else await route.continue()
-      })
-      await rows.nth(1).getByRole('button').first().click()
-      await expect(nowPlaying).toHaveText('Tide 2')
-      await expect(visitor.getByTestId('shared-error')).toBeVisible()
-      // Expected well within 12 s: starting over from Tide 1 would also reach Tide 2, but only
-      // once Tide 1 ends.
-      const retried = visitor.waitForRequest(tide2, { timeout: 5_000 })
-      await play.click()
-      await retried
-      await expect(play).toHaveAttribute('aria-label', 'Pause')
-      await expect(nowPlaying).toHaveText('Tide 2')
-    }
-    finally {
-      await desktop.close()
-    }
+    // --- Tide 2 fails to load: the big Play tries Tide 2 again, not Tide 1 ---
+    // Tide 2's address requests: refused once, then let through. A 404, which $fetch does not
+    // retry by itself (it retries a 503 once, and the track would simply load).
+    const tide2 = new RegExp(`/tracks/${ids['Tide 2']}/playback$`)
+    let refusals = 0
+    await visitor.route(tide2, async (route) => {
+      if (refusals++ === 0) await route.fulfill({ status: 404, contentType: 'application/json', body: '{"statusCode":404}' })
+      else await route.continue()
+    })
+    await rows.nth(1).getByRole('button').first().click()
+    await expect(nowPlaying).toHaveText('Tide 2')
+    await expect(visitor.getByTestId('shared-error')).toBeVisible()
+    // Expected well within 12 s: starting over from Tide 1 would also reach Tide 2, but only
+    // once Tide 1 ends.
+    const retried = visitor.waitForRequest(tide2, { timeout: 5_000 })
+    await play.click()
+    await retried
+    await expect(play).toHaveAttribute('aria-label', 'Pause')
+    await expect(nowPlaying).toHaveText('Tide 2')
   })
 })

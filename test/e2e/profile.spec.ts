@@ -8,21 +8,13 @@
  * same profile without the numbers, and the invitation as a friend gets it, which a friend
  * opening a real invitation sees too.
  */
-import { expect, test, type BrowserContext } from './fixtures'
-import { TINY_PNG, signUp, uploadTrack } from './helpers'
-import type { Friend } from '../../shared/types/friend'
-
-/** The contexts a test opened, closed after it. */
-let opened: BrowserContext[] = []
-test.afterEach(async () => {
-  await Promise.all(opened.map(context => context.close()))
-  opened = []
-})
+import { expect, test } from './fixtures'
+import { TINY_PNG, createTrack, inviteFriend, signUp } from './helpers'
 
 test('the owner writes their profile, previews it as a friend, and a friend sees it', async ({ page, browser }) => {
   test.setTimeout(90_000)
   const email = await signUp(page)
-  await uploadTrack(page, 'Dragon of Albania')
+  await createTrack(page, 'Dragon of Albania')
 
   // The picture in the header opens the account's menu; Edit profile, the profile.
   const account = page.getByRole('banner').getByRole('button', { name: 'Account' })
@@ -83,11 +75,8 @@ test('the owner writes their profile, previews it as a friend, and a friend sees
   await expect(page.getByText('Anna Rossi · History in music invited you')).toBeVisible()
 
   // A friend opening a real invitation sees the same.
-  const invited = await page.request.post('/api/friends', { data: { name: 'Marco' } })
-  const code = (await invited.json() as Friend).invitationCode!
-  const context = await browser.newContext()
-  opened.push(context)
-  const friend = await context.newPage()
+  const { invitationCode: code } = await inviteFriend(page, 'Marco')
+  const friend = await (await browser.newContext()).newPage()
   await friend.goto(`/invite/${code}`)
   const invitation = friend.getByTestId('invitation')
   await expect(invitation).toContainText('Anna Rossi · History in music invited you')

@@ -4,17 +4,13 @@
  * on the pixels of the uploaded WebP).
  */
 import { expect, test } from './fixtures'
-import { signUp, uniqueId, uploadTrack } from './helpers'
+import { createTrack, signUp, uniqueId } from './helpers'
 
 test.describe('cover cropping', () => {
   test('the stored cover is the square chosen in the crop editor', async ({ page }) => {
     await signUp(page)
     const title = `crop-${uniqueId()}`
-    await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
-    const row = page.getByTestId('track-row').filter({ hasText: title })
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await page.goto(`/tracks/${await createTrack(page, title)}/edit`)
 
     // A 400×200 PNG: left half red, right half blue.
     const png = await page.evaluate(async () => {

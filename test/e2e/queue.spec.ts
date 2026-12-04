@@ -7,7 +7,7 @@
  * onto it. A long queue draws a hundred rows at a time, its heading counting them all.
  */
 import { expect, test, type Locator, type Page } from './fixtures'
-import { seedLibrary, signUp, uniqueId, uploadTrack } from './helpers'
+import { createTrack, seedLibrary, signUp, uniqueId } from './helpers'
 
 /**
  * Hovers `target` and expects its tooltip. The mouse first leaves whatever
@@ -35,8 +35,8 @@ test.describe('editable queue', () => {
     // a 3-second "a" can end before Remove), and nothing here waits for a track to end.
     const id = uniqueId()
     const [a, b, c] = [`qa-${id}`, `qb-${id}`, `qc-${id}`]
-    for (const title of [a, b, c]) await uploadTrack(page, title, { seconds: 120 })
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    for (const title of [a, b, c]) await createTrack(page, title, { seconds: 120 })
+    await page.goto('/')
 
     // The library shows the newest first (c, b, a): playing "a" leaves nothing after it.
     await page.getByTestId('track-row').filter({ hasText: a }).getByTestId('track-title').click()
@@ -86,10 +86,10 @@ test.describe('editable queue', () => {
     // "repeat one" below needs the track to reach its end.
     const id = uniqueId()
     const titles = ['a', 'b', 'c', 'd', 'e'].map(letter => `s${letter}-${id}`)
-    for (const title of titles) await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    for (const title of titles) await createTrack(page, title)
+    await page.goto('/')
 
-    // Newest first: playing the last upload leaves the other four, newest first, up next.
+    // Newest first: playing the last one made leaves the other four, newest first, up next.
     const [first, ...rest] = [...titles].reverse() as [string, ...string[]]
 
     // Icon-only buttons name themselves in a tooltip; on a menu trigger the menu still opens.

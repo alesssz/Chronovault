@@ -5,7 +5,7 @@
  * closing the player forgets it.
  */
 import { expect, test } from './fixtures'
-import { signUp, uniqueId, uploadTrack } from './helpers'
+import { createTrack, signUp, uniqueId } from './helpers'
 
 test.describe('saved queue', () => {
   test('a reload resumes the queue; closing the player forgets it', async ({ page }) => {
@@ -13,7 +13,7 @@ test.describe('saved queue', () => {
     const id = uniqueId()
     const [first, second] = [`first-${id}`, `second-${id}`]
     // Long enough not to end during the test.
-    for (const title of [first, second]) await uploadTrack(page, title, { seconds: 120 })
+    for (const title of [first, second]) await createTrack(page, title, { seconds: 120 })
     await page.goto('/')
 
     // Newest first: playing "second" leaves "first" up next.

@@ -1,6 +1,6 @@
 /**
- * End-to-end, metadata export and import: tracks uploaded without tags (their file names as
- * titles) are filled in from one file. The account's menu leads to the page; the CSV download holds
+ * End-to-end, metadata export and import: tracks with a title and nothing else are filled in
+ * from one file. The account's menu leads to the page; the CSV download holds
  * the library's titles; a filled-in CSV, as Excel in Italian saves it (semicolons, lyrics on several
  * lines in a quoted cell), shows what it changes and what it skips before anything is saved; Apply
  * creates the new subgenre (under its genre) and saves the tracks, as the API then reads them.
@@ -8,14 +8,16 @@
  */
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createTrack, signUp } from './helpers'
 
 test.describe('metadata import', () => {
   test('a download, a filled-in file, a preview, the tracks saved, then the export', async ({ page }) => {
     test.setTimeout(90_000)
     await signUp(page)
-    await uploadTrack(page, 'Artemisia')
-    await uploadTrack(page, 'Night drive')
+    const artemisiaId = await createTrack(page, 'Artemisia')
+    const nightDriveId = await createTrack(page, 'Night drive')
+    /** A track as the API reads it. */
+    const detail = async (id: string) => await (await page.request.get(`/api/tracks/${id}`)).json() as Record<string, unknown>
 
     await page.goto('/')
     await page.getByRole('button', { name: 'Account' }).click()
@@ -54,28 +56,21 @@ test.describe('metadata import', () => {
     await expect(artemisia).toContainText('History\'s Tales Vol.1')
     await expect(artemisia).toContainText('3 lines')
     await expect(artemisia).toContainText('unlisted')
-    expect(await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { title: string, album: string | null }[]
-      return tracks.find(t => t.title === 'Artemisia')!.album
-    })).toBeNull()
+    expect((await detail(artemisiaId)).album).toBeNull()
 
     // --- Apply ---
     await page.getByTestId('import-apply').click()
     await expect(page.getByTestId('import-result')).toContainText('2 tracks updated')
-    const saved = await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-      const genres = await (await fetch('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string, custom: boolean }[] }[]
-      const detail = async (title: string) => (await fetch(`/api/tracks/${tracks.find(t => t.title === title)!.id}`)).json() as Promise<Record<string, unknown>>
-      const name = (id: unknown) => genres.find(g => g.id === id)?.name ?? null
-      // A subgenre by id, whichever genre it is in (with `custom`: the import creates the user's own).
-      const subgenre = (id: unknown) => genres.flatMap(g => g.subgenres).find(s => s.id === id) ?? null
-      const a = await detail('Artemisia')
-      const n = await detail('Night drive')
-      return {
-        a: { ...a, genre: name(a.genreId), subgenre: subgenre(a.subgenreId) },
-        n: { ...n, genre: name(n.genreId), subgenre: subgenre(n.subgenreId) },
-      }
-    })
+    const genres = await (await page.request.get('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string, custom: boolean }[] }[]
+    const name = (id: unknown) => genres.find(g => g.id === id)?.name ?? null
+    // A subgenre by id, whichever genre it is in (with `custom`: the import creates the user's own).
+    const subgenre = (id: unknown) => genres.flatMap(g => g.subgenres).find(s => s.id === id) ?? null
+    const a = await detail(artemisiaId)
+    const n = await detail(nightDriveId)
+    const saved = {
+      a: { ...a, genre: name(a.genreId), subgenre: subgenre(a.subgenreId) },
+      n: { ...n, genre: name(n.genreId), subgenre: subgenre(n.subgenreId) },
+    }
     expect(saved.a).toMatchObject({
       composers: 'Chronovault',
       album: 'History\'s Tales Vol.1',

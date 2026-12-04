@@ -65,8 +65,7 @@ test.describe('password reset', () => {
     expect(link).toMatch(/\/reset-password\?token_hash=.+&type=recovery$/)
 
     // Another browser: no cookies, nothing left by the request above (a phone opening the email).
-    const other = await browser.newContext()
-    const phone = await other.newPage()
+    const phone = await (await browser.newContext()).newPage()
     await phone.goto(link)
     await expect(phone.getByText('Choose a new password')).toBeVisible()
     // The used token leaves the address bar: a reload does not try it again.
@@ -74,16 +73,13 @@ test.describe('password reset', () => {
     await phone.locator('input[name="password"]').fill('password-new-456')
     await phone.getByRole('button', { name: 'Save password' }).click()
     await expect(phone.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
-    await other.close()
 
     // The link works once.
-    const third = await browser.newContext()
-    const again = await third.newPage()
+    const again = await (await browser.newContext()).newPage()
     await again.goto(link)
     const expired = again.getByRole('heading', { name: 'This link no longer works' })
     await expect(expired).toBeVisible()
     expect(await fontSize(expired)).toBe(formTitleSize)
-    await third.close()
 
     // Back in the first browser: the old password is refused, the new one signs in.
     await page.getByRole('button', { name: 'Back to sign in' }).click()

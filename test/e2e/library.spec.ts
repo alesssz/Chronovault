@@ -5,16 +5,15 @@
  */
 import { expect, test, type Page } from './fixtures'
 import { FLACDecoder } from '@wasm-audio-decoders/flac'
-import { makeWav, signUp, TINY_PNG, uniqueId, uploadTrack, type WavOptions } from './helpers'
+import { listTracks, makeWav, signUp, TINY_PNG, uniqueId, uploadTrack, type WavOptions } from './helpers'
 
 /** Downloads the audio file actually stored for the user's only track. */
 async function downloadStoredAudio(page: Page): Promise<Buffer> {
-  // The track's streaming address, asked for through the page (its session goes along).
-  const url = await page.evaluate(async () => {
-    const tracks = await (await fetch('/api/tracks')).json() as { id: string }[]
-    const playback = await (await fetch(`/api/tracks/${tracks[0]!.id}/playback`)).json() as { url: string }
-    return playback.url
-  })
+  // The track's streaming address, asked for with the page's session.
+  const [track] = await listTracks(page)
+  const playback = await page.request.get(`/api/tracks/${track!.id}/playback`)
+  expect(playback.ok()).toBe(true)
+  const { url } = await playback.json() as { url: string }
   // The file itself, following the redirect to the storage.
   const response = await page.request.get(url)
   expect(response.ok()).toBe(true)

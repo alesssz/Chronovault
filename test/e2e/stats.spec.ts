@@ -4,24 +4,17 @@
  * real items. The API itself is checked for auth and validation.
  */
 import { expect, test } from './fixtures'
-import { signUp, uniqueId, uploadTrack } from './helpers'
+import { createPlaylist, createTrack, signUp, uniqueId } from './helpers'
 
 test.describe('statistics', () => {
   test('demo statistics outside Vercel, clearly flagged', async ({ page, browser }) => {
     await signUp(page)
     const title = `stats-${uniqueId()}`
-    await uploadTrack(page, title)
+    const track = await createTrack(page, title)
     // An unlisted group of versions holding it, as "Share for feedback" makes it.
     const groupTitle = `${title} – versions`
-    await page.evaluate(async (group) => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: group, purpose: 'versions', visibility: 'unlisted', trackIds: [track!.id] }),
-      })
-    }, groupTitle)
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    await createPlaylist(page, { title: groupTitle, purpose: 'versions', visibility: 'unlisted', trackIds: [track] })
+    await page.goto('/')
 
     // --- Opened from the account's menu ---
     await page.getByRole('button', { name: 'Account' }).click()
@@ -88,12 +81,7 @@ test.describe('statistics', () => {
     expect(plays.ownPlays).toBe(0)
 
     const visitorContext = await browser.newContext()
-    try {
-      expect((await visitorContext.request.get(`${test.info().project.use.baseURL}/api/analytics`)).status()).toBe(401)
-      expect((await visitorContext.request.get(`${test.info().project.use.baseURL}/api/analytics/plays`)).status()).toBe(401)
-    }
-    finally {
-      await visitorContext.close()
-    }
+    expect((await visitorContext.request.get(`${test.info().project.use.baseURL}/api/analytics`)).status()).toBe(401)
+    expect((await visitorContext.request.get(`${test.info().project.use.baseURL}/api/analytics/plays`)).status()).toBe(401)
   })
 })

@@ -9,35 +9,18 @@
  * Google's screens cannot run here (the e2e server has no Google provider): the friend's account
  * is made the way Google would make it, a new listener, and signed in with its password.
  */
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures'
-import { TEST_PASSWORD, createAccount, fillSignIn, signUp, testEmail } from './helpers'
-import type { Friend } from '../../shared/types/friend'
-
-/** The owner invites a friend through the API; the code of their link. */
-async function invite(owner: Page, name: string): Promise<string> {
-  const response = await owner.request.post('/api/friends', { data: { name } })
-  expect(response.status()).toBe(201)
-  return (await response.json() as Friend).invitationCode!
-}
-
-/** The contexts a test opened, closed after it. */
-let opened: BrowserContext[] = []
-test.afterEach(async () => {
-  await Promise.all(opened.map(context => context.close()))
-  opened = []
-})
+import { expect, test, type Browser, type Page } from './fixtures'
+import { TEST_PASSWORD, createAccount, fillSignIn, inviteFriend, signUp, testEmail } from './helpers'
 
 /** A browser of its own, signed in as nobody. */
 async function visitor(browser: Browser): Promise<Page> {
-  const context = await browser.newContext()
-  opened.push(context)
-  return context.newPage()
+  return (await browser.newContext()).newPage()
 }
 
 test('a friend opens the invitation, signs in from it, waits for approval and is approved', async ({ page, browser }) => {
   // The owner's name, until they choose one: their email before the @.
   const ownerName = (await signUp(page)).split('@')[0]!
-  const code = await invite(page, 'Marco')
+  const { invitationCode: code } = await inviteFriend(page, 'Marco')
 
   // The invitation, before sign-in: the friend's name, and a way in.
   const friend = await visitor(browser)
@@ -94,7 +77,7 @@ test('a friend opens the invitation, signs in from it, waits for approval and is
 
 test('unknown links and an owner\'s session say so; a stranger has nothing shared', async ({ page, browser }) => {
   await signUp(page)
-  const code = await invite(page, 'Anna')
+  const { invitationCode: code } = await inviteFriend(page, 'Anna')
 
   // The owner opening their own link: it is for a friend, and stays unspent.
   await page.goto(`/invite/${code}`)

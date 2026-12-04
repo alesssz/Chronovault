@@ -8,7 +8,8 @@
  * Contrast is measured on the colours the browser resolves, the line over the backgrounds under it.
  */
 import { expect, test, type Locator, type Page } from './fixtures'
-import { signUp, uploadTrack, waitForHydration } from './helpers'
+import type { TrackVisibility } from '../../shared/types/track'
+import { createTrack, signUp, updateTrack, waitForHydration } from './helpers'
 
 /** Text needs 4.5:1 (WCAG AA); large text (24px, or 18.7px bold) 3:1. */
 const TEXT_CONTRAST = 4.5
@@ -19,17 +20,9 @@ async function useLightTheme(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('nuxt-color-mode', 'light'))
 }
 
-/** Gives the only track of the library synced lyrics (and a visibility), through the API. */
-async function setLyrics(page: Page, lines: { time: number, text: string }[], visibility = 'private'): Promise<string> {
-  return page.evaluate(async ({ lines, visibility }) => {
-    const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-    await fetch(`/api/tracks/${track!.id}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ lyrics: lines.map(l => l.text).join('\n'), lyricsSynced: lines, visibility }),
-    })
-    return track!.id
-  }, { lines, visibility })
+/** Gives a track synced lyrics (and a visibility), through the API. */
+async function setLyrics(page: Page, id: string, lines: { time: number, text: string }[], visibility: TrackVisibility = 'private'): Promise<void> {
+  await updateTrack(page, id, { lyrics: lines.map(l => l.text).join('\n'), lyricsSynced: lines, visibility })
 }
 
 /**
@@ -72,15 +65,15 @@ test.describe('lyrics readability', () => {
     await useLightTheme(page)
     await signUp(page)
     // Long enough to keep playing for the whole test.
-    await uploadTrack(page, 'Marked lines', { seconds: 30 })
-    await setLyrics(page, [
+    const id = await createTrack(page, 'Marked lines', { seconds: 30 })
+    await setLyrics(page, id, [
       { time: 1, text: 'Under the ash of a burning sky over the walls' },
       { time: 2.2, text: 'The legions march where the rivers die' },
       { time: 6, text: 'Iron and salt' },
       { time: 6.6, text: 'A thousand names that the sea took in' },
     ])
     // The track playing (the Sync waveform follows the player), then its edit page.
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    await page.goto('/')
     const row = page.getByTestId('track-row').filter({ hasText: 'Marked lines' })
     await row.getByTestId('track-title').click()
     await row.getByRole('button', { name: 'Actions for Marked lines' }).click()
@@ -112,16 +105,15 @@ test.describe('lyrics readability', () => {
 
   test('a shared track\'s lyrics read as text before Play, and the lines to come while it plays', async ({ page, browser }) => {
     await signUp(page)
-    await uploadTrack(page, 'Readable lyrics', { seconds: 30 })
-    const id = await setLyrics(page, [
+    const id = await createTrack(page, 'Readable lyrics', { seconds: 30 })
+    await setLyrics(page, id, [
       { time: 0.3, text: 'Under the ash of a burning sky' },
       { time: 20, text: 'The legions march where the rivers die' },
       { time: 22, text: 'Iron and salt on the morning wind' },
     ], 'unlisted')
 
     // A visitor, in the light theme.
-    const visitor = await browser.newContext()
-    const share = await visitor.newPage()
+    const share = await (await browser.newContext()).newPage()
     await useLightTheme(share)
     await share.goto(`/t/${id}`)
     await waitForHydration(share)
@@ -141,6 +133,5 @@ test.describe('lyrics readability', () => {
       expect(large, 'lyrics lines are large text').toBe(true)
       expect(ratio, `${await line.textContent()} while playing`).toBeGreaterThanOrEqual(LARGE_TEXT_CONTRAST)
     }
-    await visitor.close()
   })
 })

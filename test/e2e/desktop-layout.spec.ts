@@ -25,7 +25,7 @@
  * - the mastering filter's "no filter" reads as a choice ("Any mastering", not "Mastering").
  */
 import { expect, test, type Locator, type Page } from './fixtures'
-import { signUp, uploadTrack, waitForHydration } from './helpers'
+import { createPlaylist, createTrack, signUp, updateTrack, waitForHydration } from './helpers'
 
 /** Two tracks: one with a description, one with nothing but its file. */
 const TRACKS = ['Desk anthem', 'Desk ballad']
@@ -36,30 +36,17 @@ const TRACKS = ['Desk anthem', 'Desk ballad']
  */
 async function seed(page: Page): Promise<{ playlist: string, ids: Record<string, string> }> {
   await signUp(page)
-  for (const title of TRACKS) await uploadTrack(page, title)
-  return page.evaluate(async (titles) => {
-    // The tracks just uploaded, by title.
-    const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-    const ids = Object.fromEntries(tracks.map(t => [t.title, t.id]))
-    // A short genre name and a long one.
-    const genres = await (await fetch('/api/genres')).json() as { id: string, name: string }[]
-    const short = genres.find(g => g.name === 'Pop')!
-    // (the longest of the fixed list)
-    const long = genres.find(g => g.name === 'Gospel & Religious')!
-    const patch = (id: string, body: object) => fetch(`/api/tracks/${id}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    await patch(ids[titles[0]!]!, { visibility: 'unlisted', genreId: short.id, description: 'Written for the desk.' })
-    await patch(ids[titles[1]!]!, { visibility: 'unlisted', genreId: long.id })
-    const response = await fetch('/api/playlists', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'Desk playlist', visibility: 'unlisted', trackIds: titles.map(t => ids[t]) }),
-    })
-    return { playlist: (await response.json() as { id: string }).id, ids }
-  }, TRACKS)
+  const ids: Record<string, string> = {}
+  for (const title of TRACKS) ids[title] = await createTrack(page, title)
+  // A short genre name and a long one.
+  const genres = await (await page.request.get('/api/genres')).json() as { id: string, name: string }[]
+  const short = genres.find(g => g.name === 'Pop')!
+  // (the longest of the fixed list)
+  const long = genres.find(g => g.name === 'Gospel & Religious')!
+  await updateTrack(page, ids[TRACKS[0]!]!, { visibility: 'unlisted', genreId: short.id, description: 'Written for the desk.' })
+  await updateTrack(page, ids[TRACKS[1]!]!, { visibility: 'unlisted', genreId: long.id })
+  const playlist = await createPlaylist(page, { title: 'Desk playlist', visibility: 'unlisted', trackIds: TRACKS.map(t => ids[t]!) })
+  return { playlist, ids }
 }
 
 /** True when the button's background is the theme's primary colour (both resolved to pixels on a canvas). */
@@ -249,80 +236,67 @@ test.describe('desktop layout', () => {
 
   test('a shared track: a centred band, the cover and About on the left, the lyrics as tall beside them, a bottom bar', async ({ page, browser }) => {
     await signUp(page)
-    await uploadTrack(page, 'Desk aria')
+    const id = await createTrack(page, 'Desk aria')
     // Unlisted, with long lyrics and a description.
-    const id = await page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      const lyrics = Array.from({ length: 6 }, (_, v) => `[Verse ${v + 1}]\nA line\nAnother line\nA third line\nThe last line`).join('\n\n')
-      await fetch(`/api/tracks/${track!.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ visibility: 'unlisted', composers: 'Ada', album: 'Desk', year: 2026, lyrics, description: 'Written for the desk.' }),
-      })
-      return track!.id
-    })
+    const lyrics = Array.from({ length: 6 }, (_, v) => `[Verse ${v + 1}]\nA line\nAnother line\nA third line\nThe last line`).join('\n\n')
+    await updateTrack(page, id, { visibility: 'unlisted', composers: 'Ada', album: 'Desk', year: 2026, lyrics, description: 'Written for the desk.' })
     const context = await browser.newContext()
-    try {
-      const visitor = await context.newPage()
-      // Laptop and desktop windows, including a short 1505×738 one, where a cover bound to the window's
-      // height would shrink to a thumbnail and push Play under the edge.
-      for (const [width, height] of [[1440, 900], [1505, 738], [1920, 1080]] as const) {
-        await visitor.setViewportSize({ width, height })
-        await visitor.goto(`/t/${id}`)
-        await waitForHydration(visitor)
-        await visitor.getByTestId('shared-play').click()
-        await expect(visitor.getByTestId('shared-play')).toHaveAttribute('aria-label', 'Pause')
-        /** Where everything is, in the window. */
-        const measure = () => visitor.evaluate(() => {
-          const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
-          return {
-            track: rect('[data-testid="shared-track"]'),
-            cover: document.querySelector('[data-testid="shared-track"] img')!.getBoundingClientRect(),
-            // The title's band (a draft's badge and the byline in it).
-            title: document.querySelector('[data-testid="shared-title"]')!.parentElement!.getBoundingClientRect(),
-            heading: rect('[data-testid="shared-title"]'),
-            // The byline (composers · album · year · genre): the element after the title.
-            byline: document.querySelector('[data-testid="shared-title"]')!.nextElementSibling!.getBoundingClientRect(),
-            about: rect('[data-testid="shared-description"]'),
-            panel: rect('[data-testid="shared-lyrics"]'),
-            bar: rect('[data-testid="shared-bar"]'),
-            play: rect('[data-testid="shared-play"]'),
-            rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
-          }
-        })
-        const box = await measure()
-        const at = `${width}×${height}`
-        // The title's band over both columns, centred.
-        expect(box.title.bottom, `${at}: the band over the cover`).toBeLessThan(box.cover.top)
-        expect(box.title.bottom, `${at}: the band over the lyrics`).toBeLessThan(box.panel.top)
-        expect(Math.abs((box.title.left + box.title.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the band centred`).toBeLessThan(1)
-        // Two lines: the title, then the byline under it, centred (on the title's line it reads as data).
-        expect(box.byline.top, `${at}: the byline under the title`).toBeGreaterThanOrEqual(box.heading.bottom - 1)
-        expect(Math.abs((box.byline.left + box.byline.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the byline centred`).toBeLessThan(1)
-        // Left: a square cover as wide as the column (at least 25rem, not bound to the window's
-        // height, which makes it a thumbnail on short windows), then About.
-        expect(Math.abs(box.cover.width - box.cover.height), at).toBeLessThan(1)
-        expect(box.cover.width, at).toBeGreaterThanOrEqual(25 * box.rem)
-        expect(box.about.top, `${at}: About under the cover`).toBeGreaterThan(box.cover.bottom)
-        // Right: the lyrics panel exactly as tall as the left column, from the cover's top to About's end.
-        expect(Math.abs(box.cover.top - box.panel.top), `${at}: cover and panel start together`).toBeLessThan(1)
-        expect(Math.abs(box.about.bottom - box.panel.bottom), `${at}: About and panel end together`).toBeLessThan(1)
-        // The player bar at the bottom of the window: play under the cover's left edge.
-        expect(Math.abs(box.bar.bottom - height), at).toBeLessThan(1)
-        expect(Math.abs(box.play.left - box.cover.left), `${at}: play under the cover's edge`).toBeLessThan(1)
-        // Scrolled to the end, About and the panel's end clear the bar.
-        await visitor.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-        await expect.poll(async () => (await measure()).panel.bottom, { message: `${at}: the end above the bar` }).toBeLessThanOrEqual(box.bar.top)
-      }
-      // No cover of its own: the Chronovault artwork it shows opens full screen all the same
-      // (a cover that opens nothing on click looks broken).
-      await visitor.getByRole('button', { name: 'Open the cover full screen' }).click()
-      await expect(visitor.getByTestId('cover-viewer').locator('img')).toHaveAttribute('src', /cover-fallback/)
-      await visitor.keyboard.press('Escape')
-      await expect(visitor.getByTestId('cover-viewer')).toBeHidden()
+    const visitor = await context.newPage()
+    // Laptop and desktop windows, including a short 1505×738 one, where a cover bound to the window's
+    // height would shrink to a thumbnail and push Play under the edge.
+    for (const [width, height] of [[1440, 900], [1505, 738], [1920, 1080]] as const) {
+      await visitor.setViewportSize({ width, height })
+      await visitor.goto(`/t/${id}`)
+      await waitForHydration(visitor)
+      await visitor.getByTestId('shared-play').click()
+      await expect(visitor.getByTestId('shared-play')).toHaveAttribute('aria-label', 'Pause')
+      /** Where everything is, in the window. */
+      const measure = () => visitor.evaluate(() => {
+        const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+        return {
+          track: rect('[data-testid="shared-track"]'),
+          cover: document.querySelector('[data-testid="shared-track"] img')!.getBoundingClientRect(),
+          // The title's band (a draft's badge and the byline in it).
+          title: document.querySelector('[data-testid="shared-title"]')!.parentElement!.getBoundingClientRect(),
+          heading: rect('[data-testid="shared-title"]'),
+          // The byline (composers · album · year · genre): the element after the title.
+          byline: document.querySelector('[data-testid="shared-title"]')!.nextElementSibling!.getBoundingClientRect(),
+          about: rect('[data-testid="shared-description"]'),
+          panel: rect('[data-testid="shared-lyrics"]'),
+          bar: rect('[data-testid="shared-bar"]'),
+          play: rect('[data-testid="shared-play"]'),
+          rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+        }
+      })
+      const box = await measure()
+      const at = `${width}×${height}`
+      // The title's band over both columns, centred.
+      expect(box.title.bottom, `${at}: the band over the cover`).toBeLessThan(box.cover.top)
+      expect(box.title.bottom, `${at}: the band over the lyrics`).toBeLessThan(box.panel.top)
+      expect(Math.abs((box.title.left + box.title.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the band centred`).toBeLessThan(1)
+      // Two lines: the title, then the byline under it, centred (on the title's line it reads as data).
+      expect(box.byline.top, `${at}: the byline under the title`).toBeGreaterThanOrEqual(box.heading.bottom - 1)
+      expect(Math.abs((box.byline.left + box.byline.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the byline centred`).toBeLessThan(1)
+      // Left: a square cover as wide as the column (at least 25rem, not bound to the window's
+      // height, which makes it a thumbnail on short windows), then About.
+      expect(Math.abs(box.cover.width - box.cover.height), at).toBeLessThan(1)
+      expect(box.cover.width, at).toBeGreaterThanOrEqual(25 * box.rem)
+      expect(box.about.top, `${at}: About under the cover`).toBeGreaterThan(box.cover.bottom)
+      // Right: the lyrics panel exactly as tall as the left column, from the cover's top to About's end.
+      expect(Math.abs(box.cover.top - box.panel.top), `${at}: cover and panel start together`).toBeLessThan(1)
+      expect(Math.abs(box.about.bottom - box.panel.bottom), `${at}: About and panel end together`).toBeLessThan(1)
+      // The player bar at the bottom of the window: play under the cover's left edge.
+      expect(Math.abs(box.bar.bottom - height), at).toBeLessThan(1)
+      expect(Math.abs(box.play.left - box.cover.left), `${at}: play under the cover's edge`).toBeLessThan(1)
+      // Scrolled to the end, About and the panel's end clear the bar.
+      await visitor.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await expect.poll(async () => (await measure()).panel.bottom, { message: `${at}: the end above the bar` }).toBeLessThanOrEqual(box.bar.top)
     }
-    finally {
-      await context.close()
-    }
+    // No cover of its own: the Chronovault artwork it shows opens full screen all the same
+    // (a cover that opens nothing on click looks broken).
+    await visitor.getByRole('button', { name: 'Open the cover full screen' }).click()
+    await expect(visitor.getByTestId('cover-viewer').locator('img')).toHaveAttribute('src', /cover-fallback/)
+    await visitor.keyboard.press('Escape')
+    await expect(visitor.getByTestId('cover-viewer')).toBeHidden()
   })
 })

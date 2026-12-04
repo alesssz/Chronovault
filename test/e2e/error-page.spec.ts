@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from './fixtures'
 import { APP_TAGLINE } from '../../shared/brand'
-import { signUp, uploadTrack, uniqueId, waitForHydration } from './helpers'
+import { createTrack, signUp, uniqueId, waitForHydration } from './helpers'
 
 /** Moves inside the app, as a link would: playback survives, unlike a page load. */
 async function navigateInApp(page: Page, path: string) {
@@ -22,7 +22,7 @@ test.describe('error page', () => {
     await signUp(page)
     const title = `Lost ${uniqueId()}`
     // Long enough to be still playing at the end of the test.
-    await uploadTrack(page, title, { seconds: 120 })
+    await createTrack(page, title, { seconds: 120 })
     await page.goto('/')
     await page.getByTestId('track-row').filter({ hasText: title }).getByTestId('track-title').click()
     const bar = page.getByTestId('player-bar')

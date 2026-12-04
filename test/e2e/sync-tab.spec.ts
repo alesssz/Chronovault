@@ -6,14 +6,16 @@
  * waveform's download (a fetch of the streaming address) is counted.
  */
 import { expect, test } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createTrack, signUp } from './helpers'
 
 test.describe('Sync tab', () => {
   test('the waveform downloads the file only once Sync is opened', async ({ page }) => {
     await signUp(page)
-    // Long enough to keep playing for the whole test.
-    await uploadTrack(page, 'Lazy waveform', { seconds: 60 })
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    // Long enough to keep playing for the whole test. No stored peaks needed: the Sync tab's
+    // waveform decodes the file itself.
+    await createTrack(page, 'Lazy waveform', { seconds: 60 })
+    // Reloaded: the library read its tracks before this one existed.
+    await page.goto('/')
 
     // The track playing, then its edit page (the player keeps playing).
     const row = page.getByTestId('track-row').filter({ hasText: 'Lazy waveform' })

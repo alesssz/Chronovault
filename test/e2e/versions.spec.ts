@@ -9,9 +9,9 @@
  * comes first: on top of the menu, and in the search the dialog starts from.
  */
 import { expect, test, type Page } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createPlaylist, createTrack, listTracks, signUp, updateTrack } from './helpers'
 
-/** Three Suno versions of the same song (the WAV file name becomes the title). */
+/** Three Suno versions of the same song. */
 const VERSIONS = ['Night drive v1', 'Night drive v2', 'Night drive v3']
 
 test.describe('draft versions', () => {
@@ -19,10 +19,10 @@ test.describe('draft versions', () => {
     test.setTimeout(90_000)
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await signUp(page)
-    for (const title of VERSIONS) await uploadTrack(page, title)
+    for (const title of VERSIONS) await createTrack(page, title)
     await page.goto('/')
 
-    // --- New uploads are drafts ---
+    // --- New tracks are drafts ---
     const rows = page.getByTestId('track-row')
     await expect(rows).toHaveCount(3)
     await expect(page.getByTestId('draft-badge')).toHaveCount(3)
@@ -41,20 +41,14 @@ test.describe('draft versions', () => {
     await expect(page.getByTestId('selection-bar')).toBeHidden()
 
     // A friend opens one link: both versions, marked as work in progress.
-    const friendContext = await browser.newContext()
-    try {
-      const friend = await friendContext.newPage()
-      await friend.goto(shareUrl)
-      await expect(friend.getByTestId('shared-playlist-title')).toHaveText('Night drive – versions')
-      await expect(friend.getByTestId('shared-playlist-track')).toHaveCount(2)
-      await expect(friend.getByTestId('shared-track-wip')).toHaveCount(2)
-      // Introduced as versions to choose from, not as a playlist.
-      await expect(friend.getByText(/^Versions · 2 versions/)).toBeVisible()
-      await expect(friend.getByTestId('shared-versions-hint')).toBeVisible()
-    }
-    finally {
-      await friendContext.close()
-    }
+    const friend = await (await browser.newContext()).newPage()
+    await friend.goto(shareUrl)
+    await expect(friend.getByTestId('shared-playlist-title')).toHaveText('Night drive – versions')
+    await expect(friend.getByTestId('shared-playlist-track')).toHaveCount(2)
+    await expect(friend.getByTestId('shared-track-wip')).toHaveCount(2)
+    // Introduced as versions to choose from, not as a playlist.
+    await expect(friend.getByText(/^Versions · 2 versions/)).toBeVisible()
+    await expect(friend.getByTestId('shared-versions-hint')).toBeVisible()
 
     // --- The group is kept apart from the playlists ---
     await page.getByRole('link', { name: 'Playlists' }).click()
@@ -108,37 +102,20 @@ test.describe('draft versions', () => {
     await filter.click()
     await page.getByRole('option', { name: 'All versions' }).click()
     await expect(rows).toHaveText([/Night drive v2/])
-    const left = await page.evaluate(async () => (await (await fetch('/api/tracks')).json() as { title: string, status: string }[]))
-    expect(left).toEqual([expect.objectContaining({ title: 'Night drive v2', status: 'final' })])
+    expect(await listTracks(page)).toEqual([expect.objectContaining({ title: 'Night drive v2', status: 'final' })])
   })
 
   test('a group gains and loses versions after it was shared', async ({ page }) => {
     test.setTimeout(90_000)
     await signUp(page)
-    for (const title of [...VERSIONS, 'Morning light', 'Rainbow']) await uploadTrack(page, title)
+    const ids: string[] = []
+    for (const title of [...VERSIONS, 'Morning light', 'Rainbow']) ids.push(await createTrack(page, title))
+    const [v1, v2, , final] = ids
     // The group as "Share for feedback" makes it, with v1 and v2 (its link was sent);
     // another song, already final, is no version to vote on; a newer group of another song.
-    const group = await page.evaluate(async (titles) => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-      const ids = titles.map(title => tracks.find(t => t.title === title)!.id)
-      const final = tracks.find(t => t.title === 'Morning light')!.id
-      await fetch(`/api/tracks/${final}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ status: 'final' }),
-      })
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Night drive – versions', purpose: 'versions', visibility: 'unlisted', trackIds: ids }),
-      })
-      await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Rain – versions', purpose: 'versions', visibility: 'unlisted' }),
-      })
-      return await response.json() as { id: string }
-    }, VERSIONS.slice(0, 2))
+    await updateTrack(page, final!, { status: 'final' })
+    const group = await createPlaylist(page, { title: 'Night drive – versions', purpose: 'versions', visibility: 'unlisted', trackIds: [v1!, v2!] })
+    await createPlaylist(page, { title: 'Rain – versions', purpose: 'versions', visibility: 'unlisted' })
 
     // --- v3, made later, joins it from the library; the final track cannot ---
     await page.goto('/')
@@ -155,7 +132,7 @@ test.describe('draft versions', () => {
     await page.getByRole('menuitem', { name: 'Night drive – versions' }).click()
     await expect(page.getByText('Added to Night drive – versions').first()).toBeVisible()
 
-    await page.goto(`/versions/${group.id}`)
+    await page.goto(`/versions/${group}`)
     await expectVersions(page, ['Night drive v1', 'Night drive v2', 'Night drive v3'])
 
     // --- v3 out from its menu, then back through the group's own "Add versions" ---

@@ -11,8 +11,8 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type APIRequestContext, type Browser, type BrowserContext } from './fixtures'
-import { signUp } from './helpers'
+import { expect, test, type APIRequestContext, type Browser } from './fixtures'
+import { inviteFriend, signUp } from './helpers'
 
 const API_DIR = 'server/api'
 
@@ -99,23 +99,9 @@ test.describe('a listener', () => {
 })
 
 test.describe('an invitation', () => {
-  /** The contexts a test opened, closed after it. */
-  let opened: BrowserContext[] = []
-  test.afterEach(async () => {
-    await Promise.all(opened.map(context => context.close()))
-    opened = []
-  })
-
-  /** A context of its own (another person's browser), closed after the test. */
-  async function newContext(browser: Browser): Promise<BrowserContext> {
-    const context = await browser.newContext()
-    opened.push(context)
-    return context
-  }
-
   /** A listener signed up in a context of their own: their requests carry their session. */
   async function listener(browser: Browser): Promise<{ request: APIRequestContext, email: string }> {
-    const page = await (await newContext(browser)).newPage()
+    const page = await (await browser.newContext()).newPage()
     const email = await signUp(page, { listener: true })
     return { request: page.request, email }
   }
@@ -132,7 +118,7 @@ test.describe('an invitation', () => {
     expect(await (await page.request.get('/api/friends')).json()).toEqual([friend])
 
     // The friend's page before sign-in, as a visitor.
-    const visitor = await newContext(browser)
+    const visitor = await browser.newContext()
     const shown = await visitor.request.get(`/api/invitations/${code}`)
     expect(await shown.json()).toMatchObject({ name: 'Marco', owner: { name: expect.any(String) } })
     expect((await visitor.request.post(`/api/invitations/${code}/accept`)).status()).toBe(401)
@@ -165,7 +151,7 @@ test.describe('an invitation', () => {
 
   test('refused, the account is left with nothing and the friend needs a new link', async ({ page, browser }) => {
     await signUp(page)
-    const friend = await (await page.request.post('/api/friends', { data: { name: 'Anna' } })).json()
+    const friend = await inviteFriend(page, 'Anna')
     const stranger = await listener(browser)
     expect((await stranger.request.post(`/api/invitations/${friend.invitationCode}/accept`)).status()).toBe(204)
 

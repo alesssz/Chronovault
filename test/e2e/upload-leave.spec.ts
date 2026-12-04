@@ -5,11 +5,11 @@
  * not uploaded, so no queue carries on in the background with nothing showing it.
  */
 import { expect, test, type Page } from './fixtures'
-import { makeWav, signUp } from './helpers'
+import { listTracks, makeWav, signUp } from './helpers'
 
-/** How many tracks the library holds (read through the page's session). */
+/** How many tracks the library holds. */
 async function trackCount(page: Page): Promise<number> {
-  return page.evaluate(async () => (await (await fetch('/api/tracks')).json() as unknown[]).length)
+  return (await listTracks(page)).length
 }
 
 test.describe('leaving the upload page', () => {

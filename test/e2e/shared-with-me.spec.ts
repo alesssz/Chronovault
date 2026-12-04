@@ -7,48 +7,23 @@
  * its friends; "Sent to them" lists them, Unsend takes the playlist back, and its page answers 404
  * to the friend again.
  */
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures'
-import { signUp, uploadTrack, waitForHydration } from './helpers'
+import { expect, test } from './fixtures'
+import { createPlaylist, createTrack, inviteFriend, joinedFriend, listTracks, signUp, waitForHydration } from './helpers'
 import type { Friend } from '../../shared/types/friend'
-
-/** The contexts a test opened, closed after it. */
-let opened: BrowserContext[] = []
-test.afterEach(async () => {
-  await Promise.all(opened.map(context => context.close()))
-  opened = []
-})
-
-/** A friend of the owner who joined: invited, accepted by a new listener, approved. Their page. */
-async function joinedFriend(owner: Page, browser: Browser, name: string): Promise<Page> {
-  const invited = await (await owner.request.post('/api/friends', { data: { name } })).json() as Friend
-  const context = await browser.newContext()
-  opened.push(context)
-  const friend = await context.newPage()
-  await signUp(friend, { listener: true })
-  expect((await friend.request.post(`/api/invitations/${invited.invitationCode}/accept`)).status()).toBe(204)
-  expect((await owner.request.post(`/api/friends/${invited.id}/approve`)).status()).toBe(200)
-  return friend
-}
-
-/** A new playlist of the owner's, with these tracks; its id. */
-async function playlist(owner: Page, title: string, trackIds: string[], purpose: 'playlist' | 'versions' = 'playlist'): Promise<string> {
-  const response = await owner.request.post('/api/playlists', { data: { title, trackIds, purpose } })
-  return (await response.json() as { id: string }).id
-}
 
 test('a friend gets what was sent, private or not, until it is taken back', async ({ page, browser }) => {
   test.setTimeout(150_000)
   const ownerEmail = await signUp(page)
-  for (const title of ['Secret song', 'Secret song, take 2']) await uploadTrack(page, title)
-  const tracks = await (await page.request.get('/api/tracks')).json() as { id: string, title: string, visibility: string }[]
+  for (const title of ['Secret song', 'Secret song, take 2']) await createTrack(page, title)
+  const tracks = await listTracks(page)
   const secret = tracks.find(track => track.title === 'Secret song')!
   expect(secret.visibility).toBe('private')
-  const list = await playlist(page, 'Night drive', [secret.id])
-  const group = await playlist(page, 'Secret song', tracks.map(track => track.id), 'versions')
+  const list = await createPlaylist(page, { title: 'Night drive', trackIds: [secret.id] })
+  const group = await createPlaylist(page, { title: 'Secret song', trackIds: tracks.map(track => track.id), purpose: 'versions' })
 
   const friend = await joinedFriend(page, browser, 'Marco')
   // Invited only: listed, but nothing can be sent to them yet.
-  await page.request.post('/api/friends', { data: { name: 'Mia' } })
+  await inviteFriend(page, 'Mia')
 
   // --- The private track, from its menu in the library ---
   await page.goto('/')

@@ -6,7 +6,7 @@
  * twice), and the lyrics sync editor, which keeps Space to stamp a line.
  */
 import { expect, test, type Page } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createTrack, signUp, updateTrack } from './helpers'
 
 /** "1:05" → 65: the times the player bar shows. */
 function seconds(text: string): number {
@@ -24,17 +24,10 @@ test.describe('keyboard shortcuts', () => {
     test.setTimeout(120_000)
     await signUp(page)
     // Two 20-second tracks: room for five-second steps. The library shows the newest first.
-    for (const title of ['Key A', 'Key B']) await uploadTrack(page, title, { seconds: 20 })
+    await createTrack(page, 'Key A', { seconds: 20 })
+    const keyB = await createTrack(page, 'Key B', { seconds: 20 })
     // Plain lyrics on "Key B", for the sync editor at the end.
-    await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-      const id = tracks.find(t => t.title === 'Key B')!.id
-      await fetch(`/api/tracks/${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ lyrics: 'First line\nSecond line' }),
-      })
-    })
+    await updateTrack(page, keyB, { lyrics: 'First line\nSecond line' })
     await page.goto('/')
     const bar = page.getByTestId('player-bar')
     // The bar has a phone and a desktop set of controls: the one on screen.

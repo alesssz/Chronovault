@@ -5,17 +5,15 @@
  * redirect, with range requests, and a forged or altered address is refused.
  */
 import { expect, test } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { listTracks, signUp, uploadTrack } from './helpers'
 
 test.describe('streaming address', () => {
   test('answers HEAD, redirects GET to the audio, refuses a forged address', async ({ page }) => {
     await signUp(page)
     await uploadTrack(page, 'Stream check')
-    // The address the player gets for the user's only track (the upload stores it as FLAC).
-    const url = await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string }[]
-      return ((await (await fetch(`/api/tracks/${tracks[0]!.id}/playback`)).json()) as { url: string }).url
-    })
+    // The address the player gets for the user's only track (the upload page stores it as FLAC).
+    const [track] = await listTracks(page)
+    const { url } = await (await page.request.get(`/api/tracks/${track!.id}/playback`)).json() as { url: string }
     expect(url).toMatch(/^\/api\/stream\?k=.+&e=\d+&s=[\w-]+$/)
 
     // HEAD, as Chrome sends it before casting: answered by the app, with the stored file's type and size.
