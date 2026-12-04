@@ -87,7 +87,7 @@ Dashboard labels may change slightly over time.
   2. its **Migrate production database** job applies the migrations of `supabase/migrations` that production lacks (`supabase db push --remote=<address>`, with the `production` environment's secret, 13.1), none most of the time; the seed is never applied;
   3. Vercel, which built the deployment at the merge, puts it online once that job passed (Deployment Checks, 13.3).
 
-  About two minutes from merge to live, or ten when `main` moved on while the branch waited and the checks run again. Vercel never touches the database. A failed check or migration leaves the previous deployment live; after a failed migration, `migration list` shows which ones production has (16).
+  About two minutes from merge to live, or eight when `main` moved on while the branch waited and the checks run again. Vercel never touches the database. A failed check or migration leaves the previous deployment live; after a failed migration, `migration list` shows which ones production has (16).
 - **Migrations suit the code already live**, which keeps running against the new schema for those minutes: add first (a new column, table or function), switch the code over, and drop what the old code used in a later merge (*expand and contract*). A rename is an add, then a drop.
 - **By hand** (`make db-link ref=<project-ref>` once, then `make db-push`) only to repair: the job would apply the same migrations at the next merge anyway, and `migration list` shows where production stands.
 - Writing a migration: `make db-migration name=<description>` → write the SQL → `make db-migrate` → `make db-test` → `make db-types`.
