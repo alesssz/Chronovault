@@ -2,6 +2,7 @@ import type { AccountRole } from '~~/shared/types/friend'
 import { AVATARS_BUCKET } from '~~/shared/utils/storage-paths'
 import type { DbClient } from '../utils/auth'
 import { toHttpError } from '../utils/errors'
+import { removeObjects } from './storage.repository'
 
 /**
  * Access to the `profiles` table: one row per user, made by the database as
@@ -56,8 +57,10 @@ export function avatarUrl(db: DbClient, path: string): string {
   return db.storage.from(AVATARS_BUCKET).getPublicUrl(path).data.publicUrl
 }
 
-/** Deletes a picture no longer used, best effort: a file left behind costs a few kB and nothing else. */
+/**
+ * Deletes a picture no longer used, best effort: a file left behind costs a few kB and nothing
+ * else. Through removeObjects, like every other deletion, so an unsafe key never reaches Storage.
+ */
 export async function removeAvatar(db: DbClient, path: string): Promise<void> {
-  const { error } = await db.storage.from(AVATARS_BUCKET).remove([path])
-  if (error) console.warn('[profiles.removeAvatar]', error.message)
+  await removeObjects(db, AVATARS_BUCKET, [path])
 }
