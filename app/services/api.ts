@@ -1,4 +1,4 @@
-import type { AudioUploadTarget, Genre, PlaybackSource, Subgenre, SharedTrack, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
+import type { AudioUploadTarget, Genre, LibraryTrack, PlaybackSource, Subgenre, SharedTrack, TrackDetail, TrackMetadata } from '~~/shared/types/track'
 import type { AudioReplaceInput, AudioReplaceUpload, AudioUploadRequest, SubgenreCreate, SubgenreRename, TrackCreateInput, TrackUpdateInput } from '~~/shared/schemas/track'
 import type {
   PlaylistDetail, PlaylistPurpose, PlaylistSummary, SharedPlaylist, UnseenFeedback, VersionFeedback, VersionVoteState,
@@ -21,7 +21,7 @@ import type { FriendName, SendItem } from '~~/shared/schemas/friend'
 
 /** The user's library (sign-in required). */
 export const tracksApi = {
-  list: () => $fetch<TrackSummary[]>('/api/tracks'),
+  list: () => $fetch<LibraryTrack[]>('/api/tracks'),
   get: (id: string) => $fetch<TrackDetail>(`/api/tracks/${id}`),
   /** Every metadata field of every track, long texts included (the metadata export and import). */
   metadata: () => $fetch<TrackMetadata[]>('/api/tracks/metadata'),

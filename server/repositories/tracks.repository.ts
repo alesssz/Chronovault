@@ -2,7 +2,7 @@ import type { TablesInsert, TablesUpdate } from '~~/shared/types/database.types'
 import type { DbClient } from '../utils/auth'
 import { toHttpError } from '../utils/errors'
 import { readAllPages } from './pages'
-import { TRACK_METADATA_COLUMNS, TRACK_SUMMARY_COLUMNS, type TrackMetadataRow, type TrackRow, type TrackSummaryRow } from '../mappers/track'
+import { LIBRARY_TRACK_COLUMNS, TRACK_METADATA_COLUMNS, TRACK_SUMMARY_COLUMNS, type LibraryTrackRow, type TrackMetadataRow, type TrackRow, type TrackSummaryRow } from '../mappers/track'
 
 /**
  * Access to the `tracks` table. RLS already limits every user to their own
@@ -34,18 +34,18 @@ export async function listLatestTrackRows(db: DbClient, userId: string, limit: n
   return data
 }
 
-/** The user's whole library, newest first (summary columns only: no lyrics or peaks), read in pages. */
-export async function listTrackRows(db: DbClient, userId: string): Promise<TrackSummaryRow[]> {
+/** The user's whole library, newest first (summary columns and playlists: no lyrics or peaks), read in pages. */
+export async function listTrackRows(db: DbClient, userId: string): Promise<LibraryTrackRow[]> {
   return readAllPages((from, to) => db
     .from('tracks')
-    .select(TRACK_SUMMARY_COLUMNS)
+    .select(LIBRARY_TRACK_COLUMNS)
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     // Tracks uploaded together can share a timestamp: the id makes the order (and the pages) stable.
     .order('id')
     .range(from, to)
     // The column list is a runtime string: tell the typed client what it returns.
-    .overrideTypes<TrackSummaryRow[], { merge: false }>(), 'tracks.list')
+    .overrideTypes<LibraryTrackRow[], { merge: false }>(), 'tracks.list')
 }
 
 /** Every editable field of every track of the user (the metadata export and import), read in pages: a library can pass 1000 tracks. */

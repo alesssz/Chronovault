@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Library (home page, client-rendered): every track of the user, with
- * search, genre, subgenre, mastering and version (draft/final) filters and sorting,
- * all applied in the browser (the whole library is loaded at once).
- * Playing a track uses the filtered list as the queue. On phones the five
+ * search, genre, subgenre, mastering, version (draft/final) and playlist filters
+ * and sorting, all applied in the browser (the whole library is loaded at once).
+ * Playing a track uses the filtered list as the queue. On phones the six
  * choices sit in a Filters panel opened from beside the search box (in the
  * page they would take about a third of the screen), the button counting the
  * active ones; while anything filters the list, the subtitle says how much
@@ -21,9 +21,10 @@
  * leads the selection bar ends it, within reach where "Done" (at the top)
  * is not once the list is scrolled.
  */
-import type { TrackStatus, TrackSummary } from '~~/shared/types/track'
+import type { LibraryTrack, TrackStatus, TrackSummary } from '~~/shared/types/track'
 import { playlistsApi, tracksApi } from '~/services/api'
 import { feedbackPlaylistTitle } from '~/lib/feedback-playlist'
+import { filterLibrary, playlistFilterOptions, withPlaylistMembership } from '~/lib/library-filter'
 import { readLibrary } from '~/lib/library-request'
 
 usePageTitle('Library')
@@ -34,7 +35,7 @@ const { genres, trackGenreLabel, trackGenrePath } = useGenres()
 
 // The library (newest first); empty while it loads. Shared with the saved-queue restore when both ask at once.
 const { data: tracks, status, error, refresh } = await useAsyncData('tracks', () => readLibrary(), {
-  default: () => [] as TrackSummary[],
+  default: () => [] as LibraryTrack[],
 })
 
 // --- Search and filters ----------------------------------------------------------
@@ -51,6 +52,8 @@ watch(genreFilter, () => {
 const masteredFilter = ref<'all' | 'yes' | 'no'>('all')
 /** Final versions only, drafts only, or both. */
 const statusFilter = ref<'all' | TrackStatus>('all')
+/** A playlist's id, the tracks in no playlist (NO_PLAYLIST), or 'all'. */
+const playlistFilter = ref<string>('all')
 /** Newest first (as the API returns them) or by title. */
 const sort = ref<'recent' | 'title'>('recent')
 
@@ -70,6 +73,15 @@ const subgenreOptions = computed(() => [
     .map(s => ({ label: s.name, value: s.id })),
 ])
 
+const { playlists, addToPlaylistMenu } = usePlaylists()
+/** "All playlists", "In no playlist", then the playlists holding tracks, by title. */
+const playlistOptions = computed(() => playlistFilterOptions(playlists.value, tracks.value))
+// A playlist gained or lost tracks while the library is open ("Add to playlist", a new playlist):
+// the filter follows without a reload. `sync`: two additions answering at once are both applied.
+watch(usePlaylistMembership(), (change) => {
+  if (change) tracks.value = withPlaylistMembership(tracks.value, change.playlistId, change.trackIds && new Set(change.trackIds))
+}, { flush: 'sync' })
+
 /** A track's genre for its row: the most specific name, and the path on hover. */
 function genreOf(track: TrackSummary) {
   const label = trackGenreLabel(track)
@@ -77,23 +89,18 @@ function genreOf(track: TrackSummary) {
 }
 
 /** Tracks matching the search (title, composers, album) and filters, in the chosen order. */
-const filtered = computed(() => {
-  const q = foldCase(search.value)
-  const list = tracks.value.filter((t) => {
-    if (genreFilter.value !== 'all' && t.genreId !== genreFilter.value) return false
-    if (subgenreFilter.value !== 'all' && t.subgenreId !== subgenreFilter.value) return false
-    if (masteredFilter.value !== 'all' && t.mastered !== (masteredFilter.value === 'yes')) return false
-    if (statusFilter.value !== 'all' && t.status !== statusFilter.value) return false
-    if (!q) return true
-    return [t.title, t.composers, t.album].some(v => v && foldCase(v).includes(q))
-  })
-  return sort.value === 'title'
-    ? [...list].sort((a, b) => a.title.localeCompare(b.title, 'en'))
-    : list
-})
+const filtered = computed(() => filterLibrary(tracks.value, {
+  search: search.value,
+  genre: genreFilter.value,
+  subgenre: subgenreFilter.value,
+  mastered: masteredFilter.value,
+  status: statusFilter.value,
+  playlist: playlistFilter.value,
+  sort: sort.value,
+}))
 
 /** A filter is active: the empty state offers to clear them. */
-const hasFilters = computed(() => !!search.value || genreFilter.value !== 'all' || masteredFilter.value !== 'all' || statusFilter.value !== 'all')
+const hasFilters = computed(() => !!search.value || [genreFilter.value, masteredFilter.value, statusFilter.value, playlistFilter.value].some(v => v !== 'all'))
 
 /** "Clear filters" (the sort order is kept). */
 function resetFilters() {
@@ -114,15 +121,16 @@ useCloseOnBack(filtersOpen, () => {
   filtersOpen.value = false
 })
 
-/** How many of genre, subgenre, mastering and version filter the list (the number on the Filters button). */
-const activeChoices = computed(() => [genreFilter.value, subgenreFilter.value, masteredFilter.value, statusFilter.value].filter(v => v !== 'all').length)
+/** How many of genre, subgenre, mastering, version and playlist filter the list (the number on the Filters button). */
+const activeChoices = computed(() => [genreFilter.value, subgenreFilter.value, masteredFilter.value, statusFilter.value, playlistFilter.value].filter(v => v !== 'all').length)
 
-/** The panel's "Clear": genre, subgenre, mastering and version back to all (the search and the sort order stay). */
+/** The panel's "Clear": genre, subgenre, mastering, version and playlist back to all (the search and the sort order stay). */
 function clearChoices() {
   genreFilter.value = 'all'
   subgenreFilter.value = 'all'
   masteredFilter.value = 'all'
   statusFilter.value = 'all'
+  playlistFilter.value = 'all'
 }
 
 // --- Actions ---------------------------------------------------------------------
@@ -134,7 +142,8 @@ function onPlay(track: TrackSummary) {
 /** Puts updated tracks in place in the list (same order). */
 function replaceTracks(updated: TrackSummary[]) {
   const byId = new Map(updated.map(t => [t.id, t]))
-  tracks.value = tracks.value.map(t => byId.get(t.id) ?? t)
+  // An update does not say which playlists hold the track: the library's copy stays.
+  tracks.value = tracks.value.map(t => byId.has(t.id) ? { ...byId.get(t.id)!, playlistIds: t.playlistIds } : t)
 }
 
 /**
@@ -224,7 +233,6 @@ function selectByLongPress(track: TrackSummary) {
   if (!selectedSet.value.has(track.id)) selectedIds.value = [...selectedIds.value, track.id]
 }
 
-const { addToPlaylistMenu } = usePlaylists()
 // The Versions page's list, which "Share for feedback" adds to.
 const versionGroups = usePlaylistList('versions')
 const { shareLink } = useShareLink()
@@ -408,24 +416,24 @@ async function confirmDelete() {
 
     <template v-else>
       <!--
-        Search, genre, subgenre, mastering and version filters, sort order. One row only from `xl`:
-        the filters have fixed widths, and below that the search box would get what they leave,
-        down to its icon alone (58px) at 640px. Below `xl` the search box has a row of its own, the
-        filters under it, three across from `md` (five do not fit their names at 768px), five from
-        `lg`. On phones, where they would take about a third of the screen, they move into the
+        Search, genre, subgenre, mastering, version and playlist filters, sort order. One row only
+        from `2xl`: the filters have fixed widths, and below that the search box would get what they
+        leave, down to its icon alone (58px) at 1280px. Below `2xl` the search box has a row of its
+        own, the filters under it, three across from `md` (six do not fit their names at 1024px), six
+        from `xl`. On phones, where they would take about a third of the screen, they move into the
         Filters panel (below), opened by a button beside the search box; so on a phone on its side
         too, as wide as a tablet but too short for two rows of filters (`roomy`, main.css).
-        `roomy:max-xl:grid` leaves `xl:flex` alone in setting the display from `xl`, whatever
+        `roomy:max-2xl:grid` leaves `2xl:flex` alone in setting the display from `2xl`, whatever
         order the two variants take in the CSS.
       -->
-      <div class="mb-4 flex flex-col gap-2 xl:flex-row xl:items-center">
+      <div class="mb-4 flex flex-col gap-2 2xl:flex-row 2xl:items-center">
         <!-- The search box, and the Filters button on phones and short screens (with the number of active filters) -->
-        <div class="flex gap-2 xl:contents">
+        <div class="flex gap-2 2xl:contents">
           <UInput
             v-model="search"
             icon="i-lucide-search"
             placeholder="Search title, composers, album…"
-            class="min-w-0 flex-1 xl:max-w-xs"
+            class="min-w-0 flex-1 2xl:max-w-xs"
             aria-label="Search the library"
           />
           <UButton
@@ -434,7 +442,7 @@ async function confirmDelete() {
             color="neutral"
             variant="outline"
             :aria-label="activeChoices ? `Filters, ${activeChoices} active` : 'Filters'"
-            class="roomy:hidden xl:hidden"
+            class="roomy:hidden 2xl:hidden"
             data-testid="filters-open"
             @click="filtersOpen = true"
           >
@@ -455,10 +463,12 @@ async function confirmDelete() {
           v-model:subgenre="subgenreFilter"
           v-model:mastered="masteredFilter"
           v-model:status="statusFilter"
+          v-model:playlist="playlistFilter"
           v-model:sort="sort"
           :genre-options="genreOptions"
           :subgenre-options="subgenreOptions"
-          class="hidden gap-2 roomy:max-xl:grid md:grid-cols-3 lg:grid-cols-5 xl:flex xl:flex-wrap"
+          :playlist-options="playlistOptions"
+          class="hidden gap-2 roomy:max-2xl:grid md:grid-cols-3 xl:grid-cols-6 2xl:flex 2xl:flex-wrap"
         />
       </div>
 
@@ -467,7 +477,7 @@ async function confirmDelete() {
         v-model:open="filtersOpen"
         side="bottom"
         title="Filters"
-        description="Genre, subgenre, mastering, version and sort order."
+        description="Genre, subgenre, mastering, version, playlist and sort order."
         :ui="{ footer: 'pb-[max(1rem,env(safe-area-inset-bottom))]' }"
       >
         <template #body>
@@ -476,9 +486,11 @@ async function confirmDelete() {
             v-model:subgenre="subgenreFilter"
             v-model:mastered="masteredFilter"
             v-model:status="statusFilter"
+            v-model:playlist="playlistFilter"
             v-model:sort="sort"
             :genre-options="genreOptions"
             :subgenre-options="subgenreOptions"
+            :playlist-options="playlistOptions"
             class="grid gap-3"
           />
         </template>

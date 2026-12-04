@@ -115,6 +115,12 @@ export interface TrackSummary {
   updatedAt: string
 }
 
+/** A track of the library's list: its summary, and the playlists it sits in (the playlist filter). */
+export interface LibraryTrack extends TrackSummary {
+  /** Ids of the curated playlists holding it; groups of versions sent for feedback are not counted. */
+  playlistIds: string[]
+}
+
 /** Full track data (editor and player). Only ever returned to the owner. */
 export interface TrackDetail extends TrackSummary {
   /** Free text about the track, shown on its share page and in the full-screen player. */

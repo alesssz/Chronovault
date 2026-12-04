@@ -1,10 +1,10 @@
-import type { AudioUploadTarget, PlaybackSource, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
+import type { AudioUploadTarget, LibraryTrack, PlaybackSource, TrackDetail, TrackMetadata } from '~~/shared/types/track'
 import type { AudioReplace, AudioReplaceUpload, AudioUploadRequest, TrackCreate, TrackUpdate } from '~~/shared/schemas/track'
 import { MAX_AUDIO_BYTES } from '~~/shared/utils/audio-files'
 import { buildAudioPath, buildCoverPath, isAudioPath, isAudioRevisionPath, newAudioRevision } from '~~/shared/utils/storage-paths'
 import type { DbClient } from '../utils/auth'
 import { badRequest, conflict, isConflict, notFound } from '../utils/errors'
-import { toTrackDetail, toTrackInsert, toTrackMetadata, toTrackSummary, toTrackUpdate } from '../mappers/track'
+import { toLibraryTrack, toTrackDetail, toTrackInsert, toTrackMetadata, toTrackUpdate } from '../mappers/track'
 import type { AudioStorage } from '../repositories/audio-storage'
 import * as tracksRepo from '../repositories/tracks.repository'
 import { expiresIn, playbackSource, removeCoverFiles } from './playback'
@@ -37,9 +37,9 @@ export const UPLOAD_URL_TTL = 60 * 60
  * The user's library. Covers need no signing: their addresses are stable
  * and served (with browser caching) by /api/covers (see mappers/cover-urls.ts).
  */
-export async function listTracks(db: DbClient, userId: string): Promise<TrackSummary[]> {
+export async function listTracks(db: DbClient, userId: string): Promise<LibraryTrack[]> {
   const rows = await tracksRepo.listTrackRows(db, userId)
-  return rows.map(toTrackSummary)
+  return rows.map(toLibraryTrack)
 }
 
 /**

@@ -88,8 +88,8 @@ beforeEach(() => {
 describe('listTracks', () => {
   it('gives covers stable, versioned app addresses without signing anything', async () => {
     vi.mocked(tracksRepo.listTrackRows).mockResolvedValue([
-      makeRow({ cover_path: COVER }),
-      makeRow({ id: 'other', cover_path: null }),
+      { ...makeRow({ cover_path: COVER }), playlist_tracks: [] },
+      { ...makeRow({ id: 'other', cover_path: null }), playlist_tracks: [] },
     ])
 
     const result = await listTracks(db, USER)
@@ -97,6 +97,22 @@ describe('listTracks', () => {
     // The version is updated_at in base 36: a new cover (new updated_at) means a new address.
     const version = Date.parse('2026-10-18T10:00:00Z').toString(36)
     expect(result.map(t => t.coverUrl)).toEqual([`/api/covers/tracks/${TRACK}?v=${version}`, null])
+  })
+
+  it('lists the curated playlists holding each track, not the groups of versions', async () => {
+    vi.mocked(tracksRepo.listTrackRows).mockResolvedValue([
+      {
+        ...makeRow(),
+        playlist_tracks: [
+          { playlist_id: 'p1', playlists: { purpose: 'playlist' } },
+          { playlist_id: 'g1', playlists: { purpose: 'versions' } },
+          { playlist_id: 'p2', playlists: { purpose: 'playlist' } },
+        ],
+      },
+      { ...makeRow({ id: 'other' }), playlist_tracks: [] },
+    ])
+
+    expect((await listTracks(db, USER)).map(t => t.playlistIds)).toEqual([['p1', 'p2'], []])
   })
 })
 

@@ -1,7 +1,8 @@
 /**
  * End-to-end, playlists: create from a track's menu, add, reorder (persisted), play all, share;
  * a visitor plays private tracks inside the playlist only, and downloads nothing; private again → 404. "Play all"
- * starts the playlist even while one of its tracks is playing from the library.
+ * starts the playlist even while one of its tracks is playing from the library. The library filters by playlist,
+ * and finds the tracks in none, following additions without a reload.
  */
 import { expect, test, type Page } from './fixtures'
 import { clickAndWaitForApi, createPlaylist, createTrack, listTracks, seedLibrary, signUp, uniqueId, waitForHydration } from './helpers'
@@ -151,5 +152,45 @@ test.describe('playlists', () => {
     await playAll.click()
     await expect(playing).toHaveText('Track 003')
     await expect(playAll).toHaveText('Pause')
+  })
+
+  test('the library filters by playlist, and finds the tracks in none', async ({ page }) => {
+    await signUp(page)
+    const filedId = await createTrack(page, 'Filed')
+    await createTrack(page, 'Loose')
+    const versionsId = await createTrack(page, 'Sent')
+    await createPlaylist(page, { title: 'Road', trackIds: [filedId] })
+    // A group of versions is a feedback round, not a playlist: its track stays "in no playlist".
+    await createPlaylist(page, { title: 'Sent – versions', purpose: 'versions', visibility: 'unlisted', trackIds: [versionsId] })
+    await page.goto('/')
+
+    // A row's title cell holds its badges too ("Draft"): titles are matched at its start.
+    const rows = page.getByTestId('track-row').getByTestId('track-title')
+    const filter = page.getByRole('combobox', { name: 'Filter by playlist' })
+    /** Picks an option of the playlist filter. */
+    async function choose(option: string) {
+      await filter.click()
+      await page.getByRole('option', { name: option, exact: true }).click()
+    }
+
+    // Only the playlists holding tracks are offered: the group of versions is not.
+    await filter.click()
+    await expect(page.getByRole('option')).toHaveText(['All playlists', 'In no playlist', 'Road'])
+    await page.keyboard.press('Escape')
+
+    await choose('Road')
+    await expect(rows).toHaveText([/^Filed/])
+    await expect(page.getByTestId('library-count')).toHaveText('1 of 3 tracks')
+
+    await choose('In no playlist')
+    await expect(rows).toHaveText([/^Sent/, /^Loose/])
+
+    // Added to Road from its row: it leaves "In no playlist" at once, no reload.
+    await openAddToPlaylist(page, 'Loose')
+    await page.getByRole('menuitem', { name: 'Road' }).click()
+    await expect(page.getByText('Added to Road').first()).toBeVisible()
+    await expect(rows).toHaveText([/^Sent/])
+    await choose('Road')
+    await expect(rows).toHaveText([/^Loose/, /^Filed/])
   })
 })

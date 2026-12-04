@@ -12,18 +12,18 @@
  * - After that, once a read has answered the next call reads again, so a
  *   refresh of the list always sees the latest tracks.
  */
-import type { TrackSummary } from '~~/shared/types/track'
+import type { LibraryTrack } from '~~/shared/types/track'
 import { tracksApi } from '~/services/api'
 
 /** The read in progress, if any (cleared when it answers, success or failure). */
-let inProgress: Promise<TrackSummary[]> | null = null
+let inProgress: Promise<LibraryTrack[]> | null = null
 /** The read made while the app opens, handed to every caller until the first page is shown; null after that, or once it failed. */
-let startupRead: Promise<TrackSummary[]> | null = null
+let startupRead: Promise<LibraryTrack[]> | null = null
 /** The first page is on screen: reads are no longer kept. */
 let startupOver = false
 
 /** The library, newest first: the startup read or the read in progress if there is one, otherwise a new one. */
-export function readLibrary(): Promise<TrackSummary[]> {
+export function readLibrary(): Promise<LibraryTrack[]> {
   if (startupRead) return startupRead
   inProgress ??= tracksApi.list().finally(() => {
     inProgress = null
