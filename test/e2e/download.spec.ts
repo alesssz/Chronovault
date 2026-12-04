@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises'
 import { parseBuffer } from 'music-metadata'
 import { expect, test } from './fixtures'
-import { signUp, TINY_PNG, uniqueId, uploadTrack } from './helpers'
+import { listTracks, signUp, TINY_PNG, uniqueId, updateTrack, uploadTrack } from './helpers'
 
 test.describe('download with tags', () => {
   test('the downloaded FLAC carries the metadata and the cover', async ({ page }) => {
@@ -18,34 +18,23 @@ test.describe('download with tags', () => {
     const title = `dl-${uniqueId()}`
     // A WAV: stored as a verified FLAC.
     await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
-    const row = page.getByTestId('track-row').filter({ hasText: title })
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
-    await expect(page).toHaveURL(/\/tracks\/.+\/edit/)
-    const trackId = page.url().split('/tracks/')[1]!.split('/')[0]!
+    const trackId = (await listTracks(page)).find(track => track.title === title)!.id
 
     // Metadata through the API (faster than filling the form), genre and subgenre by name.
-    await page.evaluate(async (id) => {
-      const genres = await (await fetch('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string }[] }[]
-      // Electronic › Ambient: the file's genre tag is the most specific name.
-      const electronic = genres.find(g => g.name === 'Electronic')!
-      const response = await fetch(`/api/tracks/${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          composers: 'Ada Lovelace',
-          album: 'Notturni',
-          year: 2026,
-          genreId: electronic.id,
-          subgenreId: electronic.subgenres.find(s => s.name === 'Ambient')!.id,
-          description: 'Written on a rainy night.',
-          lyrics: '[Verse 1]\nFirst line\nSecond line',
-          sunoPrompt: 'never-in-the-file',
-        }),
-      })
-      if (!response.ok) throw new Error(`PATCH failed: ${response.status}`)
-    }, trackId)
+    const genres = await (await page.request.get('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string }[] }[]
+    // Electronic › Ambient: the file's genre tag is the most specific name.
+    const electronic = genres.find(g => g.name === 'Electronic')!
+    await updateTrack(page, trackId, {
+      composers: 'Ada Lovelace',
+      album: 'Notturni',
+      year: 2026,
+      genreId: electronic.id,
+      subgenreId: electronic.subgenres.find(s => s.name === 'Ambient')!.id,
+      description: 'Written on a rainy night.',
+      lyrics: '[Verse 1]\nFirst line\nSecond line',
+      sunoPrompt: 'never-in-the-file',
+    })
+    await page.goto(`/tracks/${trackId}/edit`)
 
     // The cover through the UI (crop editor, upload to storage).
     await page.getByTestId('cover-input').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG })

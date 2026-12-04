@@ -8,7 +8,7 @@
  * a share page's cover by its own test here.
  */
 import { expect, test } from './fixtures'
-import { clickAndWaitForApi, seedLibrary, signUp, TINY_PNG, uniqueId, uploadTrack, waitForHydration } from './helpers'
+import { clickAndWaitForApi, createTrack, listTracks, seedLibrary, signUp, TINY_PNG, uniqueId, updateTrack, waitForHydration } from './helpers'
 
 // The edit page saves with PATCH /api/tracks/:id (the cover and the other fields alike).
 const SAVE_TRACK = { method: 'PATCH', path: /^\/api\/tracks\/[0-9a-f-]+$/ }
@@ -84,63 +84,38 @@ test.describe('the policy on the share pages', () => {
     // A title that closes the preview tag's value if a nonce is written into it, then runs a script.
     const title = 'x<script a><script>window.__xss = 1</script>'
     // The track, renamed and shared through the API; its id.
-    const id = await page.evaluate(async (title) => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      const response = await fetch(`/api/tracks/${track!.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title, visibility: 'unlisted' }),
-      })
-      if (!response.ok) throw new Error(`Track not saved: ${response.status}`)
-      return track!.id
-    }, title)
+    const id = (await listTracks(page))[0]!.id
+    await updateTrack(page, id, { title, visibility: 'unlisted' })
 
-    const visitorContext = await browser.newContext()
-    try {
-      // A visitor opening the share link: the page is rendered by the server, link preview included.
-      const visitor = await visitorContext.newPage()
-      await visitor.goto(`/t/${id}`)
-      await waitForHydration(visitor)
-      // A nonce written into the preview's `content` would let the script in the title run.
-      expect(await visitor.evaluate(() => (window as { __xss?: number }).__xss)).toBeUndefined()
-      await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
-      await expect(visitor.getByTestId('shared-title')).toHaveText(title)
-    }
-    finally {
-      await visitorContext.close()
-    }
+    // A visitor opening the share link: the page is rendered by the server, link preview included.
+    const visitor = await (await browser.newContext()).newPage()
+    await visitor.goto(`/t/${id}`)
+    await waitForHydration(visitor)
+    // A nonce written into the preview's `content` would let the script in the title run.
+    expect(await visitor.evaluate(() => (window as { __xss?: number }).__xss)).toBeUndefined()
+    await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
+    await expect(visitor.getByTestId('shared-title')).toHaveText(title)
   })
 
   test('a shared track shows its cover', async ({ page, browser }) => {
     await signUp(page)
     const title = `cover-${uniqueId()}`
-    await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
-    const row = page.getByTestId('track-row').filter({ hasText: title })
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    const id = await createTrack(page, title)
+    await page.goto(`/tracks/${id}/edit`)
 
     // A cover (kept as the crop editor centres it), then the track shared.
     await page.getByTestId('cover-input').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: TINY_PNG })
     await clickAndWaitForApi(page, page.getByTestId('crop-confirm'), SAVE_TRACK)
     await page.getByText('Unlisted', { exact: true }).click()
     await clickAndWaitForApi(page, page.getByTestId('save-track'), SAVE_TRACK)
-    // The track's id, from the edit page's address (/tracks/:id/edit).
-    const id = new URL(page.url()).pathname.split('/')[2]
 
-    const visitorContext = await browser.newContext()
-    try {
-      const visitor = await visitorContext.newPage()
-      await visitor.goto(`/t/${id}`)
-      // The cover (the page's and, once hydrated, the player's), at a signed Supabase Storage URL:
-      // another origin, which img-src must allow.
-      const covers = visitor.getByRole('img', { name: `Cover of ${title}` })
-      await expect(covers.first()).toHaveAttribute('src', /\/storage\/v1\/object\/sign\/covers\//)
-      // Each one really loaded (a blocked image has no size); a blocked load also fails the test (fixtures.ts).
-      await expect.poll(() => covers.evaluateAll((imgs: HTMLImageElement[]) => imgs.every(img => img.complete && img.naturalWidth > 0))).toBe(true)
-    }
-    finally {
-      await visitorContext.close()
-    }
+    const visitor = await (await browser.newContext()).newPage()
+    await visitor.goto(`/t/${id}`)
+    // The cover (the page's and, once hydrated, the player's), at a signed Supabase Storage URL:
+    // another origin, which img-src must allow.
+    const covers = visitor.getByRole('img', { name: `Cover of ${title}` })
+    await expect(covers.first()).toHaveAttribute('src', /\/storage\/v1\/object\/sign\/covers\//)
+    // Each one really loaded (a blocked image has no size); a blocked load also fails the test (fixtures.ts).
+    await expect.poll(() => covers.evaluateAll((imgs: HTMLImageElement[]) => imgs.every(img => img.complete && img.naturalWidth > 0))).toBe(true)
   })
 })

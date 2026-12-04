@@ -6,14 +6,12 @@
  * uploaded a moment ago already counts as an orphan.
  */
 import { expect, test } from './fixtures'
-import { signUp, uniqueId, uploadTrack } from './helpers'
+import { createTrack, signUp, uniqueId } from './helpers'
 
 test.describe('storage clean-up', () => {
   test('finds and deletes the file of an interrupted upload, and only that', async ({ page }) => {
     await signUp(page)
-    const title = `kept-${uniqueId()}`
-    await uploadTrack(page, title)
-    await page.goto('/')
+    const id = await createTrack(page, `kept-${uniqueId()}`)
 
     // An interrupted upload: the file reaches the storage, the track is never registered.
     await page.evaluate(async () => {
@@ -43,11 +41,10 @@ test.describe('storage clean-up', () => {
     await expect(page.getByTestId('storage-delete')).toHaveCount(0)
 
     // The real track still has its file and plays.
-    const status = await page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      const { url } = await (await fetch(`/api/tracks/${track!.id}/playback`)).json() as { url: string }
+    const status = await page.evaluate(async (trackId) => {
+      const { url } = await (await fetch(`/api/tracks/${trackId}/playback`)).json() as { url: string }
       return (await fetch(url, { headers: { range: 'bytes=0-15' } })).status
-    })
+    }, id)
     expect([200, 206]).toContain(status)
   })
 })

@@ -4,7 +4,7 @@
  * starts the playlist even while one of its tracks is playing from the library.
  */
 import { expect, test, type Page } from './fixtures'
-import { clickAndWaitForApi, seedLibrary, signUp, uniqueId, uploadTrack, waitForHydration } from './helpers'
+import { clickAndWaitForApi, createPlaylist, createTrack, listTracks, seedLibrary, signUp, uniqueId, waitForHydration } from './helpers'
 
 // The playlist page saves its details with PATCH /api/playlists/:id.
 const SAVE_PLAYLIST = { method: 'PATCH', path: /^\/api\/playlists\/[0-9a-f-]+$/ }
@@ -22,10 +22,10 @@ test.describe('playlists', () => {
     await signUp(page)
     const first = `first-${uniqueId()}`
     const second = `second-${uniqueId()}`
-    // Both tracks stay private.
-    await uploadTrack(page, first)
-    await uploadTrack(page, second)
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    // Both tracks stay private: the first is only audible through the playlist.
+    const firstId = await createTrack(page, first)
+    await createTrack(page, second)
+    await page.goto('/')
 
     // --- A new playlist from a track's menu ---
     const title = `mix-${uniqueId()}`
@@ -82,14 +82,9 @@ test.describe('playlists', () => {
     const shareUrl = await page.evaluate(() => navigator.clipboard.readText())
     expect(shareUrl).toMatch(new RegExp(`^${baseURL}/p/[0-9a-f-]{36}$`))
     const playlistId = shareUrl.split('/p/')[1]!
-    const tracks = await page.evaluate(async () =>
-      (await (await fetch('/api/tracks')).json()) as { id: string, title: string }[])
-    // The first track (private: only audible through the playlist).
-    const firstId = tracks.find(t => t.title === first)!.id
 
     // --- A visitor without an account ---
-    const visitorContext = await browser.newContext()
-    const visitor = await visitorContext.newPage()
+    const visitor = await (await browser.newContext()).newPage()
     expect((await visitor.goto(shareUrl))?.status()).toBe(200)
 
     await expect(visitor.getByTestId('shared-playlist-title')).toHaveText(title)
@@ -124,24 +119,15 @@ test.describe('playlists', () => {
     expect((await visitor.goto(shareUrl))?.status()).toBe(404)
     await expect(visitor.getByTestId('shared-not-found')).toContainText('Playlist not available')
     expect((await visitor.request.get(`/api/shared/playlists/${playlistId}/tracks/${firstId}/playback`)).status()).toBe(404)
-
-    await visitorContext.close()
   })
 
   test('"Play all" starts the playlist even while one of its tracks plays from the library', async ({ page }) => {
     await signUp(page)
     await seedLibrary(page, 3)
     // A playlist of Track 003 then Track 001; its id.
-    const playlistId = await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-      const idOf = (title: string) => tracks.find(t => t.title === title)!.id
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Road', trackIds: [idOf('Track 003'), idOf('Track 001')] }),
-      })
-      return (await response.json() as { id: string }).id
-    })
+    const tracks = await listTracks(page)
+    const idOf = (title: string) => tracks.find(t => t.title === title)!.id
+    const playlistId = await createPlaylist(page, { title: 'Road', trackIds: [idOf('Track 003'), idOf('Track 001')] })
 
     // Track 001 plays from the library; "repeat one" keeps it there (the seeded tracks last 0.1 s).
     await page.goto('/')

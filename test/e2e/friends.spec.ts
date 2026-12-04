@@ -5,21 +5,12 @@
  * the friend without a link, and New link makes one; renaming and removing. The listener's side goes
  * through the API, as their pages do not exist yet (listener.spec.ts covers the rules).
  */
-import { expect, test, type Browser, type BrowserContext, type Page } from './fixtures'
+import { expect, test, type Browser, type Page } from './fixtures'
 import { signUp, waitForHydration } from './helpers'
-
-/** The contexts a test opened, closed after it. */
-let opened: BrowserContext[] = []
-test.afterEach(async () => {
-  await Promise.all(opened.map(context => context.close()))
-  opened = []
-})
 
 /** A listener, signed up in a browser of their own, accepts the invitation with that code; their email. */
 async function accept(browser: Browser, code: string): Promise<string> {
-  const context = await browser.newContext()
-  opened.push(context)
-  const page = await context.newPage()
+  const page = await (await browser.newContext()).newPage()
   const email = await signUp(page, { listener: true })
   expect((await page.request.post(`/api/invitations/${code}/accept`)).status()).toBe(204)
   return email

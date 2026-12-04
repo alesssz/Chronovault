@@ -11,31 +11,18 @@
  * its own), not for one test.
  */
 import { expect, test, type Page } from './fixtures'
-import { signUp, uploadTrack, waitForHydration } from './helpers'
+import { createPlaylist, createTrack, signUp, updateTrack, waitForHydration } from './helpers'
 
 // Real scrollbars for every test of this file (see above).
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
 
 test('the scrollbar runs along the panel\'s border, and centred lines stay centred', async ({ page, browser }) => {
   await signUp(page)
-  await uploadTrack(page, 'Framed lyrics')
-  await page.getByRole('link', { name: 'Go to library' }).click()
+  const trackId = await createTrack(page, 'Framed lyrics')
   // Sixty plain lines (the panel scrolls), the track and a playlist of it shared by link.
-  const { trackId, playlistId } = await page.evaluate(async () => {
-    const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-    const lyrics = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the song`).join('\n')
-    await fetch(`/api/tracks/${track!.id}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ visibility: 'unlisted', lyrics }),
-    })
-    const response = await fetch('/api/playlists', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'Framed', visibility: 'unlisted', trackIds: [track!.id] }),
-    })
-    return { trackId: track!.id, playlistId: (await response.json() as { id: string }).id }
-  })
+  const lyrics = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the song`).join('\n')
+  await updateTrack(page, trackId, { visibility: 'unlisted', lyrics })
+  const playlistId = await createPlaylist(page, { title: 'Framed', visibility: 'unlisted', trackIds: [trackId] })
 
   /**
    * The panel's frame against its scrolling box and first line: the box's right edge on the
@@ -70,19 +57,13 @@ test('the scrollbar runs along the panel\'s border, and centred lines stay centr
   }
 
   // A visitor on a desktop screen, where the lyrics panel sits beside the cover or the list.
-  const visitorContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  try {
-    const visitor = await visitorContext.newPage()
-    // The track's page: the lyrics panel beside the cover.
-    await visitor.goto(`/t/${trackId}`)
-    await waitForHydration(visitor)
-    await expectFramed(visitor)
-    // The playlist's page: the panel beside the list, for the track it shows.
-    await visitor.goto(`/p/${playlistId}`)
-    await waitForHydration(visitor)
-    await expectFramed(visitor)
-  }
-  finally {
-    await visitorContext.close()
-  }
+  const visitor = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  // The track's page: the lyrics panel beside the cover.
+  await visitor.goto(`/t/${trackId}`)
+  await waitForHydration(visitor)
+  await expectFramed(visitor)
+  // The playlist's page: the panel beside the list, for the track it shows.
+  await visitor.goto(`/p/${playlistId}`)
+  await waitForHydration(visitor)
+  await expectFramed(visitor)
 })

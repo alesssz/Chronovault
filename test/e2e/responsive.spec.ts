@@ -34,7 +34,7 @@
  * a track) put the cover in a row above the content, which gets the whole width.
  */
 import { expect, test, type Locator, type Page } from './fixtures'
-import { clickAndWaitForApi, signUp, uploadTrack, waitForHydration } from './helpers'
+import { clickAndWaitForApi, createPlaylist, createTrack, signUp, updateTrack, waitForHydration } from './helpers'
 
 // The edit page saves with PATCH /api/tracks/:id.
 const SAVE_TRACK = { method: 'PATCH', path: /^\/api\/tracks\/[0-9a-f-]+$/ }
@@ -67,23 +67,22 @@ async function expectTitleEndShown(page: Page, scope: Locator, end: string): Pro
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 }
 
-/** Id of the signed-in user's first track (newest first). */
-async function firstTrackId(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const tracks = await (await fetch('/api/tracks')).json() as { id: string }[]
-    return tracks[0]!.id
-  })
-}
-
 /**
- * A new user with one track, on the library. Called inside each test, after its
- * project check: a test skipped on this layout does not pay for the sign-up and upload.
+ * A new user with one track ("Touch screen song"), then the page `open` asks for: the library
+ * showing the track, the track's edit page, or none (the test goes elsewhere first). Returns the
+ * track's id. Called inside each test, after its project check: a test skipped on this layout
+ * does not pay for the sign-up.
  */
-async function signUpWithTrack(page: Page): Promise<void> {
+async function signUpWithTrack(page: Page, { open = 'library' }: { open?: 'library' | 'edit' | 'none' } = {}): Promise<string> {
   await signUp(page)
-  await uploadTrack(page, 'Touch screen song')
-  await page.goto('/')
-  await expect(page.getByTestId('track-row')).toHaveCount(1)
+  const id = await createTrack(page, 'Touch screen song')
+  if (open === 'edit') await page.goto(`/tracks/${id}/edit`)
+  if (open === 'library') {
+    // Loaded again: the library read its tracks before this one existed.
+    await page.goto('/')
+    await expect(page.getByTestId('track-row')).toHaveCount(1)
+  }
+  return id
 }
 
 /** What the device probes recorded in the page (see installDeviceProbes). */
@@ -266,7 +265,7 @@ async function hold(page: Page, locator: Locator, ms: number, drift = 0): Promis
 
 test.describe('touch screens', () => {
   test('pages fit the screen, and covers show play only on the current track', async ({ page }, testInfo) => {
-    await signUpWithTrack(page)
+    const id = await signUpWithTrack(page, { open: 'none' })
     for (const path of PAGES) {
       await page.goto(path)
       // The sections are there on every page (the tab bar on phones, the header on tablets): the page has rendered.
@@ -309,7 +308,7 @@ test.describe('touch screens', () => {
     await expect(page.getByTestId('track-cover-overlay')).toHaveCSS('opacity', '0')
 
     // The edit page (its tabs and lyrics tools) fits too.
-    await page.goto(`/tracks/${await firstTrackId(page)}/edit`)
+    await page.goto(`/tracks/${id}/edit`)
     await expect(page.getByRole('tab', { name: 'Sync' })).toBeVisible()
     await expectNoSidewaysScroll(page, '/tracks/[id]/edit')
     // Its header keeps room for the title: on phones Play and Download are icons and Save is in
@@ -427,7 +426,9 @@ test.describe('touch screens', () => {
     await signUp(page)
     // Two versions of a song: titles alike up to the part that tells them apart.
     const versions = ['Teutoburg forest, first version with female vocals', 'Teutoburg forest, second version with male choir']
-    for (const title of versions) await uploadTrack(page, title)
+    // The two versions' ids, oldest first.
+    const ids: string[] = []
+    for (const title of versions) ids.push(await createTrack(page, title))
     await page.goto('/')
     await expect(page.getByTestId('track-row')).toHaveCount(2)
 
@@ -447,19 +448,7 @@ test.describe('touch screens', () => {
     }
 
     // --- Group of versions: the cover a row above, the list across the page ---
-    const ids = await page.evaluate(async () => {
-      // The two versions, oldest first.
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string }[]
-      return tracks.map(track => track.id).reverse()
-    })
-    const groupId = await page.evaluate(async (trackIds) => {
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Teutoburg forest', trackIds, purpose: 'versions' }),
-      })
-      return (await response.json() as { id: string }).id
-    }, ids)
+    const groupId = await createPlaylist(page, { title: 'Teutoburg forest', trackIds: ids, purpose: 'versions' })
     await page.goto(`/versions/${groupId}`)
     const rows = page.getByTestId('playlist-track')
     await expect(rows).toHaveCount(2)
@@ -485,10 +474,9 @@ test.describe('touch screens', () => {
   test('phone: Stamp line stays pinned above the player bar while syncing', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
     await installDeviceProbes(page)
-    await signUpWithTrack(page)
+    await signUpWithTrack(page, { open: 'edit' })
 
     // Enough lyrics to make the page scroll, then the Sync tab with the track in the player.
-    await page.goto(`/tracks/${await firstTrackId(page)}/edit`)
     await page.getByRole('tab', { name: 'Lyrics' }).tap()
     // Thirty lines: more than a phone screen holds.
     const lines = Array.from({ length: 30 }, (_, i) => `Line number ${i + 1}`)
@@ -532,11 +520,11 @@ test.describe('touch screens', () => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
     await signUp(page)
     // Long enough not to end during the test (the queue would move on by itself).
-    await uploadTrack(page, 'Older song', { seconds: 30 })
+    await createTrack(page, 'Older song', { seconds: 30 })
     // A long title: the full-screen view must truncate it, not grow wider than the screen, and
     // every place keeps its last word in view.
     const newer = 'Newer song with a title far too long to fit on a phone screen'
-    await uploadTrack(page, newer, { seconds: 30 })
+    await createTrack(page, newer, { seconds: 30 })
     await page.goto('/')
     await expect(page.getByTestId('track-row')).toHaveCount(2)
 
@@ -575,9 +563,8 @@ test.describe('touch screens', () => {
 
   test('phone: the full-screen view closes the player, and a short screen keeps play in view', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
-    await signUpWithTrack(page)
     // The track, shared below.
-    const id = await firstTrackId(page)
+    const id = await signUpWithTrack(page)
     // An iPhone SE with Safari's bars showing: about 375×548 of page.
     const height = 548
     await page.setViewportSize({ width: 375, height })
@@ -597,13 +584,7 @@ test.describe('touch screens', () => {
     await expect(page.getByTestId('player-bar')).toHaveCount(0)
 
     // The track's share page: its Play button is in the first screen too.
-    await page.evaluate(async (trackId) => {
-      await fetch(`/api/tracks/${trackId}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ visibility: 'unlisted' }),
-      })
-    }, id)
+    await updateTrack(page, id, { visibility: 'unlisted' })
     await page.goto(`/t/${id}`)
     await waitForHydration(page)
     const sharedPlay = page.getByTestId('shared-play')
@@ -624,7 +605,7 @@ test.describe('touch screens', () => {
     await signUp(page)
     // Two versions of a song: titles too long for one line, alike up to the part that tells them apart.
     const versions = ['Teutoburg forest, first version with female vocals', 'Teutoburg forest, second version with male choir']
-    for (const title of versions) await uploadTrack(page, title)
+    for (const title of versions) await createTrack(page, title)
     await page.goto('/')
     await expect(page.getByTestId('track-row')).toHaveCount(2)
 
@@ -666,17 +647,11 @@ test.describe('touch screens', () => {
     await page.goto(groupUrl)
     await expectWholeTitles(page)
     // A visitor (same phone, no account): the heart to vote beside each row, the narrowest one.
-    const visitorContext = await browser.newContext()
-    try {
-      const visitor = await visitorContext.newPage()
-      await visitor.goto(groupUrl)
-      await waitForHydration(visitor)
-      await expect(visitor.getByTestId('version-pick')).toHaveCount(2)
-      await expectWholeTitles(visitor)
-    }
-    finally {
-      await visitorContext.close()
-    }
+    const visitor = await (await browser.newContext()).newPage()
+    await visitor.goto(groupUrl)
+    await waitForHydration(visitor)
+    await expect(visitor.getByTestId('version-pick')).toHaveCount(2)
+    await expectWholeTitles(visitor)
 
     // Statistics: the numbers go under the title, which keeps the row's width (beside them it
     // would keep about 8 characters).
@@ -702,7 +677,7 @@ test.describe('touch screens', () => {
     test.setTimeout(90_000)
     await installDeviceProbes(page)
     await signUp(page)
-    for (const title of ['Held first', 'Held second']) await uploadTrack(page, title)
+    for (const title of ['Held first', 'Held second']) await createTrack(page, title)
     await page.goto('/')
     const rows = page.getByTestId('track-row')
     await expect(rows).toHaveCount(2)
@@ -742,7 +717,7 @@ test.describe('touch screens', () => {
 
   test('phone: editors start with what they edit and keep Save within reach; filters live in a panel', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
-    await signUpWithTrack(page)
+    const id = await signUpWithTrack(page)
     const height = page.viewportSize()!.height
 
     // --- Library: search and a Filters button; the four choices in a panel ---
@@ -754,7 +729,7 @@ test.describe('touch screens', () => {
     await page.getByTestId('filters-open').tap()
     const panel = page.getByRole('dialog', { name: 'Filters' })
     await expect(panel).toBeVisible()
-    // Final versions only: the new upload is a draft, so the list empties; the button counts one filter.
+    // Final versions only: the new track is a draft, so the list empties; the button counts one filter.
     await panel.getByRole('combobox', { name: 'Filter by version' }).tap()
     await page.getByRole('option', { name: 'Final' }).tap()
     await expect(panel.getByTestId('filters-done')).toHaveText('Show 0 tracks')
@@ -796,7 +771,6 @@ test.describe('touch screens', () => {
     await page.keyboard.press('Escape')
 
     // --- Track editor: the form in the first screen, Save at the bottom while there are changes ---
-    const id = await firstTrackId(page)
     await page.goto(`/tracks/${id}/edit`)
     const title = page.getByTestId('field-title')
     await expect(title).toBeVisible()
@@ -826,14 +800,7 @@ test.describe('touch screens', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Touch screen song, renamed')
 
     // --- Playlist page: the tracks in the first screen; its details in a dialog ---
-    const playlistId = await page.evaluate(async (trackId) => {
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Phone playlist', trackIds: [trackId] }),
-      })
-      return (await response.json() as { id: string }).id
-    }, id)
+    const playlistId = await createPlaylist(page, { title: 'Phone playlist', trackIds: [id] })
     await page.goto(`/playlists/${playlistId}`)
     const row = (await page.getByTestId('playlist-track').first().boundingBox())!
     expect(row.y + row.height).toBeLessThanOrEqual(height)
@@ -931,9 +898,8 @@ test.describe('touch screens', () => {
   test('phone: the full-screen view shows the description; Lyrics opens the lyrics view', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
     await installDeviceProbes(page)
-    await signUpWithTrack(page)
     // The track that gets lyrics.
-    const id = await firstTrackId(page)
+    const id = await signUpWithTrack(page)
 
     // A track without lyrics or description: the view has neither, and no Lyrics button.
     await page.getByTestId('track-title').tap()
@@ -949,20 +915,12 @@ test.describe('touch screens', () => {
 
     // Description and 30 synced lines (enough to scroll), then a reload: the saved queue
     // brings the track back with its new data.
-    await page.evaluate(async (trackId) => {
-      const lyricsSynced = Array.from({ length: 30 }, (_, i) => ({ time: i * 2, text: `Sung line ${i + 1}` }))
-      // The lyrics saved through the API, like the editor does.
-      const response = await fetch(`/api/tracks/${trackId}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          description: 'Written on a rainy night.',
-          lyrics: lyricsSynced.map(line => line.text).join('\n'),
-          lyricsSynced,
-        }),
-      })
-      if (!response.ok) throw new Error(`PATCH failed: ${response.status}`)
-    }, id)
+    const lyricsSynced = Array.from({ length: 30 }, (_, i) => ({ time: i * 2, text: `Sung line ${i + 1}` }))
+    await updateTrack(page, id, {
+      description: 'Written on a rainy night.',
+      lyrics: lyricsSynced.map(line => line.text).join('\n'),
+      lyricsSynced,
+    })
     await page.reload()
     await page.getByTestId('player-track-area').tap()
     await expect(expanded).toBeVisible()
@@ -1011,10 +969,9 @@ test.describe('touch screens', () => {
   test('phone: share links open the share sheet', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
     await installDeviceProbes(page)
-    await signUpWithTrack(page)
+    await signUpWithTrack(page, { open: 'edit' })
 
     // An unlisted track has a public link.
-    await page.goto(`/tracks/${await firstTrackId(page)}/edit`)
     await page.getByText('Unlisted', { exact: true }).tap()
     await clickAndWaitForApi(page, page.getByTestId('save-bar').getByRole('button', { name: 'Save' }), SAVE_TRACK)
 

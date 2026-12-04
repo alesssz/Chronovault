@@ -1,10 +1,14 @@
 /**
  * End-to-end helpers: WAV files generated on the fly, a tiny cover image, throwaway accounts,
- * uploads (one through the page, or hundreds straight through the API for a
- * large library), and waiting for a save to really reach the server.
+ * tracks (uploaded through the page when the upload is under test, otherwise made straight
+ * through the API, as many as needed), playlists, and waiting for a save to really reach the server.
  */
-import { randomBytes } from 'node:crypto'
-import { expect, type Locator, type Page } from '@playwright/test'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
+import type { PlaylistCreateInput } from '../../shared/schemas/playlist'
+import type { TrackUpdateInput } from '../../shared/schemas/track'
+import type { Friend } from '../../shared/types/friend'
 
 /** Shape of a generated WAV (defaults: 3 s, 8 kHz, mono, 16-bit). */
 export interface WavOptions {
@@ -20,9 +24,12 @@ export interface WavOptions {
   float?: boolean
 }
 
+/** A generated WAV's length when none is asked for. */
+const DEFAULT_WAV_SECONDS = 3
+
 /** PCM WAV with a sine wave: a valid audio file with no binary fixtures. */
 export function makeWav(options: WavOptions = {}): Buffer {
-  const { seconds = 3, sampleRate = 8000, channels = 1, bitsPerSample = 16, float = false } = options
+  const { seconds = DEFAULT_WAV_SECONDS, sampleRate = 8000, channels = 1, bitsPerSample = 16, float = false } = options
   const bytesPerSample = bitsPerSample / 8
   const frames = Math.floor(seconds * sampleRate)
   const data = Buffer.alloc(frames * channels * bytesPerSample)
@@ -126,7 +133,11 @@ export async function fillSignIn(page: Page, email: string, password: string): P
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-/** Uploads a generated WAV and waits until the track is registered. */
+/**
+ * Uploads a generated WAV through the upload page and waits until the track is registered: the
+ * browser analyses it, turns it into a FLAC (verified bit for bit) and draws its waveform. For a
+ * spec about the upload or the stored FLAC; any other spec makes its tracks with `createTrack`.
+ */
 export async function uploadTrack(page: Page, title: string, wav: WavOptions = {}): Promise<void> {
   await page.goto('/tracks/new')
   await page.locator('input[type="file"]').setInputFiles({
@@ -176,56 +187,93 @@ export async function clickAndWaitForApi(page: Page, control: Locator, request: 
 }
 
 /**
+ * Makes a track of the signed-in user straight through the API, as the upload page does but
+ * without the page: upload address, PUT of a generated WAV, then the track. Returns its id.
+ *
+ * Seconds where the page takes tens: no analysis, no FLAC conversion, no waveform drawn. So the
+ * track stays a WAV, without peaks (the waveform falls back to a flat shape), tags or cover; a
+ * spec about any of those uploads through the page (`uploadTrack`). Requests go from the test
+ * with the page's cookies (`page.request`), so the page itself can be anywhere, or nowhere yet.
+ */
+export async function createTrack(page: Page, title: string, wav: WavOptions = {}): Promise<string> {
+  const bytes = makeWav(wav)
+  // The new track's id, chosen by the client as the upload does: the file's key depends on it.
+  const id = randomUUID()
+  const file = { mimeType: 'audio/wav', sizeBytes: bytes.length }
+  const target = await page.request.post('/api/tracks/upload-url', { data: { trackId: id, extension: 'wav', ...file } })
+  expect(target.ok(), `upload address for "${title}"`).toBe(true)
+  const { uploadUrl, audioPath } = await target.json() as { uploadUrl: string, audioPath: string }
+  const upload = await page.request.put(uploadUrl, { data: bytes, headers: { 'content-type': file.mimeType } })
+  expect(upload.ok(), `upload of "${title}"`).toBe(true)
+  const created = await page.request.post('/api/tracks', {
+    data: { id, title, audioPath, ...file, durationSeconds: wav.seconds ?? DEFAULT_WAV_SECONDS },
+  })
+  expect(created.ok(), `track "${title}"`).toBe(true)
+  return id
+}
+
+/** The signed-in user's tracks, newest first, as the library reads them. */
+export async function listTracks(page: Page): Promise<{ id: string, title: string, visibility: string }[]> {
+  const response = await page.request.get('/api/tracks')
+  expect(response.ok(), 'the library').toBe(true)
+  return await response.json()
+}
+
+/** Changes a track of the signed-in user (PATCH /api/tracks/:id), as the editor's Save does. */
+export async function updateTrack(page: Page, id: string, patch: TrackUpdateInput): Promise<void> {
+  const response = await page.request.patch(`/api/tracks/${id}`, { data: patch })
+  expect(response.ok(), `update of track ${id}`).toBe(true)
+}
+
+/** Makes a playlist, or a group of versions with `purpose: 'versions'`, of the signed-in user. Returns its id. */
+export async function createPlaylist(page: Page, playlist: PlaylistCreateInput): Promise<string> {
+  const response = await page.request.post('/api/playlists', { data: playlist })
+  expect(response.ok(), `playlist "${playlist.title}"`).toBe(true)
+  return (await response.json() as { id: string }).id
+}
+
+/**
  * Fills the signed-in user's library with `count` tracks ("Track 001", "Track 002"…, created in
- * that order, so the newest is the last number) straight through the API, as the upload page
- * does but without the page: upload address, PUT of a tiny WAV, then the track. Several at a time:
- * hundreds of tracks take seconds, where uploading them one by one through the page would take
- * minutes. The tracks have no cover, peaks or tags.
+ * that order, so the newest is the last number) through the API, ten at a time: hundreds take
+ * seconds. Each is a 0.1-second WAV (see `createTrack`).
  */
 export async function seedLibrary(page: Page, count: number): Promise<void> {
-  // The file is the same for every track: a valid 0.1-second WAV, base64 so it crosses into the page.
-  const wav = makeWav({ seconds: 0.1 }).toString('base64')
-  await page.evaluate(async ({ count, wav }) => {
-    // Decoded once in the page.
-    const bytes = Uint8Array.from(atob(wav), c => c.charCodeAt(0))
-    /** One track: upload address, file, then the track itself; any step failing throws. */
-    async function attempt(n: number) {
-      // The new track's id, chosen by the client as the upload does.
-      const id = crypto.randomUUID()
-      // A JSON POST through the page (its session cookie goes along).
-      const post = (url: string, body: unknown) => fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      const target = await (await post('/api/tracks/upload-url', {
-        trackId: id, extension: 'wav', mimeType: 'audio/wav', sizeBytes: bytes.length,
-      })).json() as { uploadUrl: string, audioPath: string }
-      const upload = await fetch(target.uploadUrl, { method: 'PUT', headers: { 'content-type': 'audio/wav' }, body: bytes })
-      if (!upload.ok) throw new Error(`Track ${n}: upload failed (${upload.status})`)
-      const response = await post('/api/tracks', {
-        id, title: `Track ${String(n).padStart(3, '0')}`, audioPath: target.audioPath,
-        mimeType: 'audio/wav', sizeBytes: bytes.length, durationSeconds: 0.1,
-      })
-      if (!response.ok) throw new Error(`Track ${n} not created: ${response.status}`)
-    }
-    /**
-     * One track, tried up to three times: hundreds of quick uploads now and then meet a
-     * passing storage error, which must not fail a test about something else.
-     */
-    async function create(n: number) {
-      for (let tries = 1; ; tries++) {
-        try {
-          return await attempt(n)
-        }
-        catch (err) {
-          if (tries === 3) throw err
-        }
+  /**
+   * One track, tried up to three times: hundreds of quick uploads now and then meet a passing
+   * storage error, which must not fail a test about something else.
+   */
+  async function create(n: number) {
+    for (let tries = 1; ; tries++) {
+      try {
+        return await createTrack(page, `Track ${String(n).padStart(3, '0')}`, { seconds: 0.1 })
+      }
+      catch (err) {
+        if (tries === 3) throw err
       }
     }
-    // In batches: in order (Track 001 first), a few requests at a time.
-    for (let start = 1; start <= count; start += 10) {
-      await Promise.all(Array.from({ length: Math.min(10, count - start + 1) }, (_, i) => create(start + i)))
-    }
-  }, { count, wav })
+  }
+  // In batches, in order (Track 001 first): within one, ten requests at a time.
+  for (let start = 1; start <= count; start += 10) {
+    await Promise.all(Array.from({ length: Math.min(10, count - start + 1) }, (_, i) => create(start + i)))
+  }
+}
+
+/** The signed-in owner invites a friend through the API, as the Friends page does: the friend, with the code of their link. */
+export async function inviteFriend(owner: Page, name: string): Promise<Friend> {
+  const response = await owner.request.post('/api/friends', { data: { name } })
+  expect(response.status(), `invitation of ${name}`).toBe(201)
+  return await response.json() as Friend
+}
+
+/**
+ * A friend of the signed-in owner who joined: invited, accepted by a new listener in a browser of
+ * their own (a new context, closed with the test), approved. Their page, on Shared with me.
+ */
+export async function joinedFriend(owner: Page, browser: Browser, name: string): Promise<Page> {
+  const invited = await inviteFriend(owner, name)
+  const friend = await (await browser.newContext()).newPage()
+  await signUp(friend, { listener: true })
+  expect((await friend.request.post(`/api/invitations/${invited.invitationCode}/accept`)).status(), `${name} accepting`).toBe(204)
+  expect((await owner.request.post(`/api/friends/${invited.id}/approve`)).status(), `${name} approved`).toBe(200)
+  return friend
 }

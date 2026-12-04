@@ -7,36 +7,23 @@
  * refuses a built-in subgenre (403) and a clashing or incoherent name (409).
  */
 import { expect, test } from './fixtures'
-import { signUp, uploadTrack } from './helpers'
+import { createTrack, signUp, updateTrack } from './helpers'
 
 test.describe('own subgenres', () => {
   test('rename one (its track follows), a clash refused, then delete it (the track keeps its genre)', async ({ page }) => {
     await signUp(page)
-    await uploadTrack(page, 'Swamp song')
+    const trackId = await createTrack(page, 'Swamp song')
 
     // Through the API, as the editor does: a subgenre with a typo under Metal, set on the track.
-    const { trackId, metalId, ownId, thrashId } = await page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      const genres = await (await fetch('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string }[] }[]
-      const metal = genres.find(g => g.name === 'Metal')!
-      // The user's own subgenre, misspelt.
-      const own = await (await fetch(`/api/genres/${metal.id}/subgenres`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'Swmap Metal' }),
-      })).json() as { id: string }
-      await fetch(`/api/tracks/${track!.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ genreId: metal.id, subgenreId: own.id }),
-      })
-      return {
-        trackId: track!.id,
-        metalId: metal.id,
-        ownId: own.id,
-        thrashId: metal.subgenres.find(s => s.name === 'Thrash Metal')!.id,
-      }
-    })
+    const genres = await (await page.request.get('/api/genres')).json() as { id: string, name: string, subgenres: { id: string, name: string }[] }[]
+    const metal = genres.find(g => g.name === 'Metal')!
+    const metalId = metal.id
+    const thrashId = metal.subgenres.find(s => s.name === 'Thrash Metal')!.id
+    // The user's own subgenre, misspelt.
+    const created = await page.request.post(`/api/genres/${metalId}/subgenres`, { data: { name: 'Swmap Metal' } })
+    expect(created.ok()).toBe(true)
+    const ownId = (await created.json() as { id: string }).id
+    await updateTrack(page, trackId, { genreId: metalId, subgenreId: ownId })
 
     // --- The API: a built-in subgenre is everyone's (403); a clashing name is refused (409) ---
     const builtin = await page.request.patch(`/api/subgenres/${thrashId}`, { data: { name: 'Trash Metal' } })
@@ -82,7 +69,7 @@ test.describe('own subgenres', () => {
     await expect(page.getByTestId('own-subgenres')).toHaveCount(0)
 
     // The track keeps its genre, without a subgenre, on the server and in the library.
-    const track = await page.evaluate(async id => (await (await fetch(`/api/tracks/${id}`)).json()) as { genreId: string, subgenreId: string | null }, trackId)
+    const track = await (await page.request.get(`/api/tracks/${trackId}`)).json() as { genreId: string, subgenreId: string | null }
     expect(track).toMatchObject({ genreId: metalId, subgenreId: null })
     await page.goto('/')
     await expect(page.getByTestId('track-genre')).toHaveText('Metal')

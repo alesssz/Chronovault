@@ -9,11 +9,14 @@
  * answer, and stays unsaved until saved in turn.
  */
 import { expect, test, type Page } from './fixtures'
-import { clickAndWaitForApi, signUp, uploadTrack } from './helpers'
+import { clickAndWaitForApi, createPlaylist, createTrack, listTracks, signUp, updateTrack } from './helpers'
 
-/** Opens the edit page of the only track in the library. */
+/**
+ * Opens the edit page of the only track in the library, by clicks: they give the page the user
+ * activation the browser requires before it asks on beforeunload.
+ */
 async function openEditor(page: Page, title: string) {
-  await page.getByRole('link', { name: 'Go to library' }).click()
+  await page.goto('/')
   const row = page.getByTestId('track-row').filter({ hasText: title })
   await row.getByRole('button', { name: `Actions for ${title}` }).click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
@@ -39,7 +42,7 @@ async function browserAsksBeforeClosing(page: Page): Promise<boolean> {
 test.describe('unsaved changes', () => {
   test('the browser asks before closing the editor with unsaved edits', async ({ page }) => {
     await signUp(page)
-    await uploadTrack(page, 'Unsaved')
+    await createTrack(page, 'Unsaved')
     await openEditor(page, 'Unsaved')
     // An edit, not saved (typing also gives the page the user activation the browser requires).
     await page.getByTestId('field-title').fill('Unsaved, edited')
@@ -50,7 +53,7 @@ test.describe('unsaved changes', () => {
 
   test('nothing is asked once the edits are saved', async ({ page }) => {
     await signUp(page)
-    await uploadTrack(page, 'Saved')
+    await createTrack(page, 'Saved')
     await openEditor(page, 'Saved')
     await page.getByTestId('field-title').fill('Saved, edited')
     await page.getByTestId('save-track').click()
@@ -61,7 +64,7 @@ test.describe('unsaved changes', () => {
 
   test('leaving for another page asks in the app\'s dialog: stay, leave without saving, save and leave', async ({ page }) => {
     await signUp(page)
-    await uploadTrack(page, 'Leaving')
+    await createTrack(page, 'Leaving')
     await openEditor(page, 'Leaving')
     // Any box of the browser's own (window.confirm), dismissed: there must be none.
     const browserDialogs: string[] = []
@@ -72,10 +75,7 @@ test.describe('unsaved changes', () => {
     const question = page.getByRole('dialog', { name: 'Unsaved changes' })
     const title = page.getByTestId('field-title')
     /** The track's title as the server keeps it. */
-    const savedTitle = () => page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { title: string }[]
-      return track!.title
-    })
+    const savedTitle = async () => (await listTracks(page))[0]!.title
 
     // Stay: the page and the edit stay.
     await title.fill('Leaving, edited')
@@ -115,14 +115,7 @@ test.describe('unsaved changes', () => {
   test('the playlist\'s details dialog saves and leaves too', async ({ page }) => {
     await signUp(page)
     // A playlist, made through the API.
-    const id = await page.evaluate(async () => {
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Road trip' }),
-      })
-      return (await response.json() as { id: string }).id
-    })
+    const id = await createPlaylist(page, { title: 'Road trip' })
     // Reached by clicks: the browser's Back then stays inside the app, where the router asks (a
     // Back to a page loaded on its own, page.goto, reloads it and only the browser's question runs).
     await page.getByRole('link', { name: 'Playlists' }).first().click()
@@ -144,18 +137,11 @@ test.describe('unsaved changes', () => {
   test('a line stamped while a save is on its way is kept, and still unsaved', async ({ page }) => {
     await signUp(page)
     // Long enough to keep playing for the whole test.
-    await uploadTrack(page, 'Racing', { seconds: 60 })
+    const id = await createTrack(page, 'Racing', { seconds: 60 })
     // Three lines of lyrics to sync, set through the API.
-    await page.evaluate(async () => {
-      const [track] = await (await fetch('/api/tracks')).json() as { id: string }[]
-      await fetch(`/api/tracks/${track!.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ lyrics: 'First line\nSecond line\nThird line' }),
-      })
-    })
+    await updateTrack(page, id, { lyrics: 'First line\nSecond line\nThird line' })
     // The track playing (lines are stamped at the player's position), then its editor's Sync tab.
-    await page.getByRole('link', { name: 'Go to library' }).click()
+    await page.goto('/')
     const row = page.getByTestId('track-row').filter({ hasText: 'Racing' })
     await row.getByTestId('track-title').click()
     await row.getByRole('button', { name: 'Actions for Racing' }).click()
@@ -203,7 +189,7 @@ test.describe('unsaved changes', () => {
     const saved = await page.evaluate(async (id) => {
       const track = await (await fetch(`/api/tracks/${id}`)).json() as { lyricsSynced: { text: string }[] | null }
       return track.lyricsSynced?.map(line => line.text)
-    }, new URL(page.url()).pathname.split('/')[2])
+    }, id)
     expect(saved).toEqual(['First line', 'Second line'])
   })
 })

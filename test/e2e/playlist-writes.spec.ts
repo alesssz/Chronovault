@@ -8,20 +8,13 @@
  * other item, and the list is left as it was.
  */
 import { expect, test, type Page } from './fixtures'
-import { seedLibrary, signUp } from './helpers'
+import { createPlaylist, listTracks, seedLibrary, signUp } from './helpers'
 
 /** The user's tracks by title, and a new playlist holding the first of `titles` (through the API). */
 async function playlistOf(page: Page, titles: string[]) {
-  return page.evaluate(async (titles) => {
-    const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-    const ids = Object.fromEntries(tracks.map(t => [t.title, t.id]))
-    const response = await fetch('/api/playlists', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title: 'Overlapping writes', trackIds: [ids[titles[0]!]] }),
-    })
-    return { playlist: (await response.json() as { id: string }).id, ids }
-  }, titles)
+  const ids = Object.fromEntries((await listTracks(page)).map(t => [t.title, t.id]))
+  const playlist = await createPlaylist(page, { title: 'Overlapping writes', trackIds: [ids[titles[0]!]!] })
+  return { playlist, ids }
 }
 
 /** The playlist's track titles, in order, as the server has them. */

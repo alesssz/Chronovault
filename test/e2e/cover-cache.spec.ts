@@ -4,7 +4,7 @@
  * address changes only when the cover does, and only the owner can read it.
  */
 import { expect, test, type Page } from './fixtures'
-import { clickAndWaitForApi, signUp, TINY_PNG, uniqueId, uploadTrack } from './helpers'
+import { clickAndWaitForApi, createTrack, signUp, TINY_PNG, uniqueId } from './helpers'
 
 /**
  * Sets a cover from the edit page (keeping the crop editor's centered square)
@@ -20,11 +20,8 @@ test.describe('cover cache', () => {
   test('covers have stable, cacheable, owner-only addresses', async ({ page, browser }) => {
     await signUp(page)
     const title = `cache-${uniqueId()}`
-    await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
-    const row = page.getByTestId('track-row').filter({ hasText: title })
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    const id = await createTrack(page, title)
+    await page.goto(`/tracks/${id}/edit`)
     await setCover(page)
 
     // --- The library shows the cover at an app address… ---
@@ -44,23 +41,16 @@ test.describe('cover cache', () => {
     await expect(cover).toHaveAttribute('src', src)
 
     // --- A new cover gets a new address, so the browser fetches it fresh ---
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
+    await page.goto(`/tracks/${id}/edit`)
     await setCover(page)
     await page.goto('/')
     await expect(cover).toHaveAttribute('src', /^\/api\/covers\/tracks\//)
     expect(await cover.getAttribute('src')).not.toBe(src)
 
     // --- Only the owner: another user gets 404, a visitor without session 401 ---
-    const other = await browser.newContext()
-    try {
-      const otherPage = await other.newPage()
-      expect((await otherPage.request.get(src)).status()).toBe(401)
-      await signUp(otherPage)
-      expect((await otherPage.request.get(src)).status()).toBe(404)
-    }
-    finally {
-      await other.close()
-    }
+    const other = await (await browser.newContext()).newPage()
+    expect((await other.request.get(src)).status()).toBe(401)
+    await signUp(other)
+    expect((await other.request.get(src)).status()).toBe(404)
   })
 })

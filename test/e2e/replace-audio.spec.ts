@@ -7,7 +7,7 @@
  * in the warning colour, until "Sync checked".
  */
 import { expect, test } from './fixtures'
-import { makeWav, signUp, uploadTrack } from './helpers'
+import { listTracks, makeWav, signUp, updateTrack, uploadTrack } from './helpers'
 
 test.describe('Replace audio', () => {
   test('swaps the file, keeps the metadata, and flags the sync until it is checked', async ({ page }) => {
@@ -16,18 +16,10 @@ test.describe('Replace audio', () => {
     await uploadTrack(page, 'Montgisard', { seconds: 3 })
 
     // Lyrics synced to it, saved straight through the API (the sync editor is tested elsewhere).
-    const id = await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-      const track = tracks.find(t => t.title === 'Montgisard')!
-      await fetch(`/api/tracks/${track.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          lyrics: 'Crowned at thirteen\nA silver mask',
-          lyricsSynced: [{ time: 0.5, text: 'Crowned at thirteen' }, { time: 2, text: 'A silver mask' }],
-        }),
-      })
-      return track.id
+    const { id } = (await listTracks(page)).find(track => track.title === 'Montgisard')!
+    await updateTrack(page, id, {
+      lyrics: 'Crowned at thirteen\nA silver mask',
+      lyricsSynced: [{ time: 0.5, text: 'Crowned at thirteen' }, { time: 2, text: 'A silver mask' }],
     })
 
     await page.goto(`/tracks/${id}/edit`)
@@ -72,13 +64,11 @@ test.describe('Replace audio', () => {
     await expect(page.getByTestId('track-row').filter({ hasText: 'Montgisard' }).getByTestId('track-lyrics-icon')).toHaveClass(/text-primary/)
 
     // The synced lines themselves are untouched, and the old file is gone: no orphan in storage.
-    const after = await page.evaluate(async (trackId) => {
-      // The track as saved.
-      const track = await (await fetch(`/api/tracks/${trackId}`)).json() as { lyricsSynced: unknown[], audioPath: string, syncNeedsReview: boolean }
-      // The storage report: files no track or playlist uses.
-      const storage = await (await fetch('/api/storage')).json() as { orphans: unknown[] }
-      return { lines: track.lyricsSynced.length, audioPath: track.audioPath, flagged: track.syncNeedsReview, orphans: storage.orphans.length }
-    }, id)
+    // The track as saved.
+    const track = await (await page.request.get(`/api/tracks/${id}`)).json() as { lyricsSynced: unknown[], audioPath: string, syncNeedsReview: boolean }
+    // The storage report: files no track or playlist uses.
+    const storage = await (await page.request.get('/api/storage')).json() as { orphans: unknown[] }
+    const after = { lines: track.lyricsSynced.length, audioPath: track.audioPath, flagged: track.syncNeedsReview, orphans: storage.orphans.length }
     expect(after).toMatchObject({ lines: 2, flagged: false, orphans: 0 })
     expect(after.audioPath).toMatch(new RegExp(`/${id}\\.[0-9a-f]{8}\\.flac$`))
   })

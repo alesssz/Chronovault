@@ -5,25 +5,19 @@
  * also after a reload (the visit is stored on the server); a changed vote brings it back.
  */
 import { expect, test, type Browser, type Page } from './fixtures'
-import { signUp, uploadTrack, waitForHydration } from './helpers'
+import { createPlaylist, createTrack, signUp, waitForHydration } from './helpers'
 
 /** The friend's side: opens the group's link in a fresh browser and picks a version, with a note. */
 async function friendVotes(browser: Browser, group: string, version: string, note: string) {
   // A friend without an account, in another browser context.
-  const context = await browser.newContext()
-  try {
-    const friend = await context.newPage()
-    await friend.goto(`/p/${group}`)
-    // A server-rendered page: clicks before hydration do nothing.
-    await waitForHydration(friend)
-    await friend.getByTestId('shared-playlist-track').filter({ hasText: version }).getByRole('button', { name: `Pick ${version}` }).click()
-    await friend.getByTestId('version-vote-comment').fill(note)
-    await friend.getByTestId('version-vote-save').click()
-    await expect(friend.getByText('Note saved').first()).toBeVisible()
-  }
-  finally {
-    await context.close()
-  }
+  const friend = await (await browser.newContext()).newPage()
+  await friend.goto(`/p/${group}`)
+  // A server-rendered page: clicks before hydration do nothing.
+  await waitForHydration(friend)
+  await friend.getByTestId('shared-playlist-track').filter({ hasText: version }).getByRole('button', { name: `Pick ${version}` }).click()
+  await friend.getByTestId('version-vote-comment').fill(note)
+  await friend.getByTestId('version-vote-save').click()
+  await expect(friend.getByText('Note saved').first()).toBeVisible()
 }
 
 /**
@@ -47,17 +41,9 @@ test.describe('new feedback signal', () => {
   test('a dot and a badge for votes since the owner\'s last visit, gone once seen', async ({ page, browser }) => {
     test.setTimeout(120_000)
     await signUp(page)
-    for (const title of ['Wave v1', 'Wave v2']) await uploadTrack(page, title)
+    const trackIds = [await createTrack(page, 'Wave v1'), await createTrack(page, 'Wave v2')]
     // An unlisted group of the two versions, as "Share for feedback" makes it.
-    const group = await page.evaluate(async () => {
-      const tracks = await (await fetch('/api/tracks')).json() as { id: string }[]
-      const response = await fetch('/api/playlists', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'Wave – versions', purpose: 'versions', visibility: 'unlisted', trackIds: tracks.map(t => t.id) }),
-      })
-      return (await response.json() as { id: string }).id
-    })
+    const group = await createPlaylist(page, { title: 'Wave – versions', purpose: 'versions', visibility: 'unlisted', trackIds })
     // The dot on "Versions" in the header (absent while nothing is new).
     const dot = page.getByTestId('section-dot-versions')
 

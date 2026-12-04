@@ -14,7 +14,9 @@
  *
  * Watched: the test's own context and every context the test opens with
  * `browser.newContext()`, which is how specs play an anonymous visitor on
- * the share pages (/t, /p), the pages strangers actually open.
+ * the share pages (/t, /p), the pages strangers actually open, or a friend.
+ * Those contexts are closed when the test ends, passed or failed: a spec
+ * opens them and never closes them itself.
  */
 import { expect, test as base, type BrowserContext } from '@playwright/test'
 
@@ -36,19 +38,23 @@ export const test = base.extend<{ browserErrors: { csp: string[], hydration: str
       })
     }
     watch(context)
-    // Contexts the test opens (visitors) are watched too, for the length of the test.
+    // Contexts the test opens (visitors, friends) are watched too, for the length of the test.
+    const opened: BrowserContext[] = []
     const newContext = browser.newContext.bind(browser)
     browser.newContext = async (...args) => {
-      const opened = await newContext(...args)
-      watch(opened)
-      return opened
+      const context = await newContext(...args)
+      watch(context)
+      opened.push(context)
+      return context
     }
     try {
       await use(errors)
     }
     finally {
-      // The browser is shared by the worker's tests: give it its own method back.
+      // The browser is shared by the worker's tests: give it its own method back, and close what
+      // this test opened (closing one already closed does nothing).
       browser.newContext = newContext
+      await Promise.all(opened.map(context => context.close()))
     }
     expect(errors.csp, 'blocked by the Content Security Policy').toEqual([])
     expect(errors.hydration, 'pages that did not hydrate as the server rendered them').toEqual([])

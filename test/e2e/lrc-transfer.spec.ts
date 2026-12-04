@@ -8,7 +8,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { expect, test } from './fixtures'
-import { clickAndWaitForApi, signUp, uniqueId, uploadTrack } from './helpers'
+import { clickAndWaitForApi, listTracks, signUp, uniqueId, updateTrack, uploadTrack } from './helpers'
 
 /** Plain lyrics of the track, with a section header. */
 const LYRICS = '[Verse 1]\nFirst line\nSecond line'
@@ -26,24 +26,12 @@ test.describe('synced lyrics transfer', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await signUp(page)
     const title = `lrc-${uniqueId()}`
+    // Through the upload page: the stored file must be a FLAC, which the download writes the sync into.
     await uploadTrack(page, title)
-    await page.getByRole('link', { name: 'Go to library' }).click()
-    const row = page.getByTestId('track-row').filter({ hasText: title })
-    await row.getByRole('button', { name: `Actions for ${title}` }).click()
-    await page.getByRole('menuitem', { name: 'Edit' }).click()
-    await expect(page).toHaveURL(/\/tracks\/.+\/edit/)
-    const trackId = page.url().split('/tracks/')[1]!.split('/')[0]!
-
-    // Plain lyrics through the API, then a reload so the page shows them.
-    await page.evaluate(async ({ id, lyrics }) => {
-      const response = await fetch(`/api/tracks/${id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ lyrics }),
-      })
-      if (!response.ok) throw new Error(`PATCH failed: ${response.status}`)
-    }, { id: trackId, lyrics: LYRICS })
-    await page.reload()
+    const trackId = (await listTracks(page)).find(track => track.title === title)!.id
+    // Plain lyrics through the API, before the editor opens.
+    await updateTrack(page, trackId, { lyrics: LYRICS })
+    await page.goto(`/tracks/${trackId}/edit`)
 
     // --- Import: open an .lrc file in the dialog, apply, save ---
     await page.getByRole('tab', { name: 'Sync' }).click()
@@ -75,25 +63,16 @@ test.describe('synced lyrics transfer', () => {
     await expect(page.getByText(/Written in: .*synced lyrics/).first()).toBeVisible()
 
     // --- Uploaded into another account ("production"): the sync comes back ---
-    const otherContext = await browser.newContext()
-    try {
-      const other = await otherContext.newPage()
-      await signUp(other)
-      await other.goto('/tracks/new')
-      await other.locator('input[type="file"]').setInputFiles({ name: `${title}.flac`, mimeType: 'audio/flac', buffer: flac })
-      await expect(other.locator('[data-testid="upload-item"][data-status="done"]')).toHaveCount(1, { timeout: 30_000 })
+    const other = await (await browser.newContext()).newPage()
+    await signUp(other)
+    await other.goto('/tracks/new')
+    await other.locator('input[type="file"]').setInputFiles({ name: `${title}.flac`, mimeType: 'audio/flac', buffer: flac })
+    await expect(other.locator('[data-testid="upload-item"][data-status="done"]')).toHaveCount(1, { timeout: 30_000 })
 
-      // The uploaded copy's synced lyrics, read back through the API.
-      const uploaded = await other.evaluate(async (wanted) => {
-        const tracks = await (await fetch('/api/tracks')).json() as { id: string, title: string }[]
-        const id = tracks.find(t => t.title === wanted)!.id
-        return await (await fetch(`/api/tracks/${id}`)).json() as { lyrics: string, lyricsSynced: unknown }
-      }, title)
-      expect(uploaded.lyrics).toBe(LYRICS)
-      expect(uploaded.lyricsSynced).toEqual(SYNCED)
-    }
-    finally {
-      await otherContext.close()
-    }
+    // The uploaded copy's synced lyrics, read back through the API.
+    const uploadedId = (await listTracks(other)).find(track => track.title === title)!.id
+    const uploaded = await (await other.request.get(`/api/tracks/${uploadedId}`)).json() as { lyrics: string, lyricsSynced: unknown }
+    expect(uploaded.lyrics).toBe(LYRICS)
+    expect(uploaded.lyricsSynced).toEqual(SYNCED)
   })
 })
