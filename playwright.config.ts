@@ -14,9 +14,12 @@ const baseURL = `http://localhost:${PORT}`
 
 export default defineConfig({
   testDir: 'test/e2e',
-  // One worker: tests share one local database and one server.
+  // Two spec files at a time, sharing one local database and one server: each test signs up its
+  // own account, whose data no other test can reach (RLS), and the only shared account (auth.spec's
+  // demo) stays in one file, whose tests run in order on one worker. More would starve the CPU of
+  // a 4-core runner, where the browsers, the server and Supabase all run.
   fullyParallel: false,
-  workers: 1,
+  workers: 2,
   retries: process.env.CI ? 1 : 0,
   // The accounts the tests sign up are deleted, with their tracks and files, before and after a
   // run; during it they are owners (test-owners.ts, whose setup returns its own teardown).
