@@ -29,7 +29,10 @@
  *   7. Waits for CI, printing where it stands. Once main's ruleset requires the
  *      checks, it turns on GitHub's auto-merge: from then on GitHub merges by
  *      itself when CI passes, even if this terminal is closed (Ctrl+C only stops
- *      the waiting). Otherwise it merges from here once every check passed.
+ *      the waiting), and the script waits for that merge rather than asking for
+ *      a second one, which GitHub would refuse; only if it has not come two
+ *      minutes after CI passed does the script merge from here. Otherwise it
+ *      merges from here once every check passed.
  *      Either way the merge commit gets the usual message (--no-ff, every commit
  *      of the branch listed), a noreply author, and only the commit checked here
  *      can be merged.
@@ -60,8 +63,15 @@ const CHECK_COMMAND = process.env.MERGE_MAIN_CHECK_COMMAND || 'pnpm check'
  * for GitHub here (a JSON array such as ["node", "fake-gh.mjs"]).
  */
 const GH = process.env.MERGE_MAIN_GH ? JSON.parse(process.env.MERGE_MAIN_GH) : ['gh']
-/** Time between two looks at the pull request while waiting (CI takes about ten minutes). */
+/** Time between two looks at the pull request while waiting (CI takes several minutes). */
 const POLL_MS = Number(process.env.MERGE_MAIN_POLL_MS) || 15_000
+/**
+ * With auto-merge on, how long after CI passed GitHub is left to merge before the script
+ * merges from here (MERGE_MAIN_AUTO_MERGE_GRACE_MS: the tests set 0).
+ */
+const AUTO_MERGE_GRACE_MS = process.env.MERGE_MAIN_AUTO_MERGE_GRACE_MS === undefined
+  ? 120_000
+  : Number(process.env.MERGE_MAIN_AUTO_MERGE_GRACE_MS)
 /** Looks in a row GitHub may fail to answer before the script gives up waiting (about two minutes). */
 const MAX_GH_FAILURES = 8
 /** Merge states in which GitHub would merge right now (HAS_HOOKS: allowed, with hooks to run). */
@@ -160,6 +170,16 @@ function cleanUp(branch) {
   console.log(`\n✔ "${branch}" merged into ${MAIN} and deleted. You are on ${MAIN}, in sync with ${REMOTE}.`)
 }
 
+/** Whether GitHub reports the pull request merged now (false when it cannot be asked). */
+function mergedMeanwhile(number) {
+  try {
+    return viewPullRequest(number).state === 'MERGED'
+  }
+  catch {
+    return false
+  }
+}
+
 /**
  * Waits for CI on the pull request and gets it merged: by GitHub's auto-merge
  * when main's ruleset requires the checks, or from here once every check passed.
@@ -177,6 +197,10 @@ async function waitAndMerge(pr, sha, mergeFlags, authorEmail) {
   let failures = 0
   let autoTried = false
   let lastLine = ''
+  // When the checks were first seen all passed, with GitHub ready to merge (null until then),
+  // and whether the wait for GitHub's own merge was announced.
+  let passedAt = null
+  let waitingForAuto = false
   console.log(`▸ Waiting for CI (${pr.url}/checks). Ctrl+C stops waiting; with auto-merge on, GitHub still merges.`)
 
   for (;;) {
@@ -219,15 +243,27 @@ async function waitAndMerge(pr, sha, mergeFlags, authorEmail) {
       throw new Stop(`${MAIN} moved on and must be merged into the branch first: merge ${MAIN} into it, push, then run this again.`)
     }
 
-    // Every check reported and passed, and GitHub would merge now: merge from here.
+    // Every check reported and passed, and GitHub would merge now.
     const allPassed = checks.pending.length === 0 && checks.passed.length > 0
     if (allPassed && MERGEABLE_NOW.has(now.mergeStateStatus)) {
-      console.log(`▸ CI passed. Merging…`)
-      try {
-        gh('pr', 'merge', String(pr.number), ...mergeFlags, '--author-email', authorEmail)
+      passedAt ??= Date.now()
+      // Auto-merge on: GitHub merges by itself within seconds, the pull request reading CLEAN
+      // meanwhile, and refuses a second merge asked from here then ("Pull Request is not
+      // mergeable"). It is left to finish; from here only if it has not after the grace.
+      if (now.autoMergeRequest && Date.now() - passedAt < AUTO_MERGE_GRACE_MS) {
+        if (!waitingForAuto) console.log(`▸ CI passed. GitHub is merging…`)
+        waitingForAuto = true
       }
-      catch (error) {
-        throw new Stop(`GitHub refused the merge: ${reason(error)}. The pull request is ${pr.url}.`)
+      else {
+        console.log(`▸ CI passed. Merging…`)
+        try {
+          gh('pr', 'merge', String(pr.number), ...mergeFlags, '--author-email', authorEmail)
+        }
+        catch (error) {
+          // Refused because GitHub's own auto-merge got there first: merged all the same.
+          if (mergedMeanwhile(pr.number)) return
+          throw new Stop(`GitHub refused the merge: ${reason(error)}. The pull request is ${pr.url}.`)
+        }
       }
     }
     // Blocked by the ruleset until CI passes: let GitHub merge as soon as it does
