@@ -34,6 +34,7 @@ import type { TrackMetadata } from '~~/shared/types/track'
 import { parseImportRows, planImport, IMPORT_COLUMNS, IMPORT_COLUMN_HELP, type ImportPlan, type ImportUpdate, type NewSubgenre } from '~~/shared/utils/metadata-import'
 import { METADATA_FILE_ACCEPT, readMetadataFile, templateCsv, templateJson, templateRows, templateXlsx, type MetadataFormat } from '~/lib/metadata-files'
 import { saveFile } from '~/lib/save-file'
+import { mapSettled } from '~/lib/concurrency'
 import { tracksApi } from '~/services/api'
 
 usePageTitle('Metadata')
@@ -125,9 +126,6 @@ const applying = ref(false)
 /** What happened: tracks saved, and those that failed with why. */
 const result = ref<{ saved: number, failed: { title: string, error: string }[] } | null>(null)
 
-/** Tracks saved at once: a few requests in parallel, not a burst of hundreds. */
-const PARALLEL_SAVES = 4
-
 /** A new subgenre's key: its genre and its folded name (the plan has each once). */
 function newSubgenreKey(subgenre: NewSubgenre): string {
   return `${subgenre.genreId}:${foldCase(subgenre.name)}`
@@ -157,19 +155,14 @@ async function apply() {
     for (const subgenre of p.newSubgenres) {
       created.set(newSubgenreKey(subgenre), (await createSubgenre(subgenre.genreId, subgenre.name)).id)
     }
-    const queue = [...p.updates]
-    const worker = async () => {
-      for (let update = queue.shift(); update; update = queue.shift()) {
-        try {
-          await tracksApi.update(update.trackId, updateBody(update, created))
-          saved.value++
-        }
-        catch (error) {
-          failed.push({ title: update.title, error: getErrorMessage(error) })
-        }
-      }
-    }
-    await Promise.all(Array.from({ length: PARALLEL_SAVES }, worker))
+    // A few at a time, not a burst of hundreds; the count moves as each one is saved.
+    const results = await mapSettled(p.updates, async (update) => {
+      await tracksApi.update(update.trackId, updateBody(update, created))
+      saved.value++
+    })
+    results.forEach((r, i) => {
+      if (r.status === 'rejected') failed.push({ title: p.updates[i]!.title, error: getErrorMessage(r.reason) })
+    })
   }
   catch (error) {
     // A subgenre could not be created: nothing was saved.

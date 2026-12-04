@@ -60,6 +60,31 @@ export async function getTrack(db: DbClient, userId: string, id: string): Promis
 }
 
 /**
+ * The upload address of one audio file at `audioPath`: its declared size and type are part of
+ * the signature, so the address takes that file only.
+ */
+async function uploadTarget(audio: AudioStorage, audioPath: string, request: { sizeBytes: number, mimeType: string }): Promise<AudioUploadTarget> {
+  return {
+    uploadUrl: await audio.presign('PUT', audioPath, UPLOAD_URL_TTL, { size: request.sizeBytes, contentType: request.mimeType }),
+    audioPath,
+    expiresAt: expiresIn(UPLOAD_URL_TTL),
+  }
+}
+
+/**
+ * The browser uploads straight to storage before calling the API: the file must be there and be
+ * the one declared (400 otherwise; a file that does not match is deleted).
+ */
+async function assertUploadedFile(audio: AudioStorage, audioPath: string, sizeBytes: number): Promise<void> {
+  const stored = await audio.head(audioPath)
+  if (!stored) throw badRequest('Audio file not found: finish the upload first')
+  if (stored.size !== sizeBytes || stored.size > MAX_AUDIO_BYTES) {
+    await audio.remove([audioPath])
+    throw badRequest('The uploaded file does not match the declared one')
+  }
+}
+
+/**
  * Presigned URL the browser uploads the audio file to, inside the user's folder.
  * The path is built here from the user id, never taken from the client, so a
  * client cannot upload into someone else's folder. An id already registered
@@ -75,13 +100,7 @@ export async function createUploadTarget(
     throw conflict('This track is already registered')
   }
   // The key the file will have: built here, from the signed-in user's id.
-  const audioPath = buildAudioPath(userId, request.trackId, request.extension)
-  return {
-    // For this file only: its declared size and type are part of the signature.
-    uploadUrl: await audio.presign('PUT', audioPath, UPLOAD_URL_TTL, { size: request.sizeBytes, contentType: request.mimeType }),
-    audioPath,
-    expiresAt: expiresIn(UPLOAD_URL_TTL),
-  }
+  return uploadTarget(audio, buildAudioPath(userId, request.trackId, request.extension), request)
 }
 
 /**
@@ -113,16 +132,7 @@ export async function createTrack(
     throw conflict('This track is already registered with another file')
   }
 
-  // The client uploads the file straight to storage before calling the API:
-  // make sure it is there, and that it is the file that was declared.
-  const stored = await audio.head(input.audioPath)
-  if (!stored) {
-    throw badRequest('Audio file not found: finish the upload first')
-  }
-  if (stored.size !== input.sizeBytes || stored.size > MAX_AUDIO_BYTES) {
-    await audio.remove([input.audioPath])
-    throw badRequest('The uploaded file does not match the declared one')
-  }
+  await assertUploadedFile(audio, input.audioPath, input.sizeBytes)
 
   try {
     const row = await tracksRepo.insertTrackRow(db, toTrackInsert(userId, input))
@@ -156,13 +166,7 @@ export async function createReplaceTarget(
 ): Promise<AudioUploadTarget> {
   if (!(await tracksRepo.findTrackAudioPath(db, userId, trackId))) throw notFound()
   // The new file's key: built here, from the signed-in user's id, the track's and a fresh revision.
-  const audioPath = buildAudioPath(userId, trackId, request.extension, newAudioRevision())
-  return {
-    // For this file only: its declared size and type are part of the signature.
-    uploadUrl: await audio.presign('PUT', audioPath, UPLOAD_URL_TTL, { size: request.sizeBytes, contentType: request.mimeType }),
-    audioPath,
-    expiresAt: expiresIn(UPLOAD_URL_TTL),
-  }
+  return uploadTarget(audio, buildAudioPath(userId, trackId, request.extension, newAudioRevision()), request)
 }
 
 /**
@@ -202,13 +206,7 @@ export async function replaceTrackAudio(
   if (!current) throw notFound()
   if (current.audio_path === input.audioPath) throw badRequest('This file is already the track\'s audio')
 
-  // The browser uploaded the file straight to storage: make sure it is the one declared.
-  const stored = await audio.head(input.audioPath)
-  if (!stored) throw badRequest('Audio file not found: finish the upload first')
-  if (stored.size !== input.sizeBytes || stored.size > MAX_AUDIO_BYTES) {
-    await audio.remove([input.audioPath])
-    throw badRequest('The uploaded file does not match the declared one')
-  }
+  await assertUploadedFile(audio, input.audioPath, input.sizeBytes)
 
   // The row moved to the new file, or null when another replace moved it first.
   let row: Awaited<ReturnType<typeof tracksRepo.swapTrackAudioRow>>

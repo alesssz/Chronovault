@@ -26,6 +26,7 @@ import { playlistsApi, tracksApi } from '~/services/api'
 import { feedbackPlaylistTitle } from '~/lib/feedback-playlist'
 import { filterLibrary, playlistFilterOptions, withPlaylistMembership } from '~/lib/library-filter'
 import { readLibrary } from '~/lib/library-request'
+import { mapSettled } from '~/lib/concurrency'
 
 usePageTitle('Library')
 
@@ -147,12 +148,12 @@ function replaceTracks(updated: TrackSummary[]) {
 }
 
 /**
- * Marks tracks as draft or final (one PATCH each, in parallel). Tracks
+ * Marks tracks as draft or final (one PATCH each, a few at a time). Tracks
  * that fail keep their old status; the toast says how it went.
  */
 async function setStatus(ids: string[], status: TrackStatus) {
   // Each update on its own: one failure does not stop the others.
-  const results = await Promise.allSettled(ids.map(id => tracksApi.update(id, { status })))
+  const results = await mapSettled(ids, id => tracksApi.update(id, { status }))
   replaceTracks(results.flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])))
   const failed = results.filter(r => r.status === 'rejected').length
   const done = ids.length - failed
@@ -275,7 +276,7 @@ const bulkDeleteOpen = ref(false)
 const bulkDeleting = ref(false)
 
 /**
- * Deletes every selected track (one request each, in parallel). Deleted
+ * Deletes every selected track (one request each, a few at a time). Deleted
  * tracks leave the list and the player queue; failures stay selected so
  * they can be retried.
  */
@@ -283,7 +284,7 @@ async function confirmBulkDelete() {
   const chosen = selectedTracks.value
   bulkDeleting.value = true
   // Each deletion on its own: one failure does not stop the others.
-  const results = await Promise.allSettled(chosen.map(t => tracksApi.remove(t.id)))
+  const results = await mapSettled(chosen, t => tracksApi.remove(t.id))
   // The ids that were deleted, as a set: the library and the queue are each filtered in one pass
   // (looking each track up in a list would cost millions of comparisons for a few thousand tracks).
   const deleted = new Set(chosen.filter((_, i) => results[i]!.status === 'fulfilled').map(t => t.id))
