@@ -128,7 +128,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | Building block | Kind | Used by |
 |---|---|---|
 | `useAsyncTask` | composable | Every button that calls the API: a `running` flag for the spinner, failures as an error toast |
-| `usePlaylistList(purpose)` | composable | The cached list of playlists or of groups of versions, kept in sync by the pages that change them (`remember`, `forget`) |
+| `usePlaylistList(purpose)` | composable | The cached list of playlists or of groups of versions, kept in sync by the pages that change them (`remember`, `forget`); a curated playlist's change is also published (`usePlaylistMembership`) for the library's playlist filter |
 | `<PlaylistEditor>`, `<PlaylistGrid>` | components | Owner page and card grid of both purposes: Playlists and Versions |
 | `readLibrary` | `app/lib/library-request.ts` | The library list (`GET /api/tracks`): the library page and the saved-queue restore share the read made while the app opens (until the first page is shown), later only a read in progress |
 | `useEditForm` | composable | Track editor, playlist details: form state, "unsaved changes" and the question before leaving the page (the app's LeaveDialog, through `useLeaveConfirm`: Stay, Leave without saving, Save and leave) or the app (reload, closed tab: the browser's own) |

@@ -2,7 +2,7 @@
  * Row ↔ domain conversions; the shared view must expose only the shareable fields.
  */
 import { describe, expect, it } from 'vitest'
-import { toSharedTrack, toTrackDetail, toTrackInsert, toTrackUpdate, type TrackRow } from '~~/server/mappers/track'
+import { toLibraryTrack, toSharedTrack, toTrackDetail, toTrackInsert, toTrackUpdate, type TrackRow } from '~~/server/mappers/track'
 import { toSharedPlaylistTrack } from '~~/server/mappers/playlist'
 import { playlistCoverUrlOf, trackCoverUrlOf } from '~~/server/mappers/cover-urls'
 import { toPerson } from '~~/server/mappers/profile'
@@ -58,6 +58,22 @@ describe('toTrackDetail', () => {
       audioPath: `${USER}/${TRACK}.mp3`,
     })
     expect(detail).not.toHaveProperty('user_id')
+  })
+})
+
+describe('toLibraryTrack', () => {
+  it('lists the curated playlists only', () => {
+    const track = toLibraryTrack({
+      ...row,
+      playlist_tracks: [
+        { playlist_id: 'p1', playlists: { purpose: 'playlist' } },
+        { playlist_id: 'g1', playlists: { purpose: 'versions' } },
+        // Unreadable playlist (embedded as null): not one of the owner's, so not listed.
+        { playlist_id: 'x', playlists: null },
+      ],
+    })
+    expect(track.playlistIds).toEqual(['p1'])
+    expect(track.title).toBe('Night')
   })
 })
 

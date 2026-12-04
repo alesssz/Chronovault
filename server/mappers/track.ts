@@ -1,5 +1,6 @@
 import type { Database, Tables, TablesInsert, TablesUpdate } from '~~/shared/types/database.types'
-import type { SharedTrack, SharedTrackContent, SyncedLyricLine, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
+import type { LibraryTrack, SharedTrack, SharedTrackContent, SyncedLyricLine, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
+import type { PlaylistPurpose } from '~~/shared/types/playlist'
 import type { TrackCreate, TrackUpdate } from '~~/shared/schemas/track'
 import { trackCoverUrlOf } from './cover-urls'
 
@@ -51,6 +52,23 @@ export function toTrackSummary(row: TrackSummaryRow): TrackSummary {
     coverUrl: trackCoverUrlOf(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+/** The library's columns: the summary, and each playlist the track sits in with its purpose. */
+export const LIBRARY_TRACK_COLUMNS = `${TRACK_SUMMARY_COLUMNS},playlist_tracks(playlist_id,playlists(purpose))`
+
+/** The columns listed in LIBRARY_TRACK_COLUMNS (keep the two in sync). */
+export type LibraryTrackRow = TrackSummaryRow & {
+  playlist_tracks: { playlist_id: string, playlists: { purpose: PlaylistPurpose } | null }[]
+}
+
+/** Library row → library item: the summary, and the curated playlists holding the track. */
+export function toLibraryTrack(row: LibraryTrackRow): LibraryTrack {
+  return {
+    ...toTrackSummary(row),
+    // Groups of versions are feedback rounds, not where a track is filed: "In no playlist" ignores them.
+    playlistIds: row.playlist_tracks.filter(entry => entry.playlists?.purpose === 'playlist').map(entry => entry.playlist_id),
   }
 }
 

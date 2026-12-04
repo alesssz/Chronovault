@@ -74,6 +74,7 @@ Chronovault/
 │   │   │                             #   (loaded track, engine, expired URLs) · sources.ts · settings.ts · types.ts
 │   │   ├── lyrics-sync.ts            #   the sync editor's rows and actions: stamp, undo, replay, nudge… (7.9)
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
+│   │   ├── library-filter.ts         #   the library's search, filters and sort, and each track's playlists kept current (7.2)
 │   │   ├── feedback-playlist.ts      #   name of the "Share for feedback" playlist
 │   │   ├── friends.ts                #   a friend's state on the Friends page (a link working, expired or spent), waiting first; what was sent, per friend and per item (7.20)
 │   │   ├── shared-with-me.ts         #   Shared with me: items under each sender, the line under a title, the page each opens on

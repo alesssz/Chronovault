@@ -4,6 +4,24 @@ import { isVersionOf } from '~/lib/feedback-playlist'
 import { playlistsApi } from '~/services/api'
 import { getErrorMessage } from '~/utils/errors'
 
+/** Which tracks a curated playlist now holds; `trackIds` null when it was deleted. */
+export interface PlaylistMembershipChange {
+  playlistId: string
+  trackIds: string[] | null
+}
+
+/**
+ * The last change to which tracks a curated playlist holds, wherever it was
+ * made: the library page, while open, applies each one to its tracks (the
+ * playlist filter), and reads the library afresh when it opens again.
+ * Shared state rather than a write into the library's cached data: reaching
+ * that data (useNuxtData) would count as one more user of it, so Nuxt would
+ * keep it and the library would no longer read itself afresh when it opens.
+ */
+export function usePlaylistMembership() {
+  return useState<PlaylistMembershipChange | null>('playlist-membership', () => null)
+}
+
 /**
  * The user's playlists or groups of versions, one purpose at a time (see
  * PlaylistPurpose). Each purpose has its own cache key, shared across pages: the
@@ -14,6 +32,12 @@ export function usePlaylistList(purpose: PlaylistPurpose) {
   const { data, refresh, status } = useAsyncData(`playlists-${purpose}`, () => playlistsApi.list(purpose), {
     default: () => [] as PlaylistSummary[],
   })
+  const membership = usePlaylistMembership()
+
+  /** Tells the library which tracks a curated playlist now holds (null: deleted); groups of versions are not its filter's business. */
+  function announce(playlistId: string, trackIds: string[] | null): void {
+    if (purpose === 'playlist') membership.value = { playlistId, trackIds }
+  }
 
   /**
    * Keeps the cached list in sync after a change made elsewhere (created,
@@ -22,15 +46,17 @@ export function usePlaylistList(purpose: PlaylistPurpose) {
    */
   function remember(detail: PlaylistDetail): void {
     if (detail.purpose !== purpose) return
-    const { coverPath: _c, tracks: _t, privateTrackCount: _p, ...summary } = detail
+    const { coverPath: _c, tracks, privateTrackCount: _p, ...summary } = detail
     data.value = data.value.some(p => p.id === summary.id)
       ? data.value.map(p => (p.id === summary.id ? summary : p))
       : [summary, ...data.value]
+    announce(summary.id, tracks.map(t => t.id))
   }
 
   /** Drops a deleted item from the cached list. */
   function forget(id: string): void {
     data.value = data.value.filter(p => p.id !== id)
+    announce(id, null)
   }
 
   return { items: data, status, refresh, remember, forget }
