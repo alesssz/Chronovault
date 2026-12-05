@@ -53,7 +53,7 @@ The app's ports are the common defaults plus 100, so they do not collide with ot
 
 | Port | Where |
 |---|---|
-| 3100 (dev, and `pnpm preview`) | `package.json` (`dev` and `preview` scripts, `--port`), `supabase/config.toml` (`site_url`, `additional_redirect_urls`), `playwright.config.ts` (`E2E_DEV=1`), `scripts/stack.mjs` (start-up message), `scripts/check-r2.mjs` (default origin), the R2 CORS policy ([13.2](13-deployment.md#132-cloudflare-r2-audio-files)) |
+| 3100 (dev, and `pnpm preview`) | `package.json` (`dev` and `preview` scripts, `--port`), `Makefile` (`phone`), `supabase/config.toml` (`site_url`, `additional_redirect_urls`), `playwright.config.ts` (`E2E_DEV=1`), `scripts/stack.mjs` (start-up message), `scripts/check-r2.mjs` (default origin), the R2 CORS policy ([13.2](13-deployment.md#132-cloudflare-r2-audio-files)) |
 | 8180 (Docker) | `compose.yaml` (`ports`), `scripts/stack.mjs` (`DOCKER_APP_URL`) |
 | 3200 (e2e) | `playwright.config.ts`, `supabase/config.toml` (`additional_redirect_urls`: the reset email's link, followed by `password-reset.spec.ts`) |
 
@@ -119,3 +119,59 @@ The screenshots in `docs/screenshots/` are taken from the local stack, signed in
 ---
 
 ← [10. Configuration](10-configuration.md) · [Contents](../README.md#documentation) · [12. Testing](12-testing.md) →
+
+## 11.8 Phone screens
+
+Three ways to see the app of `pnpm local` as a phone shows it. Each answers a different question:
+
+| Command | The question |
+|---|---|
+| `make phone` | Does it work on a phone, in a phone's browser, by touch? |
+| `make phone-mirror` | The same, while working at the computer |
+| `make responsive` | Does the layout hold at every phone and tablet width? |
+
+### The real phone: `make phone`
+
+An Android phone on a USB cable opens the app in its own Chrome, at `http://localhost:3100`: `adb` forwards the phone's ports 3100 (the app) and 54321 (Supabase's API: sign-in, covers and audio) to this computer's (`adb reverse`).
+
+- **Pros:** the phone's own browser, fonts and screen height (the address bar coming and going); everything only a phone does works: touch, swipes, long press, vibration, the screen kept on with the lyrics, the share sheet, the sound from its speaker.
+- **Cons:** a cable and one phone at a time; Android only (an iPhone has no such forwarding); the forwarding ends with the cable, so `make phone` again after plugging back in.
+- **Use:** `pnpm local`, plug the phone in, `make phone`, then `http://localhost:3100` in the phone's Chrome (another browser does not see the forwarded ports). A share link copied on the phone opens there; an incognito tab is a visitor without an account. `chrome://inspect` on this computer, *inspect* under the phone's tab, opens the developer tools on that page.
+
+**Why `localhost`, not the computer's address on the Wi-Fi.** The app tells the browser that Supabase is at `127.0.0.1:54321`, which on the phone is the phone itself: sign-in, covers and audio would fail. And a browser treats a plain `http://192.168…` address as insecure, so the share sheet and the screen wake lock are missing there, where `localhost` has them.
+
+### Its screen at the computer: `make phone-mirror`
+
+`make phone`, then the phone's screen in a window here (scrcpy), until the window is closed. A click is a tap, the wheel scrolls, the keyboard types into the phone, and the sound comes through this computer (Android 11 and later). The phone's screen stays on while it is mirrored.
+
+- **Pros:** the real phone's checks without reaching for it; typing with the keyboard; the window beside the code and the developer tools.
+- **Cons:** the phone still on the cable; gestures through a mouse (a swipe is a drag, a long press a held click, two fingers none); Android only.
+- **Use:** `make phone-mirror`. A phone that goes away while mirrored (the cable, a USB reset) ends it with a message: plug it back in and run it again.
+
+### Several sizes, no phone: `make responsive`
+
+Responsively App draws the pages at several phone and tablet sizes side by side, and repeats a scroll or a click in all of them.
+
+- **Pros:** no phone; every width at once, so what wraps, gets cut or moves shows at a glance; screenshots of every size together.
+- **Cons:** it is the desktop Chrome engine at a phone's size, not a phone's browser: nothing only a phone does (gestures, vibration, the share sheet, the screen wake lock), and its "iPhone" is a size, not Safari. Chrome's own device toolbar (DevTools) does the same one size at a time.
+- **Use:** `make responsive` opens it on macOS; elsewhere start it from the system's menu. Type `http://localhost:3100` in its address bar: it takes no address from the command line.
+
+### Setup
+
+**On the computer, once.** `make phone` and `make phone-mirror` need `adb`; `make phone-mirror` needs scrcpy too; `make responsive` needs Responsively App.
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| `adb` | `brew install --cask android-platform-tools` | Debian, Ubuntu: `sudo apt install adb android-sdk-platform-tools-common` (the second brings the USB rules), then `sudo usermod -aG plugdev $LOGNAME` and sign in again · Fedora: `sudo dnf install android-tools` | `winget install --exact Google.PlatformTools`; if Windows does not recognise the phone, the USB driver from its maker ([Android's list](https://developer.android.com/studio/run/oem-usb)) |
+| scrcpy | `brew install scrcpy` | the release archive from the [project's page](https://github.com/Genymobile/scrcpy/blob/master/doc/linux.md) (the `apt` and `snap` packages are old) · Fedora: `sudo dnf copr enable zeno/scrcpy && sudo dnf install scrcpy` · Arch: `sudo pacman -S scrcpy` | `winget install --exact Genymobile.scrcpy` (brings its own `adb`) |
+| Responsively App | `brew install --cask responsively` | the AppImage or `.rpm` from its [releases](https://github.com/responsively-org/responsively-app/releases) | `winget install ResponsivelyApp` or `choco install responsively` |
+
+On Windows these three run from Git Bash, not WSL (the `Makefile`'s header allows either for the others): WSL does not see a phone on USB.
+
+**On the phone, once.** Settings → About phone → tap **Build number** seven times (Developer options), then Settings → System → Developer options → **USB debugging** on. Plug it in, unlocked, and run `adb devices`: the phone asks "Allow USB debugging?". With "Always allow from this computer" ticked the permission stays, and `adb devices` lists the phone as `device`, not `unauthorized`. Chrome's own `chrome://inspect` may never bring that question up on recent phones, and it holds the phone away from `adb` while its *Discover USB devices* is on: leave that off.
+
+**Accounts.** The local database is not production's: sign in with a local account (`demo@chronovault.local` / `chronovault`, or one made locally), with email and password. "Continue with Google" shows only in production, where the provider is set up ([13.10](13-deployment.md#1310-signing-in-with-google)). The phone and Responsively each keep their own session.
+
+### Not covered
+
+Safari on an iPhone would need an HTTPS tunnel for the app and for Supabase. Vercel's branch previews do not help with the player either: they play no audio ([13.3](13-deployment.md#133-vercel)).

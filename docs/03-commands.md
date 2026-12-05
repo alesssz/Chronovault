@@ -9,6 +9,9 @@
 | `make docker-stop` | Stops only the app container of `pnpm docker`; Supabase keeps running. | |
 | `pnpm stop` / `make stop` | Removes the app container and stops Supabase. **Data is kept** (Docker volumes) for the next start. Works also without a `.env.docker` (someone who only used `pnpm local`). | |
 | `make docker-logs` | Follows the app container logs (`docker compose logs -f app`). | |
+| `make phone` | **The real phone** (Android, on USB): forwards its ports 3100 and 54321 to this computer (`adb reverse`), so its Chrome opens the app of `pnpm local`. Says what is missing when no phone is ready; run it again after plugging the phone back in. [11.8](11-local-development.md#118-phone-screens) | http://localhost:3100 (on the phone) |
+| `make phone-mirror` | `make phone`, then the phone's screen in a window here, with its sound, driven with the mouse and keyboard (scrcpy). Closing the window ends it. [11.8](11-local-development.md#118-phone-screens) | |
+| `make responsive` | **No phone:** opens Responsively App, which shows the pages at several phone and tablet sizes side by side (on macOS; elsewhere it says to start the app). [11.8](11-local-development.md#118-phone-screens) | http://localhost:3100 (in its address bar) |
 
 Docker Desktop is never started automatically: when it is not running, the commands stop with a clear message. Both modes use the same local Supabase, so they share the same accounts and tracks. Neither starts a separate API server: the API (`server/api`) is part of the Nuxt app, in the dev server or in the container ([5.3](05-architecture.md#53-where-everything-runs)).
 
