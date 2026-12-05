@@ -7,7 +7,7 @@
 
 SHELL := bash
 .DEFAULT_GOAL := help
-.PHONY: help local docker stop docker-stop docker-logs setup install env dev build preview \
+.PHONY: help local docker stop docker-stop docker-logs phone phone-mirror responsive setup install env dev build preview \
         db-start db-stop db-status db-reset db-reset-database storage-clean db-migrate db-types db-types-check db-migration db-lint db-advisors db-test db-studio \
         db-link db-push lint lint-fix typecheck test test-unit test-nuxt test-e2e test-coverage \
         check ci clean clean-all merge doctor audit github-check r2-check urls
@@ -42,6 +42,50 @@ docker-stop: ## Stop only the app container of `make docker` (Supabase keeps run
 
 docker-logs: ## Follow the logs of the app container
 	docker compose logs -f app
+
+# --- Phone screens --------------------------------------------------------------
+# Three ways to see the app of `make local` as a phone shows it (docs 11.8):
+#   phone          the real phone (Android, USB), its own Chrome;
+#   phone-mirror   the same, its screen in a window here (scrcpy), driven with the mouse and keyboard;
+#   responsive     no phone: Responsively App draws the pages at several phone and tablet sizes at once.
+#
+# `phone`: adb forwards the phone's ports 3100 (the app) and 54321 (Supabase's API,
+# [api] in supabase/config.toml: sign-in, covers, audio) to this computer's, so the
+# phone opens its own http://localhost:3100. Its own localhost on purpose: the app
+# tells the browser that Supabase is at 127.0.0.1, and a browser grants localhost
+# what it refuses a plain http:// address on the network (the share sheet, the
+# screen wake lock). The forwarding ends with the cable; the phone's permission stays.
+
+phone: ## Open the app of `make local` on an Android phone on USB (run again after plugging it back in)
+	@command -v adb > /dev/null || { echo "✖ adb not found: install Android's platform tools (docs 11.8; on macOS brew install --cask android-platform-tools)"; exit 1; }
+	@state=$$(adb get-state 2>&1); if [ "$$state" != "device" ]; then \
+		echo "✖ No phone ready: $$state"; \
+		echo "  Plug it in unlocked, with USB debugging on, and allow this computer on the phone (docs 11.8)."; \
+		exit 1; \
+	fi
+	@adb reverse tcp:3100 tcp:3100 > /dev/null
+	@adb reverse tcp:54321 tcp:54321 > /dev/null
+	@echo "✔ On the phone, in Chrome: http://localhost:3100 (until the cable is unplugged)"
+
+# --stay-awake: the phone's screen stays on while it is mirrored and plugged in.
+# scrcpy ends with 2 when the phone goes away while mirrored (the cable, a USB reset):
+# said in words, any other failure passed on.
+phone-mirror: ## The same, with the phone's screen in a window here, its sound too (scrcpy; closing the window ends it)
+	@command -v scrcpy > /dev/null || { echo "✖ scrcpy not found: install it (docs 11.8; on macOS brew install scrcpy)"; exit 1; }
+	@$(MAKE) --no-print-directory phone
+	@scrcpy --window-title "Chronovault – phone" --stay-awake; status=$$?; \
+	if [ $$status -eq 2 ]; then echo "✖ The phone was disconnected: plug it back in, then make phone-mirror"; exit 1; fi; \
+	exit $$status
+
+# Opened by name on macOS only (`open`); elsewhere the app is started from the system's menu.
+responsive: ## Responsively App: the pages at several phone and tablet sizes side by side, no phone needed
+	@if [ "$$(uname)" = Darwin ]; then \
+		open -Ra ResponsivelyApp 2> /dev/null || { echo "✖ Responsively App not found: install it (docs 11.8; on macOS brew install --cask responsively)"; exit 1; }; \
+		open -a ResponsivelyApp; \
+	else \
+		echo "▸ Start Responsively App from the system's menu (make opens it on macOS only)."; \
+	fi
+	@echo "✔ In its address bar: http://localhost:3100"
 
 # --- Setup --------------------------------------------------------------------
 
