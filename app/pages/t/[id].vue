@@ -79,12 +79,12 @@ onBeforeUnmount(() => player.close())
         />
         <!-- Until the view is drawn: the cover and the title, where the phones' view has them -->
         <template #fallback>
-          <div class="mx-auto flex max-w-md flex-col gap-5 px-4 pt-14">
+          <div class="mx-auto flex max-w-md flex-col gap-5 px-4 pt-4">
             <TrackCover
               :url="track.coverUrl"
               :title="track.title"
               rounded="rounded-xl"
-              class="mx-auto w-full max-w-[max(8rem,calc(100dvh-23rem))]"
+              class="mx-auto w-full max-w-[max(8rem,calc(100svh-23rem))]"
             />
             <h1 class="text-2xl font-bold tracking-tight">
               {{ track.title }}

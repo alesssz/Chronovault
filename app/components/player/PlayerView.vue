@@ -444,14 +444,16 @@ function seek(seconds: number) {
         Cover, info, waveform, controls. The cover follows the screen's height (23rem: everything
         else, with the top bar and the bottom padding), so on a short screen (375×667, or less
         with the browser's bars) play, previous and next stay in the first screen instead of
-        under its bottom edge; the title and waveform keep the full width.
+        under its bottom edge; the title and waveform keep the full width. The height is `svh`, the
+        screen with the browser's bars shown, not `dvh`: on a share page the page itself scrolls,
+        the address bar hides as it does, and a cover following `dvh` grew under the finger.
       -->
       <section class="mx-auto flex w-full max-w-md flex-col justify-center gap-5">
         <TrackCover
           :url="shown?.coverUrl"
           :title="shown?.title"
           rounded="rounded-xl"
-          class="mx-auto w-full max-w-[max(8rem,calc(100dvh-23rem))] shadow-2xl shadow-black/40"
+          class="mx-auto w-full max-w-[max(8rem,calc(100svh-23rem))] shadow-2xl shadow-black/40"
         />
 
         <div class="flex items-start gap-2">
