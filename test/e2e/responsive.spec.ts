@@ -583,19 +583,25 @@ test.describe('touch screens', () => {
     await expect(expanded).toBeHidden()
     await expect(page.getByTestId('player-bar')).toHaveCount(0)
 
-    // The track's share page: its Play button is in the first screen too.
+    // The track's share page, the full-screen view's own layout: its Play in the first screen too,
+    // and no player bar (the page is the player); no volume control; Cast at the end of the
+    // title's row, the page having no top bar of its own; a named Play, no previous, next or stop.
     await updateTrack(page, id, { visibility: 'unlisted' })
     await page.goto(`/t/${id}`)
     await waitForHydration(page)
-    const sharedPlay = page.getByTestId('shared-play')
+    const title = (await page.getByTestId('shared-title').boundingBox())!
+    const cast = (await page.getByTestId('player-cast').boundingBox())!
+    expect(cast.y).toBeGreaterThanOrEqual(title.y - 8)
+    expect(cast.y).toBeLessThan(title.y + title.height)
+    const sharedPlay = page.getByTestId('player-toggle')
+    await expect(sharedPlay).toHaveText('Play')
+    await expect(page.getByRole('button', { name: /^(Previous track|Next track|Stop)$/ })).toHaveCount(0)
     const box = (await sharedPlay.boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual(height)
-    // A share page's full-screen view has no Close player: the player belongs to the page.
     await sharedPlay.tap()
-    await page.getByTestId('shared-expand').tap()
-    await expect(expanded).toBeVisible()
-    await expect(expanded.getByRole('button', { name: 'Collapse player' })).toBeVisible()
-    await expect(expanded.getByRole('button', { name: 'Close player' })).toHaveCount(0)
+    await expect(sharedPlay).toHaveAccessibleName('Pause')
+    await expect(page.getByTestId('player-bar')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^(Mute|Unmute)$/ })).toHaveCount(0)
   })
 
   test('phone: selecting acts from the bottom; versions and statistics keep their titles', async ({ page, browser }, testInfo) => {
@@ -944,6 +950,15 @@ test.describe('touch screens', () => {
       return { scrollHeight: scroller.scrollHeight, clientHeight: scroller.clientHeight }
     })
     expect(box.scrollHeight).toBeGreaterThan(box.clientHeight)
+    // The first line starts below the 1.5rem over which the box's top edge fades, so it reads
+    // whole before anything scrolled.
+    const firstLineGap = await lyricsView.getByTestId('lyrics-synced').evaluate((list) => {
+      // The faded box: the scrolling box's parent, which carries the mask.
+      const faded = list.parentElement!.parentElement!
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+      return (list.querySelector('li')!.getBoundingClientRect().top - faded.getBoundingClientRect().top) / rem
+    })
+    expect(firstLineGap).toBeGreaterThanOrEqual(1.5)
     const viewBox = (await lyricsView.boundingBox())!
     expect(viewBox.y + viewBox.height).toBeLessThanOrEqual(page.viewportSize()!.height)
 

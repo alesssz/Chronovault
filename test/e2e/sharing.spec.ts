@@ -73,11 +73,14 @@ test.describe('public sharing', () => {
     // The library API stays closed to visitors.
     expect((await visitor.request.get(`/api/tracks/${trackId}`)).status()).toBe(401)
 
-    // The visitor can play the track (once the page is interactive).
+    // The visitor can play the track (once the page is interactive), with a named Play alone:
+    // a page of one track has no previous, next or stop.
     await waitForHydration(visitor)
-    const play = visitor.getByTestId('shared-play')
+    const play = visitor.getByTestId('shared-expanded-bar').getByTestId('player-toggle')
+    await expect(play).toHaveText('Play')
+    await expect(visitor.getByRole('button', { name: /^(Previous track|Next track|Stop)$/ })).toHaveCount(0)
     await play.click()
-    await expect(play).toHaveAttribute('aria-label', 'Pause')
+    await expect(play).toHaveAccessibleName('Pause')
     // …but not download it.
     await expect(visitor.getByRole('button', { name: /download/i })).toHaveCount(0)
 
@@ -86,7 +89,7 @@ test.describe('public sharing', () => {
     await clickAndWaitForApi(page, page.getByTestId('save-track'), SAVE_TRACK)
     await visitor.goto(shareUrl)
     await waitForHydration(visitor)
-    await expect(visitor.getByTestId('shared-play')).toBeVisible()
+    await expect(visitor.getByTestId('shared-expanded-bar').getByTestId('player-toggle')).toBeVisible()
 
     // --- Back to private: the link stops working immediately ---
     await page.getByText('Private', { exact: true }).click()

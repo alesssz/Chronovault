@@ -7,7 +7,7 @@ import { createPlayQueue } from '~/lib/player/queue'
 import { readStoredModes, REPEAT_MODES, storeModes } from '~/lib/player/settings'
 import { librarySource, sharedPlaylistSource, sharedTrackSource, type TrackSource } from '~/lib/player/sources'
 import type { QueueItem, QueueResult, RepeatMode } from '~/lib/player/types'
-import { inOriginalOrder } from '~/lib/queue-order'
+import { inOriginalOrder, shuffled } from '~/lib/queue-order'
 
 // The player's types, for components (they live with the player's parts).
 export type { PlayerStatus, PlayerTrack, QueueItem, QueueResult, RepeatMode } from '~/lib/player/types'
@@ -200,6 +200,21 @@ export const usePlayerStore = defineStore('player', () => {
     if (start) await playTrack(start, list, from)
   }
 
+  /**
+   * "Shuffle" on a playlist's page: shuffle turned on, and kept, as the bar's
+   * button would, then the list from a random track with the others shuffled
+   * after it. Always a new start: unlike Play all it never pauses the list
+   * already playing, so another Shuffle draws another order.
+   */
+  async function playShuffled(list: QueueItem[], from?: string): Promise<void> {
+    const start = list[Math.floor(Math.random() * list.length)]
+    if (!start) return
+    setShuffle(true)
+    setSource(librarySource)
+    queueFrom.value = from ?? null
+    await loadIndex(playQueue.startList(start, list, true), true)
+  }
+
   /** Loads a track shared by link without starting it (public share page). */
   async function cueShared(track: SharedTrack): Promise<void> {
     setSource(sharedTrackSource(track))
@@ -210,8 +225,7 @@ export const usePlayerStore = defineStore('player', () => {
   /**
    * Plays a shared playlist from its track `at` (public playlist page); with
    * `autoplay: false` the track is only loaded. On the track the queue is
-   * already on it toggles play/pause instead, also while it is still loading
-   * (the page cues its first track on open: a Play pressed meanwhile starts it).
+   * already on it toggles play/pause instead, also while it is still loading.
    */
   async function playSharedPlaylist(playlist: SharedPlaylist, at = 0, autoplay = true): Promise<void> {
     const key = sharedPlaylistSource(playlist).key
@@ -224,6 +238,19 @@ export const usePlayerStore = defineStore('player', () => {
     setSource(sharedPlaylistSource(playlist))
     playQueue.replace(playlist.tracks)
     await loadIndex(at, autoplay)
+  }
+
+  /**
+   * "Shuffle" on a shared playlist's page: the playlist in a random order,
+   * from the first track of that order. Shuffle mode itself is the library's
+   * (a shared list has no original order to go back to): the order is drawn
+   * once, here, and a row chosen afterwards plays the list in order again.
+   */
+  async function playSharedPlaylistShuffled(playlist: SharedPlaylist): Promise<void> {
+    if (!playlist.tracks.length) return
+    setSource(sharedPlaylistSource(playlist))
+    playQueue.replace(shuffled(playlist.tracks))
+    await loadIndex(0, true)
   }
 
   /** Next track of the queue, if any. */
@@ -409,7 +436,7 @@ export const usePlayerStore = defineStore('player', () => {
     isActive, displayTrack, hasNext, hasPrevious, queueEditable,
     isPlaying: playback.isPlaying, progress: playback.progress, upcoming: playQueue.upcoming,
     // commands
-    playTrack, playAll, cueShared, playSharedPlaylist, togglePlay, next, previous, restoreQueue,
+    playTrack, playAll, playShuffled, cueShared, playSharedPlaylist, playSharedPlaylistShuffled, togglePlay, next, previous, restoreQueue,
     playNext, addToQueue, playFromQueue, setShuffle, cycleRepeat, setExpanded, setQueueOpen, close, syncTrack, audioReplaced, removeTrack, removeTracks,
     play: playback.play, pause: playback.pause, stop: playback.stop, seek: playback.seek,
     setVolume: playback.setVolume, setMuted: playback.setMuted, toggleMute: playback.toggleMute, setPlaybackRate: playback.setPlaybackRate,

@@ -1,21 +1,25 @@
 <!--
-  Layout of the public pages (shared tracks and playlists): no library, no
-  account menu and no player bar, since each page has its own player
-  (SharePlayer). That player brings the rest of the controls: a mini player
-  fixed at the bottom while it is scrolled away (ShareMiniPlayer) and the
-  full-screen view, mounted here in its visitors' mode (`shared`: no owner's
-  tools). `has-mini-player` keeps room at the bottom of the page only while
-  the mini player is shown, so it never covers the end of the page: kept any
-  longer, it would make the track page, which fits a desktop screen, scroll
-  by 4rem of nothing.
-  The header carries the logo with its tagline: these are the pages other
-  people see, so they say whose music it is. A signed-in visitor (a friend
-  opening what was sent to them) also gets Back: the page has no other way
-  into the app.
+  Layout of the public pages (shared tracks and playlists): no library and no
+  account menu. The player is the app's own, as in the signed-in app: the
+  player bar at the bottom while something is loaded (started from a shared
+  playlist's Play all or a row), its full-screen view in its visitors' mode
+  (`shared`: no owner's tools). A page that is a player itself, a shared
+  track's, keeps the bar out (`playerBar: false` in its page meta). `app-bottom` and `has-player` keep room at the end of the
+  page for the bar while it is shown (main.css), as the default layout does.
+  The header, for a visitor without an account, carries the logo with its
+  tagline and the theme: these are the pages other people see, so they say
+  whose music it is. A signed-in visitor (a friend opening what was sent to
+  them, the owner) gets the app's own header instead, as on Shared with me:
+  the logo and the account's menu (the theme is in it), plus Back, the
+  page's only way into the app. The menu is drawn in the browser only
+  (ClientOnly): it picks a popover or a panel by the window's width, which
+  the server cannot know, and these pages are server-rendered.
 -->
 <script setup lang="ts">
-// Whether the mini player is on screen (set by SharePlayer): room for it at the bottom.
-const miniPlayerShown = useState('share-mini-player', () => false)
+const player = usePlayerStore()
+// A page that is a player itself (a shared track's) keeps the bar out (`playerBar: false`).
+const route = useRoute()
+const barShown = computed(() => player.isActive && route.meta.playerBar !== false)
 
 // Known during server rendering too (the session's cookie), so Back is there from the first paint.
 const user = useSupabaseUser()
@@ -34,8 +38,8 @@ function back(): void {
 
 <template>
   <div
-    class="flex min-h-dvh flex-col"
-    :class="{ 'has-mini-player': miniPlayerShown }"
+    class="app-bottom flex min-h-dvh flex-col"
+    :class="{ 'has-player': barShown }"
   >
     <header class="border-b border-default">
       <UContainer class="flex h-14 items-center justify-between gap-3">
@@ -49,9 +53,16 @@ function back(): void {
             class="-ml-2"
             @click="back"
           />
-          <AppLogo tagline />
+          <AppLogo :tagline="!user" />
         </div>
-        <ThemeButton />
+        <ClientOnly v-if="user">
+          <AccountMenu />
+          <!-- The picture's room until the menu is drawn, so the header does not move -->
+          <template #fallback>
+            <div class="size-8" />
+          </template>
+        </ClientOnly>
+        <ThemeButton v-else />
       </UContainer>
     </header>
 
@@ -59,7 +70,8 @@ function back(): void {
       <slot />
     </UMain>
 
-    <!-- The full-screen view of the page's player (opened from SharePlayer or the mini player) -->
+    <!-- The app's player bar (Up next, shuffle and repeat hide themselves outside the library) and its full-screen view, in a visitor's mode -->
+    <PlayerBar v-if="barShown" />
     <PlayerExpanded shared />
     <!-- The list of keyboard shortcuts (the ? key: the share pages have no account menu) -->
     <KeyboardShortcutsDialog />

@@ -1,8 +1,9 @@
 /**
  * End-to-end, playlists: create from a track's menu, add, reorder (persisted), play all, share;
  * a visitor plays private tracks inside the playlist only, and downloads nothing; private again → 404. "Play all"
- * starts the playlist even while one of its tracks is playing from the library. The library filters by playlist,
- * and finds the tracks in none, following additions without a reload.
+ * starts the playlist even while one of its tracks is playing from the library; Shuffle turns shuffle on and starts
+ * it from a random track. The library filters by playlist, and finds the tracks in none, following additions
+ * without a reload.
  */
 import { expect, test, type Page } from './fixtures'
 import { clickAndWaitForApi, createPlaylist, createTrack, listTracks, seedLibrary, signUp, uniqueId, waitForHydration } from './helpers'
@@ -94,13 +95,12 @@ test.describe('playlists', () => {
     await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow')
     const visitorRows = visitor.getByTestId('shared-playlist-track')
     await expect(visitorRows).toHaveText([new RegExp(second), new RegExp(first)])
-    await expect(visitor.getByTestId('shared-now-playing-title')).toHaveText(second)
 
     // Private tracks play inside the playlist (once the page is interactive)…
     await waitForHydration(visitor)
     await visitorRows.filter({ hasText: first }).getByRole('button').first().click()
-    await expect(visitor.getByTestId('shared-now-playing-title')).toHaveText(first)
-    await expect(visitor.getByTestId('shared-play')).toHaveAttribute('aria-label', 'Pause')
+    await expect(visitor.getByTestId('player-bar').getByTestId('player-title')).toHaveText(first)
+    await expect(visitor.getByTestId('shared-play')).toHaveAccessibleName('Pause')
     // …with nothing to download, private or not.
     await expect(visitor.getByRole('button', { name: /download/i })).toHaveCount(0)
 
@@ -192,5 +192,22 @@ test.describe('playlists', () => {
     await expect(rows).toHaveText([/^Sent/])
     await choose('Road')
     await expect(rows).toHaveText([/^Loose/, /^Filed/])
+  })
+
+  test('Shuffle turns shuffle on and plays the playlist from a random track', async ({ page }) => {
+    await signUp(page)
+    const ids = [await createTrack(page, 'First', { seconds: 30 }), await createTrack(page, 'Second', { seconds: 30 })]
+    const playlistId = await createPlaylist(page, { title: 'Road', trackIds: ids })
+    // Every draw at 0: the random start is the playlist's first track.
+    await page.addInitScript(() => {
+      Math.random = () => 0
+    })
+    await page.goto(`/playlists/${playlistId}`)
+    await page.getByTestId('playlist-shuffle').click()
+    const bar = page.getByTestId('player-bar')
+    await expect(bar.getByTestId('player-title')).toHaveText('First')
+    // Shuffle stays on in the player, as the bar's own button would leave it.
+    await expect(bar.getByTestId('player-shuffle')).toHaveAttribute('aria-label', 'Shuffle: on')
+    await expect(page.getByTestId('playlist-play')).toHaveAccessibleName('Pause')
   })
 })

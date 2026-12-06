@@ -679,6 +679,25 @@ describe('expired or refused audio sources', () => {
       player.close()
       expect(player.sourceKey).toBe('library')
     })
+
+    it('Shuffle plays the playlist in a random order, from the first track of that order', async () => {
+      const player = usePlayerStore()
+      // Fisher–Yates with every draw at 0: x y z becomes y z x.
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      await player.playSharedPlaylistShuffled(playlist)
+
+      expect(player.sourceKey).toBe('playlist:p')
+      expect(player.queue.map(t => t.id)).toEqual(['y', 'z', 'x'])
+      expect(player.current?.id).toBe('y')
+      expect(player.status).toBe('playing')
+      // The library's shuffle mode is left as it was.
+      expect(player.shuffle).toBe(false)
+
+      // A row chosen afterwards plays the playlist in order again, from that track.
+      await player.playSharedPlaylist(playlist, 0)
+      expect(player.queue.map(t => t.id)).toEqual(['x', 'y', 'z'])
+      expect(player.current?.id).toBe('x')
+    })
   })
 
   describe('editable queue', () => {
@@ -1025,6 +1044,24 @@ describe('shuffle', () => {
 
     expect(player.current?.id).toBe('d')
     expect(ids(player.upcoming).sort()).toEqual(['a', 'b', 'c', 'e', 'f'])
+  })
+
+  it('Shuffle turns shuffle on and starts from a random track, a new start on every press', async () => {
+    const player = usePlayerStore()
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    await player.playShuffled(six, 'playlist:p')
+
+    expect(player.shuffle).toBe(true)
+    expect(player.queueFrom).toBe('playlist:p')
+    expect(player.current?.id).toBe('d')
+    expect(player.status).toBe('playing')
+    expect(ids(player.upcoming).sort()).toEqual(['a', 'b', 'c', 'e', 'f'])
+
+    // Pressed again on the same page: another start, never a pause.
+    random.mockReturnValue(0)
+    await player.playShuffled(six, 'playlist:p')
+    expect(player.current?.id).toBe('a')
+    expect(player.status).toBe('playing')
   })
 
   it('starting from the library plays the chosen track first, then all the others shuffled', async () => {

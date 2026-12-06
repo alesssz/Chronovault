@@ -136,10 +136,10 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `useCoverEditor` + `useCoverStorage` | composables | Cover pickers (crop → WebP → Storage → `PATCH coverPath`), and the covers found in tags during an upload |
 | `useSortableList` + `<DragHandle>` | composable + component | Drag and drop of the playlist page and the "Up next" panel |
 | `useSharedItem`, `useShareMeta` | composables | Public pages: SSR load with `404`/`500`, link-preview tags |
-| `<SharePlayer>`, `<ShareUnavailable>`, `<ShareLinkBox>` | components | Public pages' player and "not available" state; the "Sharing" box of the editors |
+| `<ShareHeader>`, `<ShareUnavailable>`, `<ShareLinkBox>` | components | A shared playlist's header (cover, title, a row of actions) and the share pages' "not available" state; the "Sharing" box of the editors |
+| `<PlayerBar>`, `<PlayerExpanded>`, `<PlayerView>` | components | The player bar and its full-screen view (`PlayerExpanded`, a dialog around `PlayerView`, which is also a shared track's whole page, `embedded`), in the app's layout and in the share pages' (`shared`: no owner's tools; Up next, shuffle and repeat hide themselves outside the library) |
 | `useQueueActions().menuItems`, `usePlaylists().addToPlaylistMenu`, `useVersionGroups().addToGroupMenu` | composables | "Play next / Add to queue", "Add to playlist" and "Add to group" menu entries (library, selection bar, playlist page) |
 | `useSignedInRedirect` | composable | Sign-in and confirmation pages: enter the app once a session exists |
-| `useMountedMediaQuery` | composable | A layout chosen by window width on a server-rendered page (the share pages' player bar from `md`): false until mounted, so the browser's first pass matches the server's HTML (no hydration mismatch) |
 | `usePageTitle` | composable | Every page's browser tab title: "Library · Chronovault" (the name from `shared/brand.ts`) |
 | `<AppLogo>`, `<AppMark>` | components | The logo (mark + name, optionally the tagline) in the headers and on the sign-in page; the mark alone, drawn from the shared geometry |
 | `APP_NAME`, `FALLBACK_COVER`, `BRAND_COLORS`, `MARK_STROKES` | `shared/brand.ts` | The brand for code: the name wherever it is written, the fallback cover, the colours of the manifest and icons, the mark's geometry ([5.6](#56-brand-and-theme)) |
@@ -150,7 +150,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `saveFile` | `app/lib/save-file.ts` | Hands a file built in the browser to the user (downloads, LRC export) |
 | `haptic`, `HAPTIC` | `app/lib/haptics.ts` | A short vibration as touch feedback, silent where unsupported |
 | `useScreenWakeLock(active)` | composable | The screen kept on while listening without touching: the lyrics sync editor, the phones' lyrics view |
-| `useTrackSwipe` | composable | Swipe left / right / up on a player's track area, with the `style` that makes it follow the finger: the player bar and the share pages' mini player |
+| `useTrackSwipe` | composable | Swipe left / right / up on a player's track area, with the `style` that makes it follow the finger: the player bar's |
 | `concatBytes`, `asciiAt` | `app/lib/bytes.ts` | WAV parser, FLAC encoder, tag writers, streamed downloads |
 | `waveformColors` | `app/lib/theme.ts` | Colors of every waveform, from the current theme (the played part in spectral blue) |
 | `<IconButton>` | component | Every button that shows only an icon: one `label` is both its `aria-label` and its tooltip; all other props go to `UButton` (menu triggers included) |
@@ -185,7 +185,7 @@ In the app (`<AppMark>`) the strokes take the theme's colours (`--ui-primary`, `
 | Nuxt UI role | Scale | Brand value | Used for |
 |---|---|---|---|
 | `primary` | `gold` | `#d6a84e` (400) | buttons, links, the current track, the logo's ring and "VAULT", charts |
-| `secondary` | `spectral` | `#66d6ff` (400) | the played part of every waveform, the progress lines of the phones' bar and the share pages' mini player, the logo's strings |
+| `secondary` | `spectral` | `#66d6ff` (400) | the played part of every waveform, the progress line of the phones' bar, the logo's strings |
 | `neutral` | `night` | `#0b1024` (900) | backgrounds, surfaces, borders and text: the dark theme's background is the night of the artwork |
 
 Nuxt UI's default is step 500 in the light theme and 400 in the dark one. Step 500 is too faint for text on white (text needs 4.5:1), so `main.css` overrides the light theme:

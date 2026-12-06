@@ -7,13 +7,20 @@ import { APP_NAME } from '~~/shared/brand'
  * needed. Server-rendered, so link previews (chat apps, social networks) show
  * the title and the cover. Private tracks answer like missing ones. No
  * download: a link is for listening, and only the owner downloads files.
- * The body is TrackShowcase, the full-screen player's too: from `md` a band
- * with the title, the cover and About on the left, the lyrics as tall beside
- * them; the player is then a bar fixed at the bottom of the screen. Below
- * `md` everything stacks (cover, title, player, lyrics,
- * About) and the player is in the page.
+ *
+ * The page is the player: PlayerView, the full-screen player's own view, so
+ * a visitor sees the track as its owner does in the full-screen view (on
+ * phones cover, title, composers and details, waveform, the big Play, then
+ * About, the lyrics behind the top bar's Lyrics; from `md` the showcase with
+ * the lyrics beside the cover and a bar of controls), without the owner's
+ * tools. So no player bar here (public layout, `playerBar: false`): the
+ * track is cued, paused, when the page opens, for its waveform and length.
+ *
+ * The view picks its layout by the window's width, which the server cannot
+ * know: it is drawn in the browser (ClientOnly), the server's HTML holding
+ * the cover and the title until then.
  */
-definePageMeta({ layout: 'public' })
+definePageMeta({ layout: 'public', playerBar: false })
 
 // Track id from the URL (/t/:id).
 const route = useRoute()
@@ -52,103 +59,50 @@ useShareMeta({
 })
 
 // --- Playback ---------------------------------------------------------------------
-/** The player holds this track. */
-const isLoaded = computed(() => player.current?.id === id)
-/** The track has lyrics: the lyrics panel, beside the cover from `md`. */
-const showLyrics = computed(() => !!track.value && hasLyrics(track.value))
-/**
- * A tablet- or desktop-wide window (Tailwind's `md`, where TrackShowcase has
- * two columns): the player is the bar at the bottom of the screen instead of
- * a block in the page. Until mounted (useMountedMediaQuery) the in-page
- * player is rendered, hidden from `md` by CSS until the bar replaces it.
- */
-const isWide = useMountedMediaQuery('(min-width: 768px)')
-
-// The audio is ready (waveform included) before the first click.
+// The track ready (waveform and length) before the first Play.
 onMounted(() => {
-  if (track.value && !isLoaded.value) void player.cueShared(track.value)
+  if (track.value && player.current?.id !== id) void player.cueShared(track.value)
 })
-// Leaving the page stops the music: this page is the only place it is controlled from.
+// Leaving the page stops the music: a shared track plays only on its own page.
 onBeforeUnmount(() => player.close())
-
-/** Play/pause; loads the track first if the player holds something else. */
-async function togglePlay() {
-  if (!track.value) return
-  if (!isLoaded.value) await player.cueShared(track.value)
-  await player.togglePlay()
-}
-
-/** Clicking a synced line seeks there (only once this track is loaded). */
-function onLyricSeek(seconds: number) {
-  if (isLoaded.value) player.seek(seconds)
-}
 </script>
 
 <template>
-  <UContainer class="py-6 sm:py-10 md:pt-4 md:pb-[calc(5.5rem+1px)]">
-    <!--
-      From `md`: the bottom padding keeps the end of the page above the player bar (4.5rem, its 1px
-      border, and 1rem of air).
-    -->
-    <!--
-      The track: TrackShowcase, the full-screen player's body too, so the two look the same
-      (band with the title, cover and About on the left, the lyrics as tall beside them). The page
-      brings what only it has: the in-page player below `md`, the lyrics that follow the player
-      without making the page render every frame (ShareLyrics).
-    -->
-    <TrackShowcase
-      v-if="track"
-      :title="track.title"
-      :composers="track.composers"
-      :meta="meta"
-      :draft="track.status === 'draft'"
-      :cover-url="track.coverUrl"
-      :description="track.description"
-      :has-lyrics="showLyrics"
-      testid="shared"
-    >
-      <!-- Below `md`: the player in the page (play button, waveform, controls, errors) -->
-      <template
-        v-if="!isWide"
-        #player
-      >
-        <SharePlayer
-          :active="isLoaded"
-          :duration="track.durationSeconds"
-          @toggle="togglePlay"
+  <div>
+    <div v-if="track">
+      <ClientOnly>
+        <PlayerView
+          embedded
+          shared
+          :track="track"
+          testid="shared"
         />
-      </template>
-      <template #lyrics>
-        <!--
-          Centred: the panel is wide, and left-aligned lines would leave its right half empty. No room
-          after the last line (`end-room`): made for the phones' lyrics view, it would be some 330px of
-          nothing here.
-        -->
-        <ShareLyrics
-          :synced="track.lyricsSynced"
-          :plain="track.lyrics"
-          :following="isLoaded"
-          centered
-          :end-room="false"
-          @seek="onLyricSeek"
-        />
-      </template>
-    </TrackShowcase>
-
-    <!-- From `md`: the player as a bar at the bottom of the screen -->
-    <SharePlayer
-      v-if="track && isWide"
-      bar
-      :active="isLoaded"
-      :duration="track.durationSeconds"
-      @toggle="togglePlay"
-    />
+        <!-- Until the view is drawn: the cover and the title, where the phones' view has them -->
+        <template #fallback>
+          <div class="mx-auto flex max-w-md flex-col gap-5 px-4 pt-14">
+            <TrackCover
+              :url="track.coverUrl"
+              :title="track.title"
+              rounded="rounded-xl"
+              class="mx-auto w-full max-w-[max(8rem,calc(100dvh-23rem))]"
+            />
+            <h1 class="text-2xl font-bold tracking-tight">
+              {{ track.title }}
+            </h1>
+          </div>
+        </template>
+      </ClientOnly>
+    </div>
 
     <!-- Private, missing or malformed link -->
-    <ShareUnavailable
+    <UContainer
       v-if="!track"
-      kind="track"
-      :not-found="notFound"
-    />
-  </UContainer>
+      class="py-6 sm:py-10"
+    >
+      <ShareUnavailable
+        kind="track"
+        :not-found="notFound"
+      />
+    </UContainer>
+  </div>
 </template>

@@ -128,6 +128,11 @@ function playAll() {
   else void player.playAll(tracks.value, queueName)
 }
 
+/** "Shuffle" (playlists, not groups of versions, which are for comparing): shuffle on, the list from a random track. */
+function playShuffled() {
+  void player.playShuffled(tracks.value, queueName)
+}
+
 /**
  * A reorder/removal is being saved: the spinner next to the list heading, and
  * the sign for saveTracks that a new change must wait its turn (`waiting`).
@@ -299,9 +304,10 @@ async function onDelete() {
     class="max-w-5xl py-6 sm:py-8"
   >
     <!--
-      Header: back, title, Play all, Send to…, Edit details. On phones Play all is its icon alone
-      (its name from `sm`, `aria-label` naming it meanwhile) and Send to… and Edit details share a
-      "⋮" menu: with the three spelt out, or three icons, the title kept a few letters at 375px.
+      Header: back, title, Play all, Shuffle (playlists only), Send to…, Edit details. Play all in
+      gold and Shuffle beside it, as on the share pages. On phones the two are their icons alone
+      (their names from `sm`, `aria-label` naming them meanwhile) and Send to… and Edit details
+      share a "⋮" menu: with all four spelt out, the title kept a few letters at 375px.
     -->
     <div class="flex flex-wrap items-center gap-2">
       <IconButton
@@ -321,12 +327,22 @@ async function onDelete() {
         :icon="isPlayingHere && player.isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
         :aria-label="isPlayingHere && player.isPlaying ? 'Pause' : 'Play all'"
         :disabled="!tracks.length"
-        color="neutral"
-        variant="subtle"
         data-testid="playlist-play"
         @click="playAll"
       >
         <span class="hidden sm:inline">{{ isPlayingHere && player.isPlaying ? 'Pause' : 'Play all' }}</span>
+      </UButton>
+      <UButton
+        v-if="!isVersions"
+        icon="i-lucide-shuffle"
+        aria-label="Shuffle"
+        :disabled="!tracks.length"
+        color="neutral"
+        variant="subtle"
+        data-testid="playlist-shuffle"
+        @click="playShuffled"
+      >
+        <span class="hidden sm:inline">Shuffle</span>
       </UButton>
       <UButton
         icon="i-lucide-send"

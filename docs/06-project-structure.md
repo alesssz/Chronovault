@@ -15,7 +15,8 @@ Chronovault/
 │   │   ├── HelpAccordion.vue · GenreReference.vue  # a closed help panel (Nuxt UI accordion) · the genres and
 │   │   │                             #   subgenres in one, searchable (the metadata import page, 7.18)
 │   │   ├── OwnSubgenres.vue          # the user's own subgenres, to rename or delete (top of GenreReference)
-│   │   ├── player/                   # PlayerBar, PlayerExpanded, PlayerQueue + PlayerQueueList (Up next),
+│   │   ├── player/                   # PlayerBar, PlayerExpanded (the full-screen dialog) around PlayerView (the view itself, a shared
+│   │   │                             #   track's page too), PlayerQueue + PlayerQueueList (Up next),
 │   │   │                             #   PlayerWaveform, PlayerControls, PlayerVolume, PlayerCastButton
 │   │   ├── lyrics/                   # LyricsView, LyricsSyncEditor (tap to sync: the screen around lib/lyrics-sync.ts),
 │   │   │                             #   LyricsSyncTimeline (markers), LyricsLrcDialog (LRC import / export),
@@ -32,11 +33,12 @@ Chronovault/
 │   │   ├── friend/                   # FriendSendDialog (Send to…: the friends who joined) · FriendSentDialog (what one was sent, Unsend) · FriendSentList (the Friends page's Sent tab)
 │   │   │                             #   FriendRow (one friend: state, the action it asks for, the menu), FriendNameDialog
 │   │   │                             #   (invite, rename), FriendLinkDialog (the link just made, to copy or share: 7.20)
-│   │   ├── share/                    # ShareLinkBox (editors' sharing box), SharePlayer + ShareMiniPlayer, ShareUnavailable,
-│   │   │                             #   ShareVersionVote (a group's vote panel: the pick, saved, and its note), ShareLyrics (lyrics following the player) (public pages)
+│   │   ├── share/                    # ShareLinkBox (editors' sharing box), ShareUnavailable, ShareVersionVote (a group's vote
+│   │   │                             #   panel: the pick, saved, and its note), ShareHeader (a shared playlist's header: cover, title,
+│   │   │                             #   actions) (public pages)
 │   │   ├── stats/                    # StatsDailyChart (one number per day: views, plays), StatsBreakdown (referrers, countries, devices)
-│   │   └── track/                    # TrackList, TrackCover, TrackTitle (a title cut before its last word), TrackCoverPicker, TrackShowcase (the share page's and the
-│   │                                 #   full-screen view's body), the editor's TrackEditSidebar (file,
+│   │   └── track/                    # TrackList, TrackCover, TrackTitle (a title cut before its last word), TrackCoverPicker, TrackShowcase (the full-screen view's
+│   │                                 #   body from tablet width), the editor's TrackEditSidebar (file,
 │   │                                 #   sharing, deletion) with TrackReplaceAudioDialog (Replace audio, 7.19),
 │   │                                 #   TrackGenreSelect (genre field, the fixed list) and
 │   │                                 #   TrackSubgenreSelect (subgenre field, custom subgenres created in it)
@@ -46,7 +48,6 @@ Chronovault/
 │   │                                 #   useAsyncTask, useEditForm, useLeaveConfirm (LeaveDialog: unsaved work, 7.8),
 │   │                                 #   useCoverEditor, useCoverStorage, useSortableList,
 │   │                                 #   useSharePage (useSharedItem, useShareMeta), useSignedInRedirect (see 5.5),
-│   │                                 #   useMountedMediaQuery (a width-chosen layout that hydrates as rendered, 5.5),
 │   │                                 #   touch: useCloseOnBack (Android back), useSwipeToDismiss, useTrackSwipe (7.5), useScreenWakeLock,
 │   │                                 #   useLongPress (a long press on a library row starts selecting, 7.17),
 │   │                                 #   useRemotePlayback (Cast to a TV or speaker, 7.5), useVersionVote (a visitor's pick, 7.17),

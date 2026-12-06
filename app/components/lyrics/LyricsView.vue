@@ -9,20 +9,16 @@ import { findActiveLineIndex, isSectionHeader } from '~~/shared/utils/lyrics'
  * It scrolls inside its own box, which takes the height its parent gives
  * it (`h-full`): the parent must have a definite height, or the box grows
  * with the text and has nothing to scroll. Auto-scroll moves that box only,
- * never the page around it: on the share pages the box sits in the page's
- * flow, and a visitor scrolling up to the track list or the vote buttons
- * must not be pulled back to the lyrics at every new line.
+ * never the page around it: on a shared track's page the box sits in the
+ * page's flow, and a visitor scrolling up to Play must not be pulled back to
+ * the lyrics at every new line.
  *
  * `size="large"`: one step bigger, for the phones' lyrics view of the
  * full-screen player, where the lyrics have the whole screen to themselves.
- * `size="compact"`: two steps smaller, for a narrow panel (the playlist share
- * page's, beside the list), where the default size would wrap nearly every line.
  *
  * It has no side padding of its own: a framed panel around it gives it to
- * the box itself (`*:px-…` on the panel, TrackShowcase and the playlist share
- * page), so a scrollbar runs along the panel's border instead of sitting
- * inside the panel's padding. Centred, it also keeps the scrollbar's room on
- * both sides, so the lines stay on the panel's middle (see the template).
+ * the box itself (`*:px-…` on the panel, TrackShowcase), so a scrollbar runs
+ * along the panel's border instead of sitting inside the panel's padding.
  *
  * While there is more to scroll below, the box's bottom edge fades out: a
  * box ending on a cut line (or a lone section header) gives no hint that it
@@ -35,25 +31,11 @@ const props = withDefaults(defineProps<{
   synced: SyncedLyricLine[] | null
   plain: string | null
   currentTime: number
-  /** Text size: 'default' (beside the cover), 'large' (lyrics on their own) or 'compact' (a narrow panel). */
-  size?: 'default' | 'large' | 'compact'
+  /** Text size: 'default' (beside the cover) or 'large' (lyrics on their own). */
+  size?: 'default' | 'large'
   /** Shown to a share page's visitor: no hint to add lyrics, which only the owner can do. */
   shared?: boolean
-  /**
-   * Every line centred (the track page's wide panel, where left-aligned lines would leave its
-   * right half empty). The scrollbar's room is then kept on both sides, so the lines stay centred on
-   * the panel where a scrollbar takes room (see the template).
-   */
-  centered?: boolean
-  /**
-   * Room after the last synced line (45vh), so the last lines also scroll up
-   * to the middle while they are sung. Made for boxes nearly as tall as the
-   * screen (full-screen view, phones' lyrics view); the track page's panel,
-   * shorter, turns it off: there it would be some 330px of nothing after the
-   * last line, and the last lines simply stop lower as the scroll ends.
-   */
-  endRoom?: boolean
-}>(), { size: 'default', shared: false, centered: false, endRoom: true })
+}>(), { size: 'default', shared: false })
 
 // A line was clicked: jump to its time.
 const emit = defineEmits<{ seek: [seconds: number] }>()
@@ -118,9 +100,9 @@ const userScrolledAt = ref(0)
 const AUTO_SCROLL_PAUSE = 4000
 
 /** Text size of the synced lines. */
-const syncedSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl', compact: 'text-base sm:text-lg' })[props.size])
+const syncedSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl' })[props.size])
 /** Text size of plain lyrics. */
-const plainSize = computed(() => ({ large: 'text-xl', default: 'text-lg', compact: 'text-sm sm:text-base' })[props.size])
+const plainSize = computed(() => ({ large: 'text-xl', default: 'text-lg' })[props.size])
 
 /** Wheel or touch scrolling: remember when, to pause auto-scroll. */
 function onUserScroll() {
@@ -142,31 +124,26 @@ watch(activeIndex, (index) => {
 </script>
 
 <template>
-  <!--
-    The scrolling box. Centred, it keeps the scrollbar's room on both sides
-    (`scrollbar-gutter: stable both-edges`): where the scrollbar takes room (Windows, macOS set
-    to always show it, Linux), it narrows the box on the right only, and every centred line would
-    sit half a scrollbar left of the panel's middle. Overlay scrollbars (phones, macOS by default)
-    take none, so nothing changes there. A box's side padding comes from its panel (`*:px-…`).
-  -->
+  <!-- The scrolling box. Its side padding comes from its panel (`*:px-…`). -->
   <div
     ref="container"
     class="h-full overflow-y-auto overscroll-contain"
-    :class="{ 'text-center [scrollbar-gutter:stable_both-edges]': centered, '[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]': moreBelow }"
+    :class="{ '[mask-image:linear-gradient(to_bottom,black_calc(100%-3rem),transparent)]': moreBelow }"
     :data-more-below="moreBelow || undefined"
     @wheel.passive="onUserScroll"
     @touchmove.passive="onUserScroll"
     @scroll.passive="measure"
   >
     <!--
-      Lyrics start at the top; the bottom padding only lets the last lines
-      scroll up to the middle while they play (see `endRoom`).
+      Lyrics start at the top and end with the last line: no room after it for the last lines to
+      reach the middle as well (the scroll ends, and they are sung lower in the box), which left
+      half a box of nothing at the end of every song.
     -->
     <ol
       v-if="hasSynced"
       ref="listEl"
-      class="space-y-3 pt-2 font-semibold leading-snug"
-      :class="[syncedSize, endRoom ? 'pb-[45vh]' : 'pb-4']"
+      class="space-y-3 pt-2 pb-4 font-semibold leading-snug"
+      :class="syncedSize"
       data-testid="lyrics-synced"
     >
       <li
@@ -185,7 +162,7 @@ watch(activeIndex, (index) => {
           v-else
           type="button"
           class="cursor-pointer transition-colors duration-300"
-          :class="[centered ? 'text-center' : 'text-left', lineClass(i)]"
+          :class="['text-left', lineClass(i)]"
           :aria-current="i === activeIndex ? 'true' : undefined"
           @click="emit('seek', line.time)"
         >
@@ -204,7 +181,7 @@ watch(activeIndex, (index) => {
       <p
         v-for="(line, i) in plainLines"
         :key="i"
-        :class="line.section ? 'pt-4 text-sm font-semibold uppercase tracking-wide text-primary' : 'min-h-[1lh] text-default'"
+        :class="line.section ? 'pt-4 first:pt-0 text-sm font-semibold uppercase tracking-wide text-primary' : 'min-h-[1lh] text-default'"
       >
         {{ line.section ? line.text.trim().slice(1, -1) : line.text }}
       </p>

@@ -4,8 +4,11 @@ import { sharedApi } from '~/services/api'
 /**
  * Public page of a playlist shared by link ('unlisted' or 'public'): no
  * account needed. Lists every track (private ones included: sharing a
- * playlist shares its content) and shows the lyrics of the track being
- * played; a second click on its row opens it full screen, description too.
+ * playlist shares its content). Laid out like a shared track's page
+ * (ShareHeader: the cover beside the title, then Play all and Shuffle) and
+ * played like the owner's playlist page: Play all, Shuffle or a row starts
+ * it, and the app's player bar (public layout) appears at the bottom; its
+ * full-screen view has the cover, the lyrics and the description.
  * Server-rendered for link previews.
  * A group of versions (purpose 'versions', made by "Share for feedback") is the
  * same page, introduced as versions of one song to choose from: each version
@@ -15,10 +18,6 @@ import { sharedApi } from '~/services/api'
  * chosen (useVersionVote, ShareVersionVote). Plays heard here are counted
  * by the app-wide play counter (plugins/play-counter.client.ts). No
  * download: a link is for listening, and only the owner downloads files.
- *
- * Laid out like the track page: from `md` the player is a bar at the bottom
- * of the window (SharePlayer's `bar`); a compact header and the list come
- * first, the now-playing panel beside them from `lg`.
  */
 definePageMeta({ layout: 'public' })
 
@@ -71,83 +70,39 @@ useShareMeta({
 // --- Playback ---------------------------------------------------------------------
 /** The player is playing this playlist (and not something else). */
 const isHere = computed(() => player.sourceKey === `playlist:${id}`)
-/** Playing this playlist right now (big button shows Pause). */
+/** Playing this playlist right now ("Play all" shows Pause). */
 const isPlaying = computed(() => isHere.value && player.isPlaying)
 
-/**
- * The track shown in the "now playing" panel: the one the player is on (the
- * queue's, so while a newly chosen track loads, and after it failed, it is
- * that one, not the one loaded before), or the first before playing.
- */
-const activeTrack = computed(() => {
-  const tracks = playlist.value?.tracks ?? []
-  return (isHere.value && tracks.find(t => t.id === player.displayTrack?.id)) || tracks[0] || null
-})
-/** "Album · Year · Genre" of the active track. */
-const activeMeta = computed(() => {
-  const t = activeTrack.value
-  return t ? joinParts([t.album, t.year, t.genre]) : ''
-})
-/** The active track has lyrics to show (otherwise "No lyrics for this track"). */
-const activeHasLyrics = computed(() => !!activeTrack.value && hasLyrics(activeTrack.value))
-
-/**
- * A tablet- or desktop-wide window (Tailwind's `md`): the player is the bar at
- * the bottom of the screen, as on the track page, instead of a block between
- * the title and the list. Until mounted (useMountedMediaQuery) the in-page
- * player is rendered, hidden from `md` by CSS until the bar replaces it.
- */
-const isWide = useMountedMediaQuery('(min-width: 768px)')
-
-// The first track is ready (waveform included) before the first click.
-onMounted(() => {
-  if (playlist.value?.tracks.length) void player.playSharedPlaylist(playlist.value, 0, false)
-})
-// Leaving the page stops the music: this page is the only place it is controlled from.
+// Leaving the page stops the music: a shared playlist plays only on its own page.
 onBeforeUnmount(() => player.close())
 
-/**
- * The track is the one the player is on in this playlist (highlighted row):
- * the queue's track, like the panel above, not the one still loaded while it loads.
- */
+/** The track is the one the player is on in this playlist (highlighted row), the queue's while it loads too. */
 function isActive(trackId: string) {
   return isHere.value && player.displayTrack?.id === trackId
 }
 
 /**
- * Plays the playlist from a given track. The track the player is already on
- * is toggled instead (playSharedPlaylist), while it loads too: the row's
- * click (onRowClick, when that track is not playing) goes through the
- * store, which knows the queue's track.
+ * A row's click, as on the owner's playlist page: plays the playlist from that
+ * track, or pauses / resumes it when it is the one the player is on
+ * (playSharedPlaylist knows the queue's track, while it loads too).
  */
 function playAt(index: number) {
   if (playlist.value) void player.playSharedPlaylist(playlist.value, index)
 }
 
 /**
- * A row's click: the track playing opens the full-screen view (its cover,
- * lyrics and description, which this page does not show); any other track,
- * or this one paused or not started, plays. A first click plays, a second
- * shows it large. Pause stays with the big button, the bar and Space.
+ * "Play all": pauses / resumes this playlist, or starts it from the first
+ * track. After an error it tries the same track again (play reloads it),
+ * rather than starting the playlist over.
  */
-function onRowClick(index: number, trackId: string) {
-  if (isActive(trackId) && player.isPlaying) player.setExpanded(true)
-  else playAt(index)
-}
-
-/**
- * Big play button: toggles the current track, or starts from the first. After
- * an error it tries the same track again (play reloads it), as Space and the
- * track page do, rather than starting the playlist over.
- */
-function togglePlay() {
+function playAll() {
   if (isHere.value) void player.togglePlay()
   else playAt(0)
 }
 
-/** Clicking a synced line seeks there (only while this playlist is playing). */
-function onLyricSeek(seconds: number) {
-  if (isHere.value) player.seek(seconds)
+/** "Shuffle" (playlists, not groups of versions, which are for comparing): the playlist in a random order. */
+function playShuffled() {
+  if (playlist.value) void player.playSharedPlaylistShuffled(playlist.value)
 }
 
 // --- Votes (groups of versions) -----------------------------------------------------
@@ -176,45 +131,58 @@ function isPicked(trackId: string) {
 </script>
 
 <template>
-  <UContainer class="py-6 sm:py-10 md:pt-4 md:pb-[calc(5.5rem+1px)]">
-    <!--
-      From `md`: the bottom padding keeps the end of the page above the player bar (4.5rem, its 1px
-      border, and 1rem of air), as on the track page.
-    -->
+  <UContainer class="py-6 sm:py-10">
     <div
       v-if="playlist"
-      class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12"
+      class="mx-auto max-w-3xl"
       data-testid="shared-playlist"
     >
       <!--
-        Left: a compact header (a small cover beside the title and summary, the description under
-        them), then the track list, which is what a friend opens the link for: a large cover would
-        push the list (and a group's hearts) to the bottom edge of a laptop screen, and below the
-        first screen on phones. Below `md` the player sits between the header and the list; from
-        `md` it is the bar at the bottom of the screen, as on the track page.
+        The header (a small cover beside the title and summary, Play all and Shuffle), the
+        description, then the track list, which is what a friend opens the link for: a large cover
+        would push the list (and a group's hearts) to the bottom edge of a laptop screen, and below
+        the first screen on phones.
       -->
       <section class="flex min-w-0 flex-col gap-6">
-        <div class="space-y-3">
-          <div class="flex items-center gap-4 sm:gap-6">
+        <ShareHeader
+          :title="playlist.title"
+          :subtitle="summary"
+          title-testid="shared-playlist-title"
+        >
+          <template #cover>
             <PlaylistCover
               :url="playlist.coverUrl"
               :mosaic="playlist.mosaic"
               :title="playlist.title"
               rounded="rounded-lg"
-              class="w-24 shrink-0 shadow-xl shadow-black/40 sm:w-32"
+              class="w-full shadow-xl shadow-black/40"
             />
-            <div class="min-w-0">
-              <h1
-                class="text-2xl font-bold tracking-tight text-balance sm:text-3xl"
-                data-testid="shared-playlist-title"
-              >
-                {{ playlist.title }}
-              </h1>
-              <p class="mt-1 text-sm text-dimmed">
-                {{ summary }}
-              </p>
-            </div>
-          </div>
+          </template>
+          <template #actions>
+            <template v-if="playlist.tracks.length">
+              <!-- As on the owner's playlist page: start it, or pause / resume it -->
+              <UButton
+                :icon="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
+                :label="isPlaying ? 'Pause' : 'Play all'"
+                data-testid="shared-play"
+                @click="playAll"
+              />
+              <UButton
+                v-if="!isVersions"
+                icon="i-lucide-shuffle"
+                label="Shuffle"
+                color="neutral"
+                variant="subtle"
+                data-testid="shared-shuffle"
+                @click="playShuffled"
+              />
+            </template>
+          </template>
+        </ShareHeader>
+        <div
+          v-if="playlist.description || isVersions"
+          class="space-y-3"
+        >
           <p
             v-if="playlist.description"
             class="whitespace-pre-line leading-relaxed"
@@ -250,20 +218,7 @@ function isPicked(trackId: string) {
           </p>
         </div>
 
-        <!-- Below `md`: play button, waveform, times, previous / next, volume, full screen and playback errors -->
-        <div
-          v-if="playlist.tracks.length && !isWide"
-          class="md:hidden"
-        >
-          <SharePlayer
-            :active="isHere"
-            :duration="activeTrack?.durationSeconds ?? null"
-            navigation
-            @toggle="togglePlay"
-          />
-        </div>
-
-        <!-- The tracks: click to play (or toggle the active one); in a group, a heart to pick one -->
+        <!-- The tracks: click to play (or pause / resume the active one); in a group, a heart to pick one -->
         <ol
           v-if="playlist.tracks.length"
           class="divide-y divide-default rounded-xl border border-default"
@@ -280,8 +235,7 @@ function isPicked(trackId: string) {
               type="button"
               class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-elevated/50"
               :aria-current="isActive(track.id) ? 'true' : undefined"
-              :title="isActive(track.id) && player.isPlaying ? 'Open full screen' : undefined"
-              @click="onRowClick(index, track.id)"
+              @click="playAt(index)"
             >
               <span class="w-5 shrink-0 text-right text-sm tabular-nums text-dimmed">
                 <UIcon
@@ -381,88 +335,7 @@ function isPicked(trackId: string) {
           data-testid="shared-playlist-empty"
         />
       </section>
-
-      <!--
-        Now playing: the active track's title and lyrics, nothing else. Its description (About) is
-        in the full-screen view, a second click on the row away: here, a long one would squeeze
-        the lyrics to two lines. From `lg` the right column, from the header's top edge down to
-        the player bar (100dvh less the page's header and top padding, 4.5rem and 1px, and the bar
-        with its 1rem of air, 5.5rem and 1px), staying in view while the list scrolls.
-      -->
-      <section
-        v-if="activeTrack"
-        class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:h-[calc(100dvh-10rem-2px)] lg:self-start"
-        aria-label="Now playing"
-        data-testid="shared-now-playing"
-      >
-        <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase tracking-widest text-muted">
-            {{ isPlaying ? 'Now playing' : 'Track' }}<span
-              v-if="activeTrack.status === 'draft'"
-              class="text-warning"
-            > · Work in progress</span>
-          </p>
-          <h2
-            class="truncate text-xl font-bold tracking-tight"
-            data-testid="shared-now-playing-title"
-          >
-            {{ activeTrack.title }}
-          </h2>
-          <p
-            v-if="activeTrack.composers || activeMeta"
-            class="truncate text-sm text-muted"
-          >
-            {{ [activeTrack.composers, activeMeta].filter(Boolean).join(' · ') }}
-          </p>
-        </div>
-
-        <!--
-          The panel draws the frame, its scrolling child (ShareLyrics → LyricsView) the side
-          padding (`*:px-…`), so a scrollbar runs along the right border, not 1.5rem (30px) inside
-          it; `overflow-hidden` clips the scrollbar's ends to the rounded corners. Built like the
-          track page's panel (TrackShowcase).
-        -->
-        <div
-          v-if="activeHasLyrics"
-          class="h-[60dvh] min-h-0 overflow-hidden rounded-xl border border-default bg-elevated/30 *:px-4 sm:*:px-6 lg:h-auto lg:flex-1"
-          data-testid="shared-lyrics"
-        >
-          <!-- The position is read inside ShareLyrics: read here, it would re-render the whole page every frame -->
-          <!--
-            Centred and two sizes smaller than the track page's (`compact`): at that size, in this
-            narrower panel, nearly every line would wrap. No room after the last line, as on the
-            track page: the panel is not as tall as the screen.
-          -->
-          <ShareLyrics
-            :key="activeTrack.id"
-            :synced="activeTrack.lyricsSynced"
-            :plain="activeTrack.lyrics"
-            :following="isHere && player.current?.id === activeTrack.id"
-            centered
-            :end-room="false"
-            size="compact"
-            @seek="onLyricSeek"
-          />
-        </div>
-        <p
-          v-else
-          class="text-sm text-muted"
-        >
-          No lyrics for this track.
-        </p>
-      </section>
     </div>
-
-    <!-- From `md`: the player as a bar at the bottom of the screen, with previous / next and full screen -->
-    <SharePlayer
-      v-if="playlist?.tracks.length && isWide"
-      bar
-      navigation
-      full-screen
-      :active="isHere"
-      :duration="activeTrack?.durationSeconds ?? null"
-      @toggle="togglePlay"
-    />
 
     <!-- Private, missing or malformed link -->
     <ShareUnavailable

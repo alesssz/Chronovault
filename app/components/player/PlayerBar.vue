@@ -3,8 +3,10 @@ import { ariaShortcut } from '~/lib/keyboard-shortcuts'
 
 /**
  * Bottom player bar, always visible while something is loaded (rendered by
- * the default layout, so it survives page changes). On phones it sits right
- * above the tab bar where that is shown (`--tab-bar-space`, main.css).
+ * the layouts, so it survives page changes: the app's, and the share pages',
+ * where Up next, shuffle and repeat hide themselves since they apply to the
+ * library only). On phones it sits right above the tab bar where that is
+ * shown (`--tab-bar-space`, main.css).
  *
  * Responsive:
  * - phones: cover, title and play/next, plus a thin progress line on top;
@@ -106,6 +108,7 @@ const track = computed(() => player.displayTrack)
             <p
               v-if="player.status === 'error'"
               class="truncate text-sm text-error"
+              data-testid="player-error"
             >
               {{ player.error }}
             </p>

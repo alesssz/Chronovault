@@ -136,7 +136,7 @@ An Android phone on a USB cable opens the app in its own Chrome, at `http://loca
 
 - **Pros:** the phone's own browser, fonts and screen height (the address bar coming and going); everything only a phone does works: touch, swipes, long press, vibration, the screen kept on with the lyrics, the share sheet, the sound from its speaker.
 - **Cons:** a cable and one phone at a time; Android only (an iPhone has no such forwarding); the forwarding ends with the cable, so `make phone` again after plugging back in.
-- **Use:** `pnpm local`, plug the phone in, `make phone`, then `http://localhost:3100` in the phone's Chrome (another browser does not see the forwarded ports). A share link copied on the phone opens there; an incognito tab is a visitor without an account. `chrome://inspect` on this computer, *inspect* under the phone's tab, opens the developer tools on that page.
+- **Use:** `pnpm local`, plug the phone in, `make phone`, then `http://localhost:3100` in the phone's Chrome, or any of its browsers: the forwarding is the phone's, not one app's. A share link copied on the phone opens there; a visitor without an account is an incognito tab, or a second browser left signed out. `chrome://inspect` on this computer, *inspect* under the phone's tab, opens the developer tools on that page.
 
 **Why `localhost`, not the computer's address on the Wi-Fi.** The app tells the browser that Supabase is at `127.0.0.1:54321`, which on the phone is the phone itself: sign-in, covers and audio would fail. And a browser treats a plain `http://192.168…` address as insecure, so the share sheet and the screen wake lock are missing there, where `localhost` has them.
 
@@ -146,7 +146,7 @@ An Android phone on a USB cable opens the app in its own Chrome, at `http://loca
 
 - **Pros:** the real phone's checks without reaching for it; typing with the keyboard; the window beside the code and the developer tools.
 - **Cons:** the phone still on the cable; gestures through a mouse (a swipe is a drag, a long press a held click, two fingers none); Android only.
-- **Use:** `make phone-mirror`. A phone that goes away while mirrored (the cable, a USB reset) ends it with a message: plug it back in and run it again.
+- **Use:** `make phone-mirror`. A phone that goes away while mirrored (the cable, a USB reset) ends it with a message: plug it back in and run it again. Chrome's incognito tabs stay black in the window: Android keeps them out of every screen capture. A second browser left signed out plays the visitor instead, or Chrome's `chrome://flags` → *Incognito Screenshot* lets them through.
 
 ### Several sizes, no phone: `make responsive`
 

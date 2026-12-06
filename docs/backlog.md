@@ -44,7 +44,51 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 ## Interface (UI)
 
-Nothing pending.
+### UI-50 A page loading shows nothing, as if the app had stopped
+
+**Priority:** medium · **Kind:** loading states · **Found:** 2026-12-06
+
+**What is wrong.** In production a page can take a second or two to show, on the first visit most of all, and meanwhile there is nothing to say that the app is working. The signed-in pages are rendered in the browser (`ssr: false`, [5.3](05-architecture.md#53-where-everything-runs)): on a first visit the browser gets no page of its own until the code arrives, and then each page waits for its data. Only the library (`USkeleton`) and the player bar have placeholders. Playlists, Versions and Friends show an empty area until their data comes (their empty state rightly waits for the end of loading, but nothing is drawn meanwhile), and so do Statistics, the track editor, a playlist's page, Shared with me and the profile. `NuxtLoadingIndicator` (`app.vue`) draws a thin bar only on a navigation inside the app, and stops when the route is ready, not when its data is.
+
+**Where.**
+- **Before the app starts:** Nuxt's `spaLoadingTemplate` (`app/spa-loading-template.html`, absent), the HTML a browser-rendered route gets before the code runs.
+- **While a page loads its data:** `pages/playlists/index.vue` and `pages/versions/index.vue` (`PlaylistGrid`), `pages/friends.vue`, `pages/stats.vue`, `pages/tracks/[id]/edit.vue`, `components/playlist/PlaylistEditor.vue`, `pages/shared.vue`, the profile page: each knows its `status` (`useAsyncData`).
+
+**Options.**
+- A) **Placeholders shaped like the content**, per page while it loads (a grid of cards, rows, the editor's form), from a few shared components (a card grid, a list of rows), plus a loading screen before the app starts: the logo on the theme's background (`spa-loading-template.html`, static, light or dark by `prefers-color-scheme`).
+- B) **One spinner** in the middle of every page while it loads.
+- C) **The loading screen alone**, before the app starts.
+
+**Recommended.** A): placeholders in the content's shape say what is coming and leave nothing to jump when it arrives, which a spinner does not; the loading screen covers the first visit, when there is no app yet to draw them. Done when, with the network slowed (DevTools, *Slow 4G*), no page is ever blank: the loading screen, then each page's placeholders, then its content in the same place; and an end-to-end test holds a page's request back (`page.route`) and sees the placeholders, then the content.
+
+### UI-51 Phones scroll pages that do not fill the screen
+
+**Priority:** medium · **Kind:** layout bug, phones and tablets · **Found:** 2026-12-06
+
+**What is wrong.** On a phone, and probably a tablet, a page that does not fill the screen still scrolls: Playlists or Versions with a few cards scroll down to empty space. A page should scroll only when its content needs it. The likely cause: `UMain` (Nuxt UI) has its own minimum height, `100vh` less the header (`min-h-[calc(100vh-var(--ui-header-height))]`), and the layout adds the room for the phones' tab bar and for the player bar under it (`app-bottom`, `has-player`, `main.css`): the page is always at least a screen plus that room. On phones `100vh` is also the tallest the viewport gets (the address bar hidden), taller than what shows while the bar is there.
+
+**Where.** `layouts/default.vue` (`app-bottom`, `UMain`), `layouts/listener.vue`, `layouts/public.vue`; `app/assets/css/main.css` (`.app-bottom`); Nuxt UI's `main` theme (`app.config.ts`).
+
+**Options.**
+- A) **No minimum height on `UMain`** (`ui.main.base` in `app.config.ts`): the layouts are already a column at least as tall as the screen (`min-h-dvh`) whose main part takes the rest (`flex-1`).
+- B) **A minimum height less the bottom bars** (`calc()` with `--tab-bar-space` and the player's height).
+
+**Recommended.** A), after checking the cause in DevTools' phone view (`document.scrollingElement.scrollHeight` against `innerHeight` on Playlists with one card). Done when, in the end-to-end tests' phone and tablet projects, Playlists with one playlist and an empty Versions do not scroll (the page no taller than the window), with the player bar shown too, while a long page still ends clear of the tab bar and the player bar.
+
+### UI-52 The Friends page spends its first rows on a lone button and a pair of tabs
+
+**Priority:** low · **Kind:** layout, phones · **Found:** 2026-12-06
+
+**What is wrong.** On a phone the Friends page (the owner's) stacks three rows before its list: the title with its sentence, "Invite a friend" on a row of its own, then the Friends and Sent tabs on another, only as wide as their names. The button and the tabs each take a row of mostly empty space, and the list starts lower than it needs to.
+
+**Where.** `pages/friends.vue`: the header (`flex-wrap`, the button wrapping under the title block) and `UTabs` (`w-fit`).
+
+**Options.**
+- A) **As the owner's playlist page:** Invite beside the title, its icon alone on phones (its name from `sm`), the sentence under them; the tabs the whole width on phones, an equal share each, as the share pages' buttons.
+- B) **The tabs and Invite on one row:** the tabs on the left, the button on the right.
+- C) **Invite as a floating button** at the bottom right on phones.
+
+**Recommended.** A): the pattern the playlist page already has (the page's action beside its title), and tabs that fill their row instead of leaving most of it empty. Done when, at 390 px, no row holds a lone button, Invite sits on the title's row, the tabs span the row, and the list starts higher than now; checked in `responsive.spec.ts` (phone).
 
 ## Features (FEAT)
 
