@@ -1,7 +1,7 @@
 /**
  * End-to-end, touch screens: the phone and tablet layouts (Playwright projects `phone` and
  * `tablet`, see playwright.config.ts; the desktop project skips this file). No page scrolls
- * sideways, track covers keep their play overlay for the current track only, the tablet player bar
+ * sideways, nor at all when shorter than the screen, track covers keep their play overlay for the current track only, the tablet player bar
  * keeps a readable title and offers mute alone for the volume (the hardware buttons own it on a
  * touch screen), and on phones the lyrics sync editor keeps Stamp line pinned above the player
  * bar, keeps the screen on and vibrates.
@@ -327,6 +327,35 @@ test.describe('touch screens', () => {
       await page.locator('input[type="file"]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not audio') })
       await expect(page.getByTestId('upload-item').first()).toBeInViewport()
     }
+  })
+
+  test('pages shorter than the screen do not scroll, with the player bar too', async ({ page }) => {
+    const id = await signUpWithTrack(page)
+    await createPlaylist(page, { title: 'One card', trackIds: [id] })
+    /** How far the page scrolls (0: it fits the window). */
+    const overflow = () => page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)
+    /** Opens a section in the app (the player keeps playing), from the tab bar or the header. */
+    const open = async (name: RegExp, ready: Locator) => {
+      await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name }).filter({ visible: true }).first().click()
+      await expect(ready).toBeVisible()
+    }
+    const playlists = page.getByText('One card').first()
+    const versions = page.getByTestId('versions-empty')
+
+    // Playlists with one card, an empty Versions: nothing to scroll to.
+    await open(/^Playlists/, playlists)
+    expect(await overflow(), 'Playlists').toBeLessThanOrEqual(0)
+    await open(/^Versions/, versions)
+    expect(await overflow(), 'Versions').toBeLessThanOrEqual(0)
+
+    // The same with the player bar at the bottom.
+    await open(/^Library/, page.getByTestId('track-row'))
+    await page.getByTestId('track-title').tap()
+    await expect(page.getByTestId('player-bar')).toBeVisible()
+    await open(/^Playlists/, playlists)
+    expect(await overflow(), 'Playlists, player bar shown').toBeLessThanOrEqual(0)
+    await open(/^Versions/, versions)
+    expect(await overflow(), 'Versions, player bar shown').toBeLessThanOrEqual(0)
   })
 
   test('phone: the sections are tabs at the bottom, under the player; selecting and editing take the bottom', async ({ page }, testInfo) => {

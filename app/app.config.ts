@@ -15,5 +15,13 @@ export default defineAppConfig({
       secondary: 'spectral',
       neutral: 'night',
     },
+    // UMain's own minimum height (a screen less the header, in 100vh) ignores the room the
+    // layouts keep at the bottom for the phones' tab bar and the player bar: every page was that
+    // room taller than the screen, and pages with little in them scrolled to empty space. The
+    // layouts are already a column at least as tall as the screen, whose main part takes the rest
+    // (`min-h-dvh`, `flex-1`).
+    main: {
+      base: 'min-h-auto',
+    },
   },
 })
