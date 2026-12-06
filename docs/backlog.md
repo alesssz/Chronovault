@@ -61,20 +61,6 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **Recommended.** A): placeholders in the content's shape say what is coming and leave nothing to jump when it arrives, which a spinner does not; the loading screen covers the first visit, when there is no app yet to draw them. Done when, with the network slowed (DevTools, *Slow 4G*), no page is ever blank: the loading screen, then each page's placeholders, then its content in the same place; and an end-to-end test holds a page's request back (`page.route`) and sees the placeholders, then the content.
 
-### UI-51 Phones scroll pages that do not fill the screen
-
-**Priority:** medium · **Kind:** layout bug, phones and tablets · **Found:** 2026-12-06
-
-**What is wrong.** On a phone, and probably a tablet, a page that does not fill the screen still scrolls: Playlists or Versions with a few cards scroll down to empty space. A page should scroll only when its content needs it. The likely cause: `UMain` (Nuxt UI) has its own minimum height, `100vh` less the header (`min-h-[calc(100vh-var(--ui-header-height))]`), and the layout adds the room for the phones' tab bar and for the player bar under it (`app-bottom`, `has-player`, `main.css`): the page is always at least a screen plus that room. On phones `100vh` is also the tallest the viewport gets (the address bar hidden), taller than what shows while the bar is there.
-
-**Where.** `layouts/default.vue` (`app-bottom`, `UMain`), `layouts/listener.vue`, `layouts/public.vue`; `app/assets/css/main.css` (`.app-bottom`); Nuxt UI's `main` theme (`app.config.ts`).
-
-**Options.**
-- A) **No minimum height on `UMain`** (`ui.main.base` in `app.config.ts`): the layouts are already a column at least as tall as the screen (`min-h-dvh`) whose main part takes the rest (`flex-1`).
-- B) **A minimum height less the bottom bars** (`calc()` with `--tab-bar-space` and the player's height).
-
-**Recommended.** A), after checking the cause in DevTools' phone view (`document.scrollingElement.scrollHeight` against `innerHeight` on Playlists with one card). Done when, in the end-to-end tests' phone and tablet projects, Playlists with one playlist and an empty Versions do not scroll (the page no taller than the window), with the player bar shown too, while a long page still ends clear of the tab bar and the player bar.
-
 ### UI-52 The Friends page spends its first rows on a lone button and a pair of tabs
 
 **Priority:** low · **Kind:** layout, phones · **Found:** 2026-12-06
