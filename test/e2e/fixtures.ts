@@ -7,8 +7,7 @@
  * - a server-rendered page did not hydrate as rendered ("Hydration completed
  *   but contains mismatches", logged by Vue in production builds too): the
  *   browser's first pass differed from the server's HTML, so Vue redid that
- *   part of the page (a layout chosen by window width, for one: see
- *   useMountedMediaQuery).
+ *   part of the page (a layout chosen by window width, for one).
  * Neither shows anywhere a test would look, so the whole suite doubles as
  * their check. Specs import from here, not '@playwright/test'.
  *

@@ -10,17 +10,16 @@
  * - a playlist's page starts with its tracks, its details in a dialog, so the form does not push
  *   the tracks below the bottom edge;
  * - the share pages of a playlist and of a track keep Play, and the playlist its first track, in
- *   the first screen (a large cover would push them to the bottom edge); the playlist's, like the
- *   track's, has its player as a bar at the bottom (previous / next and full screen in it), its
- *   list in the top half and its now-playing panel ending above the bar;
+ *   the first screen (a large cover would push them to the bottom edge), the playlist's list in
+ *   the top half; no player bar until Play, then the app's at the window's bottom;
  * - the full-screen player (the share page's layout) of a track without lyrics shows its
  *   description beside the cover, and with neither a single centred column (not half a screen
  *   holding only "No lyrics"); its controls bar stays inside the window down to 1280×720 and
  *   1024×640;
- * - a shared track (TrackShowcase, the full-screen player's body too): the title, composers and
- *   album in a centred band over two columns; on the left a square cover as wide as the column
- *   and About under it; on the right the lyrics, exactly as tall, from the cover's top to About's
- *   end; the player bar at the bottom of the window, as wide as the content;
+ * - a shared track, the full-screen player's own view as its page: the title, composers and album
+ *   in a band over two columns, left-aligned as everywhere in the app; on the left a square cover as wide as the column and
+ *   About under it; on the right the lyrics, exactly as tall, from the cover's top to About's end;
+ *   a bar of controls at the bottom of the window, no player bar;
  * - Save is grey until something changed, then gold (a faded gold does not read as disabled);
  * - the mastering filter's "no filter" reads as a choice ("Any mastering", not "Mastering").
  */
@@ -183,22 +182,21 @@ test.describe('desktop layout', () => {
     expect(play.y + play.height).toBeLessThanOrEqual(height)
     const shared = (await page.getByTestId('shared-playlist-track').first().boundingBox())!
     expect(shared.y + shared.height).toBeLessThanOrEqual(height)
-    // The playlist's page as the track's: the player a bar at the window's bottom, with previous /
-    // next and full screen (the view shows the track playing, which this page does not); the list
-    // in the top half under a compact header (a large cover would push it to the bottom edge); the
-    // now-playing panel ending above the bar.
-    const playlistBar = page.getByTestId('shared-bar')
+    // The list in the top half under a compact header (a large cover would push it to the bottom
+    // edge). No player bar until something plays; then the app's, at the window's bottom, with
+    // full screen (the view shows the track playing large, with its lyrics).
+    expect(shared.y).toBeLessThan(height / 2)
+    const playlistBar = page.getByTestId('player-bar')
+    await expect(playlistBar).toHaveCount(0)
+    await page.getByTestId('shared-play').click()
     const barBox = (await playlistBar.boundingBox())!
     expect(Math.round(barBox.y + barBox.height)).toBe(height)
-    for (const control of ['shared-previous', 'shared-next', 'shared-expand']) await expect(playlistBar.getByTestId(control)).toBeVisible()
-    expect(shared.y).toBeLessThan(height / 2)
-    const nowPlaying = (await page.getByTestId('shared-now-playing').boundingBox())!
-    expect(nowPlaying.y + nowPlaying.height).toBeLessThanOrEqual(barBox.y)
+    await expect(playlistBar.getByTestId('player-expand')).toBeVisible()
     await page.goto(`/t/${ids[TRACKS[0]!]}`)
     await waitForHydration(page)
-    // The track's page: Play inside the first screen, in the player bar at the window's bottom.
-    const trackControls = (await page.getByTestId('shared-play').boundingBox())!
-    expect(trackControls.y + trackControls.height).toBeLessThanOrEqual(height)
+    // The track's page: Play, in its bar of controls, inside the first screen.
+    const trackPlay = (await page.getByTestId('shared-expanded-bar').getByTestId('player-toggle').boundingBox())!
+    expect(trackPlay.y + trackPlay.height).toBeLessThanOrEqual(height)
 
     // --- Full-screen player without lyrics ---
     await page.goto('/')
@@ -234,7 +232,7 @@ test.describe('desktop layout', () => {
     }
   })
 
-  test('a shared track: a centred band, the cover and About on the left, the lyrics as tall beside them, a bottom bar', async ({ page, browser }) => {
+  test('a shared track: the full-screen view\'s showcase, the cover and About on the left, the lyrics as tall beside them, a bar of controls', async ({ page, browser }) => {
     await signUp(page)
     const id = await createTrack(page, 'Desk aria')
     // Unlisted, with long lyrics and a description.
@@ -243,18 +241,20 @@ test.describe('desktop layout', () => {
     const context = await browser.newContext()
     const visitor = await context.newPage()
     // Laptop and desktop windows, including a short 1505×738 one, where a cover bound to the window's
-    // height would shrink to a thumbnail and push Play under the edge.
+    // height would shrink to a thumbnail.
     for (const [width, height] of [[1440, 900], [1505, 738], [1920, 1080]] as const) {
       await visitor.setViewportSize({ width, height })
       await visitor.goto(`/t/${id}`)
       await waitForHydration(visitor)
-      await visitor.getByTestId('shared-play').click()
-      await expect(visitor.getByTestId('shared-play')).toHaveAttribute('aria-label', 'Pause')
+      // The page is the player: no player bar, its own bar of controls; Play there starts the track.
+      const bar = visitor.getByTestId('shared-expanded-bar')
+      await bar.getByTestId('player-toggle').click()
+      await expect(bar.getByTestId('player-toggle')).toHaveAccessibleName('Pause')
+      await expect(visitor.getByTestId('player-bar')).toHaveCount(0)
       /** Where everything is, in the window. */
       const measure = () => visitor.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
         return {
-          track: rect('[data-testid="shared-track"]'),
           cover: document.querySelector('[data-testid="shared-track"] img')!.getBoundingClientRect(),
           // The title's band (a draft's badge and the byline in it).
           title: document.querySelector('[data-testid="shared-title"]')!.parentElement!.getBoundingClientRect(),
@@ -263,20 +263,19 @@ test.describe('desktop layout', () => {
           byline: document.querySelector('[data-testid="shared-title"]')!.nextElementSibling!.getBoundingClientRect(),
           about: rect('[data-testid="shared-description"]'),
           panel: rect('[data-testid="shared-lyrics"]'),
-          bar: rect('[data-testid="shared-bar"]'),
-          play: rect('[data-testid="shared-play"]'),
+          bar: rect('[data-testid="shared-expanded-bar"]'),
           rem: Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
         }
       })
       const box = await measure()
       const at = `${width}×${height}`
-      // The title's band over both columns, centred.
+      // The title's band over both columns, left-aligned (with the cover's edge), as everywhere in the app.
       expect(box.title.bottom, `${at}: the band over the cover`).toBeLessThan(box.cover.top)
       expect(box.title.bottom, `${at}: the band over the lyrics`).toBeLessThan(box.panel.top)
-      expect(Math.abs((box.title.left + box.title.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the band centred`).toBeLessThan(1)
-      // Two lines: the title, then the byline under it, centred (on the title's line it reads as data).
+      expect(Math.abs(box.heading.left - box.cover.left), `${at}: the title on the left`).toBeLessThan(1)
+      // Two lines: the title, then the byline under it, on the left too (on the title's line it reads as data).
       expect(box.byline.top, `${at}: the byline under the title`).toBeGreaterThanOrEqual(box.heading.bottom - 1)
-      expect(Math.abs((box.byline.left + box.byline.right) / 2 - (box.track.left + box.track.right) / 2), `${at}: the byline centred`).toBeLessThan(1)
+      expect(Math.abs(box.byline.left - box.cover.left), `${at}: the byline on the left`).toBeLessThan(1)
       // Left: a square cover as wide as the column (at least 25rem, not bound to the window's
       // height, which makes it a thumbnail on short windows), then About.
       expect(Math.abs(box.cover.width - box.cover.height), at).toBeLessThan(1)
@@ -285,11 +284,11 @@ test.describe('desktop layout', () => {
       // Right: the lyrics panel exactly as tall as the left column, from the cover's top to About's end.
       expect(Math.abs(box.cover.top - box.panel.top), `${at}: cover and panel start together`).toBeLessThan(1)
       expect(Math.abs(box.about.bottom - box.panel.bottom), `${at}: About and panel end together`).toBeLessThan(1)
-      // The player bar at the bottom of the window: play under the cover's left edge.
+      // The bar of controls at the bottom of the window; the showcase, scrolled to its end, clears it.
       expect(Math.abs(box.bar.bottom - height), at).toBeLessThan(1)
-      expect(Math.abs(box.play.left - box.cover.left), `${at}: play under the cover's edge`).toBeLessThan(1)
-      // Scrolled to the end, About and the panel's end clear the bar.
-      await visitor.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await visitor.evaluate(() => {
+        document.querySelector('[data-testid="shared-track"]')!.parentElement!.scrollTop = 1e6
+      })
       await expect.poll(async () => (await measure()).panel.bottom, { message: `${at}: the end above the bar` }).toBeLessThanOrEqual(box.bar.top)
     }
     // No cover of its own: the Chronovault artwork it shows opens full screen all the same

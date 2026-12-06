@@ -2,13 +2,14 @@
 import { FALLBACK_COVER } from '~~/shared/brand'
 
 /**
- * A track laid out for listening: the share page's body (pages/t/[id].vue)
- * and the full-screen player's from `md` (PlayerExpanded). One component, so
- * the same track never looks one way in the library's full-screen view and
- * another on its link.
+ * A track laid out for listening: the full-screen player's body from `md`
+ * (PlayerExpanded), for the owner's library and for a share page's visitors
+ * alike, so the same track looks the same in both. (Phones have the view's
+ * own layout: the narrow arrangement below is the grid's base, not shown.)
  *
  * From `md`:
- *   - a band on top, centred, in two lines: the title with "WIP" beside it
+ *   - a band on top, left-aligned like every title in the app, in two lines:
+ *     the title with "WIP" beside it
  *     for a draft, then a quieter byline, composers · album · year · genre
  *     (each cut with an ellipsis, whole in its tooltip);
  *   - two columns under it, 2 : 3. Left: the cover, a square as wide as the
@@ -17,20 +18,15 @@ import { FALLBACK_COVER } from '~~/shared/brand'
  *     end (sized out of the row with `contain: size`, so long lyrics never make
  *     it taller: they scroll inside). Without lyrics, the description takes
  *     their place, as tall; with neither, one narrower centred column.
- * Below `md` one column in reading order: cover, title, the `player` slot
- * (the share page's in-page player and Download), lyrics, About. The left
- * section is `contents` there, so its children are the grid's and `order`
- * sets it.
+ * Below `md` one column in reading order: cover, title, lyrics, About. The
+ * left section is `contents` there, so its children are the grid's and
+ * `order` sets it.
  *
  * The cover is a button that opens it full screen (CoverViewer), the
  * Chronovault artwork too for a track without one.
  *
- * What changes between the two places comes in through slots: `lyrics` (the
- * share page's ShareLyrics, which reads the player's position itself so the
- * page does not render again every frame; the full-screen view's LyricsView)
- * and `player`. `testid` prefixes the marks the tests look for: `shared` on the
- * share page, `player` in the full-screen view, so both can be on screen at
- * once without the same mark twice.
+ * The lyrics come in through the `lyrics` slot (the full-screen view's
+ * LyricsView); `testid` prefixes the marks the tests look for.
  */
 const props = defineProps<{
   /** The track's title. */
@@ -47,15 +43,13 @@ const props = defineProps<{
   description: string | null
   /** The track has lyrics: the `lyrics` slot fills the right panel. */
   hasLyrics: boolean
-  /** Prefix of the test marks: `shared` (share page) or `player` (full-screen view). */
-  testid: 'shared' | 'player'
+  /** Prefix of the test marks (`player`, the full-screen view's). */
+  testid: string
 }>()
 
-const slots = defineSlots<{
+defineSlots<{
   /** The lyrics, in the panel. */
   lyrics?: () => unknown
-  /** Below `md`, between the title and the lyrics: an in-page player. */
-  player?: () => unknown
 }>()
 
 /** Two columns from `md`: the lyrics, or else the description, beside the cover. */
@@ -72,13 +66,12 @@ const coverOpen = ref(false)
   >
     <!--
       The title's block. Below `md`: a draft's "Work in progress" badge, the title, composers, then
-      album · year · genre, under the cover. From `md` the band over both columns, centred, in two
-      lines: the title with a draft's "WIP" beside it, then a quieter byline, composers · album ·
+      album · year · genre, under the cover. From `md` the band over both columns, in two lines: the title with a draft's "WIP" beside it, then a quieter byline, composers · album ·
       year · genre. (On one line with the byline, the title would read as one more piece of data.)
       `col-span-full`, not `col-span-2`: over a single column, a span of two adds an empty
       implicit column and pushes the column 30px off centre.
     -->
-    <div class="order-2 min-w-0 md:order-first md:col-span-full md:flex md:flex-wrap md:items-center md:justify-center md:gap-x-3 md:gap-y-1">
+    <div class="order-2 min-w-0 md:order-first md:col-span-full md:flex md:flex-wrap md:items-center md:gap-x-3 md:gap-y-1">
       <!-- A draft is one version among others: friends know it is not the final cut -->
       <UBadge
         v-if="draft"
@@ -102,11 +95,11 @@ const coverOpen = ref(false)
       </h1>
       <!--
         Composers and album · year · genre: two lines below `md`; in the band one byline of its own
-        under the title (`basis-full` starts the new line), centred, each part cut with an ellipsis.
+        under the title (`basis-full` starts the new line), each part cut with an ellipsis.
       -->
       <div
         v-if="composers || meta"
-        class="min-w-0 md:order-3 md:flex md:basis-full md:items-baseline md:justify-center md:gap-2"
+        class="min-w-0 md:order-3 md:flex md:basis-full md:items-baseline md:gap-2"
       >
         <p
           v-if="composers"
@@ -132,15 +125,11 @@ const coverOpen = ref(false)
 
     <!-- Left (from `md`): cover, About -->
     <section class="max-md:contents md:flex md:min-w-0 md:flex-col md:gap-4">
-      <!--
-        The cover. Below `md` it shrinks with the screen's height, so the share page's play button
-        is in the first screen even on a short phone (375×667) with the browser's bars (26rem:
-        header, title lines, the waveform and the row of controls under it).
-      -->
+      <!-- The cover, as wide as its column -->
       <button
         type="button"
         aria-label="Open the cover full screen"
-        class="order-1 mx-auto block w-full max-w-[max(10rem,min(24rem,calc(100dvh-26rem)))] cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:mx-0 md:max-w-none"
+        class="order-1 block w-full cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         :data-testid="`${testid}-cover`"
         @click="coverOpen = true"
       >
@@ -173,14 +162,6 @@ const coverOpen = ref(false)
         </p>
       </div>
     </section>
-
-    <!-- Below `md`: the page's own player (the share page's), between the title and the lyrics -->
-    <div
-      v-if="slots.player"
-      class="order-3 flex flex-col gap-6 md:hidden"
-    >
-      <slot name="player" />
-    </div>
 
     <!--
       The lyrics. From `md` the right column, as tall as the left one (cover and About): sized out

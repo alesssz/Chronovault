@@ -3,8 +3,8 @@
  * - the Sync tab's markers carry their line on a chip as wide as the text, cut before the next
  *   marker (inside the marker's 2px region a label shrinks to its number, and the rest of the line
  *   spills white onto the light theme's pale waveform);
- * - a shared track's lyrics read as text before Play, and the lines still to come stay readable
- *   while it plays (not pale grey on near-white).
+ * - a shared track's lyrics, on its page (the full-screen view's own layout), read as text before
+ *   Play, and the lines still to come stay readable while it plays (not pale grey on near-white).
  * Contrast is measured on the colours the browser resolves, the line over the backgrounds under it.
  */
 import { expect, test, type Locator, type Page } from './fixtures'
@@ -117,7 +117,8 @@ test.describe('lyrics readability', () => {
     await useLightTheme(share)
     await share.goto(`/t/${id}`)
     await waitForHydration(share)
-    const lines = share.getByTestId('lyrics-synced').getByRole('button')
+    // The page is the full-screen view's own layout: the lyrics in the panel beside the cover.
+    const lines = share.getByTestId('shared-lyrics').getByTestId('lyrics-synced').getByRole('button')
     await expect(lines).toHaveCount(3)
 
     // Before Play: every line reads as text, none dimmed below 4.5:1.
@@ -126,7 +127,7 @@ test.describe('lyrics readability', () => {
     }
 
     // Playing: the first line sung, the two to come still readable (large text).
-    await share.getByTestId('shared-play').click()
+    await share.getByTestId('shared-expanded-bar').getByTestId('player-toggle').click()
     await expect(lines.first()).toHaveAttribute('aria-current', 'true')
     for (const line of (await lines.all()).slice(1)) {
       const { ratio, large } = await contrastOf(line)

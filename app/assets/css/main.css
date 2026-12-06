@@ -239,11 +239,3 @@ html {
   --above-player: calc(var(--player-bar-height) + 3px + var(--tab-bar-space) + var(--bottom-safe-area));
   padding-bottom: calc(var(--player-bar-height) + var(--tab-bar-space) + var(--bottom-safe-area));
 }
-
-/*
- * The same for the share pages' mini player (ShareMiniPlayer: a 4rem row
- * plus its progress line), while it is shown.
- */
-.has-mini-player {
-  padding-bottom: calc(4rem + 2px + env(safe-area-inset-bottom));
-}

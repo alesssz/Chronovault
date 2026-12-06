@@ -49,6 +49,9 @@ test.describe('draft versions', () => {
     // Introduced as versions to choose from, not as a playlist.
     await expect(friend.getByText(/^Versions · 2 versions/)).toBeVisible()
     await expect(friend.getByTestId('shared-versions-hint')).toBeVisible()
+    // Versions are for comparing: Play all, no Shuffle.
+    await expect(friend.getByTestId('shared-play')).toBeVisible()
+    await expect(friend.getByTestId('shared-shuffle')).toHaveCount(0)
 
     // --- The group is kept apart from the playlists ---
     await page.getByRole('link', { name: 'Playlists' }).click()
