@@ -158,7 +158,7 @@ Uploaded audio goes to the local Supabase Storage (bucket `audio`), not to R2: l
 | Stop everything | `pnpm stop` (or `make stop`): removes the Docker-mode app container and stops Supabase. **Data is kept** |
 | Start again | `pnpm local`: it starts Supabase when it is not running, and writes `.env` again |
 | After a restart of the computer | Open Docker Desktop, wait until it runs, then `pnpm local` |
-| Free the memory of Docker | `pnpm stop`, then quit Docker Desktop |
+| Free the memory of Docker | Quit Docker Desktop. Opening it again does not start Chronovault: `pnpm local` does |
 
 Accounts, tracks, playlists and files live in Docker volumes: they survive `pnpm stop`, quitting Docker Desktop and restarting the computer. Only 0.8 deletes them.
 
