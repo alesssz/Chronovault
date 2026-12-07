@@ -50,6 +50,15 @@ peerDependencyRules:
   allowedVersions:
     '@vercel/analytics>vue-router': '5'
 
+# Versions forced on a dependency's own dependency, for a security fix its range
+# does not reach.
+# - tar 7 has some twenty advisories (extraction escapes, denial of service), fixed in
+#   tar 8 only, which @mapbox/node-pre-gyp 2.0.3 (under Nitro's @vercel/nft) does
+#   not allow yet. It loads tar only to download and pack native binaries, which
+#   nothing here does: nft calls its path lookups alone. Remove this once it depends on tar 8.
+overrides:
+  '@mapbox/node-pre-gyp>tar': ^8.0.2
+
 # Advisories `pnpm audit` (and the weekly audit workflow) leave out: each one
 # has no fixed version within reach and cannot be exploited here. None of
 # these packages reaches the production build (.output). Check each removal
@@ -68,3 +77,18 @@ auditConfig:
     # build and test tools, use 5 and 10 with the project's own patterns,
     # never one from a user. Remove once they move to 11.0.1.
     - GHSA-g3hv-75wg-m249
+    # glob up to 14.0.5, absolute ignore patterns skipped when the root path has
+    # braces (moderate). The same glob 11 and 13: their ignore patterns are the
+    # tools' own and relative (**/node_modules/**).
+    # Remove once workbox-build and js-beautify move to 14.0.6 or later.
+    - GHSA-c6wh-w8c3-cv3g
+    # glob 13.0.5 to 14.0.5, denial of service through a crafted ignore pattern
+    # (moderate). Only js-beautify's command line calls glob 13, with fixed
+    # patterns, and nothing here runs it. Remove once it moves to 14.0.6 or later.
+    - GHSA-qxr8-q827-836c
+    # minimatch 7.4 to 11.0.7, escape() output matching more or less than the
+    # text (moderate). Of the packages on minimatch 10 (glob, editorconfig,
+    # readdir-glob), only editorconfig calls it, on a folder's path, under
+    # js-beautify's command line, which nothing here runs.
+    # Remove once they move to 11.0.8 or later.
+    - GHSA-c859-jr93-m5j4
