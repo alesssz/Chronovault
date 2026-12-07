@@ -133,6 +133,27 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **Recommended.** A) with Gmail's SMTP on a dedicated account: free, no domain, and the only option that keeps an address proven. Its settings (Authentication → Emails → SMTP Settings): `smtp.gmail.com`, port 465, the full address as both user and sender (Gmail rewrites any other sender), the app password, sender name Chronovault; the account needs 2-Step Verification for app passwords to be offered. **The account is half made:** on 2026-12-03 Google created it under a temporary `@id.gle` identifier (its credentials are in the owner's password manager) but refused the phone number for the rest ("used too many times"), a block that usually lifts in a day or two. Around 2026-12-05, signing in with that identifier: create the Gmail address, turn on 2-Step Verification (an authenticator app or a passkey can stand in for the phone), then make the app password. Failing that, the iCloud alias, or for a while the owner's own Gmail with an app password (friends see the owner's address, and the password opens a personal mailbox), swapped later in the SMTP settings alone. The code does not wait for it: locally every email lands in Mailpit, and only switching **Confirm email** on in production needs the server. With a domain later (FEAT-9 B), Resend replaces it. The hook still refuses an email sign-up without a working code, so the form makes no accounts that no invitation reached ([DATA-2](#data-2-accounts-that-no-invitation-reached-are-kept-forever)). Done when, in the e2e tests, a friend creates an account from an invitation with an email and a password, confirms it from the email in Mailpit, lands on Shared with me waiting for approval, and once approved signs out and back in with the password; "Forgot password?" reaches them; pgTAP shows the hook refusing an email sign-up with no code, a spent one or an expired one, and letting Google's through as before.
 
+### FEAT-11 A friend cannot pass on the link of what was sent to them
+
+**Priority:** medium · **Kind:** sharing, missing feature · **Found:** 2026-12-07
+
+**What is wrong.** What an owner sends a friend opens on its share page, `/t/<id>` or `/p/<id>` ([7.20](07-data-flows.md#720-friends-and-invitations)). When it is unlisted or public, that address works for anyone, without an account ([7.14](07-data-flows.md#714-sharing)), but the friend has no button to share it, as the owner does: they copy it from the browser's address bar, which the installed app does not show. A track inside a playlist has no address of its own there, so its link cannot be had at all, even when the track is unlisted.
+
+**Where.**
+- **A migration:** each item says whether the friend may share it: not private, and sent to them (a playlist's tracks: each one not private itself, the playlist sent to them). In `get_shared_track`, `get_shared_playlist`, `get_shared_playlist_tracks` and `get_shared_with_me`; pgTAP tests ([friend_items.test.sql](../supabase/tests/database/friend_items.test.sql)).
+  - The visibility the pages get today cannot decide it: [toSharedTrack](../server/mappers/track.ts) and [toSharedPlaylist](../server/mappers/playlist.ts) give `unlisted` for anything not public, a private item sent to a friend included, whose link would not open for anyone else.
+  - A yes or no, true for the friend only: a visitor with a playlist's link still does not learn which of its tracks are private.
+- **Shared with me** ([shared.vue](../app/pages/shared.vue)): each row.
+- **The share pages:** the track's ([PlayerView.vue](../app/components/player/PlayerView.vue), its `shared` mode), the playlist's or group's header, and each row of its list ([p/[id].vue](../app/pages/p/%5Bid%5D.vue)).
+- **The button:** the owner's own, "Share link" on phones and "Copy share link" elsewhere ([useShareLink.ts](../app/composables/useShareLink.ts)).
+- **Docs:** 01, 7.14, 7.20, 8.1.
+
+**Options.**
+- A) **The button on everything the friend may share:** tracks, playlists, groups of versions, and the single tracks inside a playlist or group.
+- B) **On whole items only:** nothing on a playlist's rows, so `get_shared_playlist_tracks` stays as it is, but one track of a playlist cannot be passed on.
+
+**Recommended.** A): the friend shares as the owner would. It opens nothing new: the link already works for whoever has it, and **Unsend** does not close it, as now (making the item private does, unless a playlist that is not private still holds the track). Done when, in the e2e tests, a friend copies the link of an unlisted track, of an unlisted playlist and of an unlisted track inside a playlist (a private playlist included), and each opens in a browser with no account; a private track or playlist sent to them, and a private track inside an unlisted playlist, show no button; nor does a visitor without an account see one.
+
 ## Database (DATA)
 
 ### DATA-1 Plays are kept forever, though the statistics read 30 days
