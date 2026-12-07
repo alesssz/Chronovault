@@ -4,6 +4,7 @@
  */
 import { execSync, spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { projectId } from './local-storage.mjs'
 
 /**
  * Runs a command and returns its stdout, or null when it fails or takes longer
@@ -73,15 +74,34 @@ export function supabaseStatus() {
   }
 }
 
+/**
+ * Keeps the Supabase containers from coming back by themselves when Docker Desktop opens.
+ * The CLI creates them with `unless-stopped` and has no setting for it, so this runs after
+ * everything that creates one. All of them or none: with only the database back up,
+ * `supabase start` takes the stack for running and leaves the rest stopped.
+ */
+export function disableSupabaseAutoRestart() {
+  const ids = tryRun(`docker ps --all --quiet --filter label=com.supabase.cli.project=${projectId()}`)
+  if (ids?.trim()) tryRun(`docker update --restart=no ${ids.trim().split(/\s+/).join(' ')}`)
+}
+
+/** Runs `supabase start`; resolves with its exit code. */
+export async function startSupabase() {
+  const code = await runInherited('pnpm exec supabase start')
+  disableSupabaseAutoRestart()
+  return code
+}
+
 /** Starts the local Supabase stack unless it is already running; returns its status. */
 export async function ensureSupabase() {
   let status = supabaseStatus()
   if (status) {
     console.log('✔ Supabase is already running')
+    disableSupabaseAutoRestart()
     return status
   }
   console.log('▸ Starting Supabase (the first run downloads the Docker images)…')
-  const code = await runInherited('pnpm exec supabase start')
+  const code = await startSupabase()
   status = supabaseStatus()
   if (code !== 0 || !status) throw new Error('Supabase could not be started (see the output above).')
   return status

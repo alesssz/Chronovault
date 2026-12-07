@@ -17,10 +17,12 @@
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import {
+  disableSupabaseAutoRestart,
   ensureDocker,
   localAudioStorageEnv,
   publishableKey,
   runInherited,
+  startSupabase,
   supabaseStatus,
   tryRun,
   writeEnvFile,
@@ -62,7 +64,9 @@ async function database() {
   console.log(`The local database (${counts(id)}) is rebuilt from the migrations and the seed.`)
   console.log('The uploaded files stay on disk, unreachable: `pnpm storage:clean` deletes them.')
   if (!(await confirm('Reset the local database? [y/N] '))) return 0
-  return runInherited('pnpm exec supabase db reset')
+  const code = await runInherited('pnpm exec supabase db reset')
+  disableSupabaseAutoRestart()
+  return code
 }
 
 /** `pnpm storage:clean`: deletes the files no object row points to. */
@@ -95,7 +99,7 @@ async function all() {
   let code = await runInherited('pnpm exec supabase stop --no-backup')
   if (code !== 0) return code
   console.log('▸ Starting Supabase afresh: migrations and seed…')
-  code = await runInherited('pnpm exec supabase start')
+  code = await startSupabase()
   const status = supabaseStatus()
   if (code !== 0 || !status) throw new Error('Supabase could not be started (see the output above).')
   // The keys come from supabase/config.toml and stay the same; written again all the same, as `pnpm local` does.

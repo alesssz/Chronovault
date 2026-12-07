@@ -13,6 +13,7 @@
  *   pnpm docker   piece 1 in Docker, piece 2 built for production in a container
  *                 (to try the build, http://localhost:8180; no hot reload)
  *   pnpm stop     stops the app container and Supabase (data is kept)
+ *   pnpm db:start piece 1 alone
  *
  * The same commands are available as `make local`, `make docker`, `make stop`.
  */
@@ -25,6 +26,7 @@ import {
   localAudioStorageEnv,
   publishableKey,
   runInherited,
+  startSupabase,
   waitForUrl,
   writeEnvFile,
 } from './lib/local-stack.mjs'
@@ -119,12 +121,18 @@ async function stop() {
   return runInherited('pnpm exec supabase stop')
 }
 
+/** `pnpm db:start`: piece 1 alone; run again, it prints the addresses and keys. */
+async function supabase() {
+  await ensureDocker()
+  return startSupabase()
+}
+
 // Dispatch on the first argument (`node scripts/stack.mjs local`).
-const commands = { local, docker, stop }
+const commands = { local, docker, stop, supabase }
 const command = commands[process.argv[2]]
 
 if (!command) {
-  console.error('Usage: node scripts/stack.mjs <local|docker|stop>')
+  console.error('Usage: node scripts/stack.mjs <local|docker|stop|supabase>')
   process.exit(1)
 }
 

@@ -23,4 +23,3 @@ services:
     extra_hosts:
       # Lets the server reach Supabase on the host through host.docker.internal.
       - "host.docker.internal:host-gateway"
-    restart: unless-stopped
