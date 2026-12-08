@@ -14,7 +14,7 @@ const luca: Person = { name: 'Luca', tagline: null, bio: null, pictureUrl: null 
 function item(overrides: Partial<SharedWithMeItem> = {}): SharedWithMeItem {
   return {
     id: 'i1', kind: 'track', itemId: 't1', title: 'Song', composers: 'Anna', durationSeconds: 185,
-    trackCount: null, coverUrl: null, sentAt: '2026-12-03T10:00:00Z', from: anna, ...overrides,
+    trackCount: null, coverUrl: null, canShare: false, sentAt: '2026-12-03T10:00:00Z', from: anna, ...overrides,
   }
 }
 

@@ -167,6 +167,8 @@ export interface SharedPlaylist {
   description: string | null
   /** Never 'private': a private playlist answers like a missing one. */
   visibility: Exclude<TrackVisibility, 'private'>
+  /** The friend reading it may pass on its link: sent to them, and not private. */
+  canShare: boolean
   /** Signed Storage URLs (6 h): visitors cannot use the owner-only /api/covers. */
   coverUrl: string | null
   /** Signed cover URLs of the first tracks that have one, for the automatic mosaic. */
@@ -175,6 +177,9 @@ export interface SharedPlaylist {
   durationSeconds: number
   /** When it last changed (ISO 8601). */
   updatedAt: string
-  /** In playlist order. A track's own visibility is never sent: through the playlist, every track is shared alike. */
+  /**
+   * In playlist order. A track's own visibility is never sent: through the playlist, every track
+   * is shared alike. Only a friend the playlist was sent to learns which are private, by `canShare`.
+   */
   tracks: SharedTrackContent[]
 }

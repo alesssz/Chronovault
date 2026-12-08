@@ -190,6 +190,8 @@ export interface SharedTrackContent {
   durationSeconds: number | null
   /** Drafts are shown to visitors as "Work in progress". */
   status: TrackStatus
+  /** The friend reading it may pass on its own link (/t/:id): sent to them, alone or in the playlist, and not private. */
+  canShare: boolean
   /** Signed Storage URL (6 h) of the cover: visitors have no session for /api/covers. */
   coverUrl: string | null
   /** When it last changed (ISO 8601). */

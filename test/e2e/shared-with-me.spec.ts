@@ -5,10 +5,13 @@
  * opens the private track on its share page (no Download), Back to Shared with me, and votes on
  * the group; the Friends page counts what Marco was sent, and its Sent tab lists each item with
  * its friends; "Sent to them" lists them, Unsend takes the playlist back, and its page answers 404
- * to the friend again.
+ * to the friend again. And the links a friend may pass on: an unlisted track, playlist and group,
+ * and an unlisted track of a playlist sent, private or not, copied from Shared with me and the
+ * share pages, open for a visitor without an account; a private item or track has no button, nor
+ * has the visitor.
  */
-import { expect, test } from './fixtures'
-import { createPlaylist, createTrack, inviteFriend, joinedFriend, listTracks, signUp, waitForHydration } from './helpers'
+import { expect, test, type Page } from './fixtures'
+import { createPlaylist, createTrack, inviteFriend, joinedFriend, listTracks, signUp, updateTrack, waitForHydration } from './helpers'
 import type { Friend } from '../../shared/types/friend'
 
 test('a friend gets what was sent, private or not, until it is taken back', async ({ page, browser }) => {
@@ -94,4 +97,79 @@ test('a friend gets what was sent, private or not, until it is taken back', asyn
   expect(response!.status()).toBe(404)
   await friend.goto('/shared')
   await expect(friend.getByTestId('shared-item')).toHaveCount(2)
+})
+
+test('a friend passes on the links of what they were sent, where they work for anyone', async ({ page, browser }) => {
+  test.setTimeout(150_000)
+  await signUp(page)
+  const open = await createTrack(page, 'Open song')
+  await updateTrack(page, open, { visibility: 'unlisted' })
+  const secret = await createTrack(page, 'Secret song')
+  const trackIds = [open, secret]
+  const openList = await createPlaylist(page, { title: 'Open list', visibility: 'unlisted', trackIds })
+  const secretList = await createPlaylist(page, { title: 'Secret list', trackIds })
+  const group = await createPlaylist(page, { title: 'Open takes', visibility: 'unlisted', trackIds, purpose: 'versions' })
+  const friend = await joinedFriend(page, browser, 'Marco')
+  const [marco] = await (await page.request.get('/api/friends')).json() as Friend[]
+  for (const item of [{ trackId: open }, { trackId: secret }, { playlistId: openList }, { playlistId: secretList }, { playlistId: group }]) {
+    expect((await page.request.post('/api/friends/items', { data: { friendIds: [marco!.id], ...item } })).status()).toBe(201)
+  }
+
+  await friend.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  /** Every share button of the friend's page, and the one of that name. */
+  const buttons = (on: Page = friend) => on.getByTestId('friend-share')
+  const button = (name: string) => friend.getByRole('button', { name, exact: true })
+  /** Presses it, and waits for the link of that page on the clipboard (emptied first: many copy the same one). */
+  async function expectCopies(name: string, path: string) {
+    await friend.evaluate(() => navigator.clipboard.writeText(''))
+    await button(name).click()
+    await expect.poll(() => friend.evaluate(() => navigator.clipboard.readText())).toBe(new URL(path, friend.url()).href)
+  }
+
+  // --- Shared with me: the three that are not private ---
+  await friend.goto('/shared')
+  await expect(friend.getByTestId('shared-item')).toHaveCount(5)
+  await expect(buttons()).toHaveCount(3)
+  await expectCopies('Copy share link of Open song', `/t/${open}`)
+  await expectCopies('Copy share link of Open list', `/p/${openList}`)
+  await expectCopies('Copy share link of Open takes', `/p/${group}`)
+  // The button is beside the row's link, not part of it.
+  await expect(friend).toHaveURL(/\/shared$/)
+
+  // --- A track's page ---
+  await friend.goto(`/t/${open}`)
+  await expectCopies('Copy share link', `/t/${open}`)
+  await friend.goto(`/t/${secret}`)
+  await expect(friend.getByTestId('player-toggle')).toBeVisible()
+  await expect(buttons()).toHaveCount(0)
+
+  // --- A playlist's page: the whole of it, and its unlisted track ---
+  await friend.goto(`/p/${openList}`)
+  await waitForHydration(friend)
+  await expect(buttons()).toHaveCount(2)
+  await expectCopies('Copy share link', `/p/${openList}`)
+  await expectCopies('Copy share link of Open song', `/t/${open}`)
+  // A private playlist: its unlisted track alone.
+  await friend.goto(`/p/${secretList}`)
+  await waitForHydration(friend)
+  await expect(buttons()).toHaveCount(1)
+  await expectCopies('Copy share link of Open song', `/t/${open}`)
+  // A group of versions: the whole of it, its rows having the hearts.
+  await friend.goto(`/p/${group}`)
+  await waitForHydration(friend)
+  await expect(friend.getByTestId('version-pick')).toHaveCount(2)
+  await expect(buttons()).toHaveCount(1)
+  await expectCopies('Copy share link', `/p/${group}`)
+
+  // --- Whoever gets the links, without an account: they open, with nothing to share them by ---
+  const visitor = await (await browser.newContext()).newPage()
+  await visitor.goto(`/t/${open}`)
+  await expect(visitor.getByTestId('player-toggle')).toBeVisible()
+  await expect(buttons(visitor)).toHaveCount(0)
+  for (const id of [openList, group]) {
+    await visitor.goto(`/p/${id}`)
+    await waitForHydration(visitor)
+    await expect(visitor.getByTestId('shared-playlist-track')).toHaveCount(2)
+    await expect(buttons(visitor)).toHaveCount(0)
+  }
 })

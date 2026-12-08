@@ -73,7 +73,7 @@ Each answers `404` for another owner's friend.
 | `GET` | `/api/me` | `Account { role, name, tagline, bio, pictureUrl, ownPicture, memberSince, friendships }`: `owner` or `listener`; the account's card as friends see it (`pictureUrl` an uploaded picture's public address, a Google account's own picture, or null for the app's default picture; `ownPicture` true for an uploaded one) and when it was made; for a listener, each owner who invited them: the owner's name for them, whether they approved, and the owner (`Person { name, tagline, bio, pictureUrl }`) |
 | `PATCH` | `/api/me` | Owner only. Body `{ name?, tagline?, bio?, picturePath? }` (`profileUpdateSchema`, at least one): the name friends see (1–60, trimmed), the tagline (up to 80, one line) and the bio (up to 1000), each emptied to none, and an uploaded picture's path (`<own id>/<uuid>.webp` in the `avatars` bucket, uploaded by the browser first; `null` removes it). The picture replaced is deleted. → `Account`; `400` an invalid text or a picture that is not the owner's |
 | `GET` | `/api/me/library` | Owner only. `LibrarySummary { tracks, playlists, groups, friends, latest }`: counts, and the last 3 tracks uploaded (`TrackSummary[]`), for the profile |
-| `GET` | `/api/shared-with-me` | Any session. `SharedWithMeItem[]`: what owners sent the signed-in account, newest first (`kind` track, playlist or versions, `itemId` for `/t/` or `/p/`, title, a track's composers and length, a playlist's size, a signed cover, `from`: the owner's `Person`); empty for an owner or an account no owner approved |
+| `GET` | `/api/shared-with-me` | Any session. `SharedWithMeItem[]`: what owners sent the signed-in account, newest first (`kind` track, playlist or versions, `itemId` for `/t/` or `/p/`, title, a track's composers and length, a playlist's size, a signed cover, `canShare`: not private, so the friend may pass on its link, `from`: the owner's `Person`); empty for an owner or an account no owner approved |
 | `GET` | `/api/invitations/:code` | `Invitation { name, owner }` (public): the friend's name, and who invited them (`Person`, as for `/api/me`); `404` for an unknown, expired or spent code alike, `400` for one that is not 32 hex characters |
 | `POST` | `/api/invitations/:code/accept` | `204`: the signed-in listener's account is tied to the friend, waiting for approval, and the code spent; `401` without a session, `403` for an owner, `404` unknown, expired or spent, `409` an account already another friend of the same owner |
 
@@ -88,10 +88,10 @@ Each answers `404` for another owner's friend.
 
 | Method | Path | Response |
 |---|---|---|
-| `GET` | `/api/shared/:id` | `SharedTrack` (shareable fields: never the storage key) |
+| `GET` | `/api/shared/:id` | `SharedTrack` (shareable fields: never the storage key; `canShare`: sent to the signed-in friend and not private) |
 | `GET` | `/api/shared/:id/playback` | `PlaybackSource` (the page's player) |
 | `GET` | `/api/shared/:id/cover` | `302` to a fresh signed cover URL |
-| `GET` | `/api/shared/playlists/:id` | `SharedPlaylist` (all tracks, shareable fields) |
+| `GET` | `/api/shared/playlists/:id` | `SharedPlaylist` (all tracks, shareable fields; `canShare` for the playlist and for each track, true only for a friend it was sent to) |
 | `GET` | `/api/shared/playlists/:id/tracks/:trackId/playback` | `PlaybackSource`, only for tracks of that playlist |
 | `GET` · `HEAD` | `/api/stream?k=&e=&s=` | The address in every `PlaybackSource`: `HEAD` → `200` with type and size, `GET` → `302` to a presigned GET; `400` when a part of the address is missing, `403` unless signed by the server and unexpired, `404` (`HEAD`) when the file is gone, `405` for any other method; readable from any origin (`Access-Control-Allow-Origin: *`), for cast devices ([7.7](07-data-flows.md#77-expired-streaming-urls)) |
 | `GET` | `/api/shared/playlists/:id/cover` | `302` to the custom cover, or the first track cover |

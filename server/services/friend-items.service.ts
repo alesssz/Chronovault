@@ -78,6 +78,7 @@ export async function listSharedWithMe(db: DbClient): Promise<SharedWithMeItem[]
     durationSeconds: row.duration_seconds,
     trackCount: row.track_count,
     coverUrl: row.cover_path ? covers.get(row.cover_path) ?? null : null,
+    canShare: row.can_share,
     sentAt: row.sent_at,
     from: ownerCard(row, toAvatar),
   }))

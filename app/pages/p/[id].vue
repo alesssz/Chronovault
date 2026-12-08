@@ -16,8 +16,10 @@ import { sharedApi } from '~/services/api'
  * open, and a panel under the list shows the pick, saved, with its optional
  * name and comment, or says that voting is closed and which version was
  * chosen (useVersionVote, ShareVersionVote). Plays heard here are counted
- * by the app-wide play counter (plugins/play-counter.client.ts). No
- * download: a link is for listening, and only the owner downloads files.
+ * by the app-wide play counter (plugins/play-counter.client.ts). A friend it
+ * was sent to may pass on its link, and those of its tracks, where they work
+ * for anyone (ShareButton). No download: a link is for listening, and only
+ * the owner downloads files.
  */
 definePageMeta({ layout: 'public' })
 
@@ -105,6 +107,14 @@ function playShuffled() {
   if (playlist.value) void player.playSharedPlaylistShuffled(playlist.value)
 }
 
+// --- Sharing (the friend it was sent to) ----------------------------------------------
+/**
+ * The rows keep a column for their share button, empty beside a private track so the durations
+ * line up. Not in a group of versions: next to the heart it would be pressed by mistake, and take
+ * room from the titles that tell the versions apart.
+ */
+const shareColumn = computed(() => !isVersions.value && !!playlist.value?.tracks.some(track => track.canShare))
+
 // --- Votes (groups of versions) -----------------------------------------------------
 /** This browser's pick, the heart next to each version and the vote panel (groups only). */
 const vote = useVersionVote(id, () => isVersions.value)
@@ -176,6 +186,15 @@ function isPicked(trackId: string) {
                 data-testid="shared-shuffle"
                 @click="playShuffled"
               />
+              <!-- Phones: its icon alone, so the two beside it keep the row's width (`!`: over the header's equal shares) -->
+              <ShareButton
+                v-if="playlist.canShare"
+                :id="playlist.id"
+                kind="playlist"
+                :title="playlist.title"
+                named
+                class="flex-none!"
+              />
             </template>
           </template>
         </ShareHeader>
@@ -234,6 +253,7 @@ function isPicked(trackId: string) {
             <button
               type="button"
               class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-elevated/50"
+              :class="{ 'pr-1': shareColumn }"
               :aria-current="isActive(track.id) ? 'true' : undefined"
               @click="playAt(index)"
             >
@@ -299,6 +319,19 @@ function isPicked(trackId: string) {
                 :class="{ 'max-sm:hidden': isVersions }"
               >{{ formatTime(track.durationSeconds) }}</span>
             </button>
+            <!-- A friend's link to this track alone -->
+            <div
+              v-if="shareColumn"
+              class="mr-1 w-8 shrink-0"
+            >
+              <ShareButton
+                v-if="track.canShare"
+                :id="track.id"
+                kind="track"
+                :title="track.title"
+                row
+              />
+            </div>
             <!-- Pick this version (again: take the pick back); only while voting is open, never for the owner -->
             <IconButton
               v-if="vote.canVote.value"

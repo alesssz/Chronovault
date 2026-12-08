@@ -32,6 +32,7 @@ export interface SharedWithMeRow extends OwnerCardColumns {
   duration_seconds: number | null
   track_count: number | null
   cover_path: string | null
+  can_share: boolean
 }
 
 /** Everything the owner sent, newest first. */

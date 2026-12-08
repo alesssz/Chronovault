@@ -287,7 +287,7 @@ isOneToOne: false
                            },
 "get_shared_playlist":
 { Args: { "p_playlist_id": string }; Returns: {
-              "cover_path": string,"description": string,"id": string,"purpose": Database["public"]['Enums']["playlist_purpose"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["track_visibility"]
+              "can_share": boolean,"cover_path": string,"description": string,"id": string,"purpose": Database["public"]['Enums']["playlist_purpose"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["track_visibility"]
             }[]
                            },
 "get_shared_playlist_cover":
@@ -298,17 +298,17 @@ isOneToOne: false
                            },
 "get_shared_playlist_tracks":
 { Args: { "p_playlist_id": string }; Returns: {
-              "album": string,"composers": string,"cover_path": string,"description": string,"duration_seconds": number,"genre": string,"id": string,"lyrics": string,"lyrics_synced": Json,"peaks": Json,"position": number,"status": Database["public"]['Enums']["track_status"],"title": string,"updated_at": string,"year": number
+              "album": string,"can_share": boolean,"composers": string,"cover_path": string,"description": string,"duration_seconds": number,"genre": string,"id": string,"lyrics": string,"lyrics_synced": Json,"peaks": Json,"position": number,"status": Database["public"]['Enums']["track_status"],"title": string,"updated_at": string,"year": number
             }[]
                            },
 "get_shared_track":
 { Args: { "p_track_id": string }; Returns: {
-              "album": string,"audio_path": string,"composers": string,"cover_path": string,"description": string,"duration_seconds": number,"genre": string,"id": string,"lyrics": string,"lyrics_synced": Json,"peaks": Json,"status": Database["public"]['Enums']["track_status"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["track_visibility"],"year": number
+              "album": string,"audio_path": string,"can_share": boolean,"composers": string,"cover_path": string,"description": string,"duration_seconds": number,"genre": string,"id": string,"lyrics": string,"lyrics_synced": Json,"peaks": Json,"status": Database["public"]['Enums']["track_status"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["track_visibility"],"year": number
             }[]
                            },
 "get_shared_with_me":
 { Args: Record<PropertyKey, never>; Returns: {
-              "composers": string,"cover_path": string,"duration_seconds": number,"id": string,"owner_avatar_path": string,"owner_bio": string,"owner_google_picture": string,"owner_name": string,"owner_tagline": string,"playlist_id": string,"purpose": Database["public"]['Enums']["playlist_purpose"],"sent_at": string,"title": string,"track_count": number,"track_id": string
+              "can_share": boolean,"composers": string,"cover_path": string,"duration_seconds": number,"id": string,"owner_avatar_path": string,"owner_bio": string,"owner_google_picture": string,"owner_name": string,"owner_tagline": string,"playlist_id": string,"purpose": Database["public"]['Enums']["playlist_purpose"],"sent_at": string,"title": string,"track_count": number,"track_id": string
             }[]
                            },
 "get_version_vote":

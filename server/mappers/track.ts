@@ -130,7 +130,7 @@ export type SharedTrackRow = Database['public']['Functions']['get_shared_track']
  */
 export type SharedContentRow = Pick<SharedTrackRow,
   | 'id' | 'title' | 'composers' | 'album' | 'year' | 'genre' | 'description'
-  | 'lyrics' | 'lyrics_synced' | 'peaks' | 'duration_seconds' | 'status' | 'updated_at'
+  | 'lyrics' | 'lyrics_synced' | 'peaks' | 'duration_seconds' | 'status' | 'updated_at' | 'can_share'
 >
 
 /**
@@ -156,6 +156,7 @@ export function toSharedTrackContent(row: SharedContentRow, coverUrl: string | n
     durationSeconds: row.duration_seconds ?? null,
     // Shown as "Work in progress" on the public pages.
     status: row.status ?? 'final',
+    canShare: row.can_share,
     coverUrl,
     updatedAt: row.updated_at,
   }
