@@ -175,6 +175,7 @@ Applied in order from `supabase/migrations/`. An applied migration's statements 
 | `20261203100000_profile_tagline_bio.sql` | **A tagline and a bio.** `profiles` gains `tagline` (1–80, one line, trimmed) and `bio` (1–1000, trimmed), updated like the name (column grants under the owner-only policy); `private.profile_card`, `get_profile` (now with `member_since`, when the account was made), `get_invitation` and `get_friendships` recreated with them |
 | `20261204000000_friend_items.sql` | **Sending to friends.** Table `friend_items` (a friend and a track or a playlist, sent at; one row per friend and item; RLS: the owner reads, adds and removes rows of their own friends and items, adds them only for a friend whose account they approved, and only as an owner); `private.sent_to_me_track` / `sent_to_me_playlist`; `get_shared_track`, `get_shared_playlist*`, `shared_group_owner`, `get_version_vote`, `record_play` and `private.is_shared_track_file` recreated to accept "not private, or sent to me"; new `get_shared_with_me` |
 | `20261207000000_friend_share_links.sql` | **A friend passes on links.** `get_shared_track`, `get_shared_playlist`, `get_shared_playlist_tracks` and `get_shared_with_me` also return `can_share`: not private, and sent to the signed-in account (a playlist's track: not private itself, the playlist sent) |
+| `20261208000000_shared_playlist_subgenres.sql` | `get_shared_playlist_tracks` names a track's subgenre again, as `get_shared_track` does (lost in `20261130000000_shared_playlist_tracks_no_downloads.sql`) |
 
 ## 8.3 Database functions
 
