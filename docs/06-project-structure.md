@@ -163,6 +163,7 @@ Chronovault/
 │   ├── check-r2.mjs                  # pnpm r2:check
 │   ├── urls.mjs                      # pnpm urls: the main addresses · lib/project-urls.mjs
 │   ├── doctor.mjs                    # pnpm run doctor (prerequisites check) · lib/doctor-checks.mjs
+│   ├── phone-setup.mjs               # pnpm phone:setup (what the phone commands need, 11.8) · lib/phone-tools.mjs
 │   ├── merge-main.mjs                # pnpm merge:main (pull request, CI, merge, clean-up)
 │   ├── lib/merge-message.mjs         # cumulative merge commit message
 │   ├── lib/pull-request.mjs          # the pull request's title, reading its checks
