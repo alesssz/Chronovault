@@ -140,7 +140,7 @@ function menuFor(track: TrackSummary): DropdownMenuItem[][] {
       : [[
           {
             label: nativeShare.value ? 'Share link' : 'Copy share link',
-            icon: nativeShare.value ? 'i-lucide-share-2' : 'i-lucide-link',
+            icon: 'i-lucide-share-2',
             onSelect: () => void shareLink(track.id, 'track', track.title),
           },
           { label: 'Open share page', icon: 'i-lucide-external-link', to: `/t/${track.id}`, target: '_blank' },

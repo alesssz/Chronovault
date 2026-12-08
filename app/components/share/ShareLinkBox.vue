@@ -60,7 +60,7 @@ const reach = computed(() => {
       <UFieldGroup class="w-full">
         <UButton
           :label="nativeShare ? 'Share link' : 'Copy share link'"
-          :icon="nativeShare ? 'i-lucide-share-2' : 'i-lucide-link'"
+          icon="i-lucide-share-2"
           color="neutral"
           variant="subtle"
           block

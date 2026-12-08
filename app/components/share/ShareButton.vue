@@ -19,7 +19,6 @@ const props = defineProps<{
 
 const { shareLink, nativeShare } = useShareLink()
 
-const icon = computed(() => (nativeShare.value ? 'i-lucide-share-2' : 'i-lucide-link'))
 const action = computed(() => (nativeShare.value ? 'Share link' : 'Copy share link'))
 
 function share() {
@@ -30,7 +29,7 @@ function share() {
 <template>
   <UButton
     v-if="named"
-    :icon="icon"
+    icon="i-lucide-share-2"
     :aria-label="action"
     color="neutral"
     variant="subtle"
@@ -41,7 +40,7 @@ function share() {
   </UButton>
   <IconButton
     v-else
-    :icon="icon"
+    icon="i-lucide-share-2"
     :label="row ? `${action} of ${title}` : action"
     color="neutral"
     variant="ghost"
