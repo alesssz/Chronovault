@@ -156,19 +156,19 @@ Responsively App draws the pages at several phone and tablet sizes side by side,
 
 - **Pros:** no phone; every width at once, so what wraps, gets cut or moves shows at a glance; screenshots of every size together.
 - **Cons:** it is the desktop Chrome engine at a phone's size, not a phone's browser: nothing only a phone does (gestures, vibration, the share sheet, the screen wake lock), and its "iPhone" is a size, not Safari. Chrome's own device toolbar (DevTools) does the same one size at a time.
-- **Use:** `make responsive` opens it on macOS; elsewhere start it from the system's menu. Type `http://localhost:3100` in its address bar: it takes no address from the command line.
+- **Use:** `make responsive` opens it on macOS and Linux; on Windows start it from the Start menu. Type `http://localhost:3100` in its address bar: it takes no address from the command line.
 
 ### Setup
 
-**On the computer, once.** `make phone` and `make phone-mirror` need `adb`; `make phone-mirror` needs scrcpy too; `make responsive` needs Responsively App.
+**On the computer, once:** `make phone-setup` (or `pnpm phone:setup`), then a new terminal. It installs what is missing of `adb` (`make phone` and `make phone-mirror`), scrcpy (`make phone-mirror`) and Responsively App (`make responsive`), printing each command before running it. On macOS it needs Homebrew, on Windows winget; on Linux `sudo` asks for the password, and what comes from a GitHub release (checked against its SHA-256) goes under `~/.local`. By hand, the same is:
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| `adb` | `brew install --cask android-platform-tools` | Debian, Ubuntu: `sudo apt install adb android-sdk-platform-tools-common` (the second brings the USB rules), then `sudo usermod -aG plugdev $LOGNAME` and sign in again · Fedora: `sudo dnf install android-tools` | `winget install --exact Google.PlatformTools`; if Windows does not recognise the phone, the USB driver from its maker ([Android's list](https://developer.android.com/studio/run/oem-usb)) |
-| scrcpy | `brew install scrcpy` | the release archive from the [project's page](https://github.com/Genymobile/scrcpy/blob/master/doc/linux.md) (the `apt` and `snap` packages are old) · Fedora: `sudo dnf copr enable zeno/scrcpy && sudo dnf install scrcpy` · Arch: `sudo pacman -S scrcpy` | `winget install --exact Genymobile.scrcpy` (brings its own `adb`) |
-| Responsively App | `brew install --cask responsively` | the AppImage or `.rpm` from its [releases](https://github.com/responsively-org/responsively-app/releases) | `winget install ResponsivelyApp` or `choco install responsively` |
+| `adb` | `brew install --cask android-platform-tools` | Debian, Ubuntu: `sudo apt install adb android-sdk-platform-tools-common` (the second brings the USB rules), then `sudo usermod -aG plugdev $LOGNAME` and sign in again · Fedora: `sudo dnf install android-tools` · Arch: `sudo pacman -S android-tools` | `winget install --exact Google.PlatformTools`; if Windows does not recognise the phone, the USB driver from its maker ([Android's list](https://developer.android.com/studio/run/oem-usb)) |
+| scrcpy | `brew install scrcpy` | the release archive from the [project's page](https://github.com/Genymobile/scrcpy/blob/master/doc/linux.md) (the `apt` and `snap` packages are old) · Arch: `sudo pacman -S scrcpy` | `winget install --exact Genymobile.scrcpy` (brings its own `adb`) |
+| Responsively App | `brew install --cask responsively` | the AppImage from its [releases](https://github.com/responsively-org/responsively-app-releases/releases) | `winget install --exact Responsively.ResponsivelyApp` |
 
-On Windows these three run from Git Bash, not WSL (the `Makefile`'s header allows either for the others): WSL does not see a phone on USB.
+On Windows the phone commands run from Git Bash, not WSL (the `Makefile`'s header allows either for the others): WSL does not see a phone on USB.
 
 **On the phone, once.** Settings → About phone → tap **Build number** seven times (Developer options), then Settings → System → Developer options → **USB debugging** on. Plug it in, unlocked, and run `adb devices`: the phone asks "Allow USB debugging?". With "Always allow from this computer" ticked the permission stays, and `adb devices` lists the phone as `device`, not `unauthorized`. Chrome's own `chrome://inspect` may never bring that question up on recent phones, and it holds the phone away from `adb` while its *Discover USB devices* is on: leave that off.
 

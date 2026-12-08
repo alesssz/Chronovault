@@ -7,13 +7,18 @@
 
 SHELL := bash
 .DEFAULT_GOAL := help
-.PHONY: help local docker stop docker-stop docker-logs phone phone-mirror responsive setup install env dev build preview \
+.PHONY: help local docker stop docker-stop docker-logs phone-setup phone phone-mirror responsive setup install env dev build preview \
         db-start db-stop db-status db-reset db-reset-database storage-clean db-migrate db-types db-types-check db-migration db-lint db-advisors db-test db-studio \
         db-link db-push lint lint-fix typecheck test test-unit test-nuxt test-e2e test-coverage \
         check ci clean clean-all merge doctor audit github-check r2-check urls
 
 PNPM     := pnpm
 SUPABASE := $(PNPM) exec supabase
+
+# ✔ ✖ ▸ as bash escapes: Windows' make garbles the non-ASCII characters of a command.
+OK   := $$'\xe2\x9c\x94'
+FAIL := $$'\xe2\x9c\x96'
+STEP := $$'\xe2\x96\xb8'
 
 help: ## Show this list
 	@echo "Chronovault - available commands:"
@@ -48,6 +53,7 @@ docker-logs: ## Follow the logs of the app container
 #   phone          the real phone (Android, USB), its own Chrome;
 #   phone-mirror   the same, its screen in a window here (scrcpy), driven with the mouse and keyboard;
 #   responsive     no phone: Responsively App draws the pages at several phone and tablet sizes at once.
+# `phone-setup` installs what they need.
 #
 # `phone`: adb forwards the phone's ports 3100 (the app) and 54321 (Supabase's API,
 # [api] in supabase/config.toml: sign-in, covers, audio) to this computer's, so the
@@ -55,37 +61,51 @@ docker-logs: ## Follow the logs of the app container
 # tells the browser that Supabase is at 127.0.0.1, and a browser grants localhost
 # what it refuses a plain http:// address on the network (the share sheet, the
 # screen wake lock). The forwarding ends with the cable; the phone's permission stays.
+#
+# adb's server is started on its own: started by get-state, it would mix its messages
+# into the state. A phone it has just found is "offline" for a moment, hence the wait.
+
+phone-setup: ## Install what the phone commands need and this computer lacks: adb, scrcpy, Responsively App
+	$(PNPM) phone:setup
 
 phone: ## Open the app of `make local` on an Android phone on USB (run again after plugging it back in)
-	@command -v adb > /dev/null || { echo "✖ adb not found: install Android's platform tools (docs 11.8; on macOS brew install --cask android-platform-tools)"; exit 1; }
-	@state=$$(adb get-state 2>&1); if [ "$$state" != "device" ]; then \
-		echo "✖ No phone ready: $$state"; \
+	@command -v adb > /dev/null || { echo $(FAIL)" adb not found: make phone-setup installs it (then open a new terminal)"; exit 1; }
+	@adb start-server > /dev/null 2>&1; \
+	state=$$(adb get-state 2>&1); \
+	for try in 1 2 3 4 5; do \
+		case "$$state" in *offline*) sleep 1; state=$$(adb get-state 2>&1);; *) break;; esac; \
+	done; \
+	if [ "$$state" != "device" ]; then \
+		echo $(FAIL)" No phone ready: $$state"; \
 		echo "  Plug it in unlocked, with USB debugging on, and allow this computer on the phone (docs 11.8)."; \
 		exit 1; \
 	fi
 	@adb reverse tcp:3100 tcp:3100 > /dev/null
 	@adb reverse tcp:54321 tcp:54321 > /dev/null
-	@echo "✔ On the phone, in Chrome: http://localhost:3100 (until the cable is unplugged)"
+	@echo $(OK)" On the phone, in Chrome: http://localhost:3100 (until the cable is unplugged)"
 
 # --stay-awake: the phone's screen stays on while it is mirrored and plugged in.
 # scrcpy ends with 2 when the phone goes away while mirrored (the cable, a USB reset):
 # said in words, any other failure passed on.
 phone-mirror: ## The same, with the phone's screen in a window here, its sound too (scrcpy; closing the window ends it)
-	@command -v scrcpy > /dev/null || { echo "✖ scrcpy not found: install it (docs 11.8; on macOS brew install scrcpy)"; exit 1; }
+	@command -v scrcpy > /dev/null || { echo $(FAIL)" scrcpy not found: make phone-setup installs it (then open a new terminal)"; exit 1; }
 	@$(MAKE) --no-print-directory phone
-	@scrcpy --window-title "Chronovault – phone" --stay-awake; status=$$?; \
-	if [ $$status -eq 2 ]; then echo "✖ The phone was disconnected: plug it back in, then make phone-mirror"; exit 1; fi; \
+	@scrcpy --window-title "Chronovault - phone" --stay-awake; status=$$?; \
+	if [ $$status -eq 2 ]; then echo $(FAIL)" The phone was disconnected: plug it back in, then make phone-mirror"; exit 1; fi; \
 	exit $$status
 
-# Opened by name on macOS only (`open`); elsewhere the app is started from the system's menu.
+# Opened by name on macOS (`open`), by the command phone-setup adds on Linux; on Windows
+# it is started from the Start menu. An AppImage needs FUSE, unless told to extract itself.
 responsive: ## Responsively App: the pages at several phone and tablet sizes side by side, no phone needed
 	@if [ "$$(uname)" = Darwin ]; then \
-		open -Ra ResponsivelyApp 2> /dev/null || { echo "✖ Responsively App not found: install it (docs 11.8; on macOS brew install --cask responsively)"; exit 1; }; \
+		open -Ra ResponsivelyApp 2> /dev/null || { echo $(FAIL)" Responsively App not found: make phone-setup installs it"; exit 1; }; \
 		open -a ResponsivelyApp; \
+	elif command -v responsively > /dev/null; then \
+		APPIMAGE_EXTRACT_AND_RUN=1 nohup responsively > /dev/null 2>&1 & \
 	else \
-		echo "▸ Start Responsively App from the system's menu (make opens it on macOS only)."; \
+		echo $(STEP)" Start Responsively App from the system's menu (make phone-setup installs it)."; \
 	fi
-	@echo "✔ In its address bar: http://localhost:3100"
+	@echo $(OK)" In its address bar: http://localhost:3100"
 
 # --- Setup --------------------------------------------------------------------
 
@@ -94,7 +114,7 @@ doctor: ## Check this computer's prerequisites (Node, pnpm, Docker…) and print
 
 setup: install db-start env db-types ## First run: dependencies, local DB, .env, types
 	@echo ""
-	@echo "✔ Ready. Start the app with: make dev (Nuxt, pages + API; Supabase is already up)"
+	@echo $(OK)" Ready. Start the app with: make dev (Nuxt, pages + API; Supabase is already up)"
 	@echo "  Demo user: demo@chronovault.local / chronovault"
 
 install: ## Install dependencies

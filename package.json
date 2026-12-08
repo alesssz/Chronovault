@@ -47,7 +47,8 @@
     "urls": "node scripts/urls.mjs",
     "merge:main": "node scripts/merge-main.mjs",
     "github:check": "node scripts/github-check.mjs",
-    "doctor": "node scripts/doctor.mjs"
+    "doctor": "node scripts/doctor.mjs",
+    "phone:setup": "node scripts/phone-setup.mjs"
   },
   "dependencies": {
     "@nuxt/ui": "^4.13.1",
