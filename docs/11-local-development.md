@@ -116,8 +116,7 @@ The screenshots in `docs/screenshots/` are taken from the local stack, signed in
 
 1. `pnpm local`; `pnpm db:migrate` first if a pull brought new migrations.
 2. Playwright (a dev dependency) driving Chromium: phone screens at 390 × 844, desktop at 1440 × 900, `deviceScaleFactor: 2`, `colorScheme: 'dark'`, `locale: 'en-US'`; a track playing for a few seconds, so the waveform shows progress.
-3. Hide the Nuxt DevTools, which only development shows: a style `#nuxt-devtools-container, nuxt-devtools-inspect-panel, #vue-tracer-overlay { display: none }` added by `context.addInitScript()`.
-4. Screens dominated by cover art as JPEG (`type: 'jpeg', quality: 85`): a PNG of them weighs four times as much.
+3. Screens dominated by cover art as JPEG (`type: 'jpeg', quality: 85`): a PNG of them weighs four times as much.
 
 ---
 
