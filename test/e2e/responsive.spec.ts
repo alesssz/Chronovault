@@ -34,7 +34,7 @@
  * a track) put the cover in a row above the content, which gets the whole width.
  */
 import { expect, test, type Locator, type Page } from './fixtures'
-import { clickAndWaitForApi, createPlaylist, createTrack, signUp, updateTrack, waitForHydration } from './helpers'
+import { clickAndWaitForApi, createPlaylist, createTrack, joinedFriend, signUp, updateTrack, waitForHydration } from './helpers'
 
 // The edit page saves with PATCH /api/tracks/:id.
 const SAVE_TRACK = { method: 'PATCH', path: /^\/api\/tracks\/[0-9a-f-]+$/ }
@@ -1034,5 +1034,49 @@ test.describe('touch screens', () => {
     await page.getByRole('button', { name: 'Actions for Touch screen song' }).tap()
     await page.getByRole('menuitem', { name: 'Share link' }).tap()
     await expect.poll(async () => (await deviceLog(page)).shared).toEqual([sent])
+  })
+
+  test('phone: a friend shares what they were sent, from beside its title and its rows', async ({ page, browser }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone layout only')
+    test.setTimeout(90_000)
+    await signUp(page)
+    const id = await createTrack(page, 'Open song')
+    await updateTrack(page, id, { visibility: 'unlisted' })
+    const playlist = await createPlaylist(page, { title: 'Open list', visibility: 'unlisted', trackIds: [id] })
+    const friend = await joinedFriend(page, browser, 'Marco')
+    const [marco] = await (await page.request.get('/api/friends')).json() as { id: string }[]
+    for (const item of [{ trackId: id }, { playlistId: playlist }]) {
+      expect((await page.request.post('/api/friends/items', { data: { friendIds: [marco!.id], ...item } })).status()).toBe(201)
+    }
+    await installDeviceProbes(friend)
+
+    // The track's page: beside the title, before Cast; the share sheet gets the title and the link.
+    await friend.goto(`/t/${id}`)
+    const share = friend.getByRole('button', { name: 'Share link', exact: true })
+    await expect(share).toBeVisible()
+    const title = (await friend.getByTestId('shared-title').boundingBox())!
+    const box = (await share.boundingBox())!
+    const cast = (await friend.getByTestId('player-cast').boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(title.y - 8)
+    expect(box.y).toBeLessThan(title.y + title.height)
+    expect(box.x + box.width).toBeLessThanOrEqual(cast.x)
+    await share.tap()
+    const origin = new URL(friend.url()).origin
+    await expect.poll(async () => (await deviceLog(friend)).shared).toEqual([{ title: 'Open song', url: `${origin}/t/${id}` }])
+
+    // The playlist's, at 375px (an iPhone SE): an icon after Play all and Shuffle, which keep the row, and one per track.
+    await friend.setViewportSize({ width: 375, height: friend.viewportSize()!.height })
+    await friend.goto(`/p/${playlist}`)
+    await waitForHydration(friend)
+    const play = (await friend.getByTestId('shared-play').boundingBox())!
+    const shuffle = (await friend.getByTestId('shared-shuffle').boundingBox())!
+    const whole = (await share.boundingBox())!
+    expect(whole.width).toBeLessThan(48)
+    expect(Math.abs(play.width - shuffle.width)).toBeLessThanOrEqual(1)
+    expect(play.width).toBeGreaterThan(120)
+    await friend.getByRole('button', { name: 'Share link of Open song', exact: true }).tap()
+    await expect.poll(async () => (await deviceLog(friend)).shared).toEqual([{ title: 'Open song', url: `${origin}/t/${id}` }])
+    // Nothing spills off the side.
+    expect(await friend.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   })
 })

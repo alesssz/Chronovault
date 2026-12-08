@@ -3,7 +3,8 @@
  * Shared with me: a listener's home (the role middleware sends them here
  * from every other page, `/` included). What owners sent them, under each
  * sender's picture, name and tagline, newest first; each opens on its share
- * page (/t or /p), which opens to them whatever its visibility. With nothing
+ * page (/t or /p), which opens to them whatever its visibility, and one that
+ * is not private has a button to pass on its link. With nothing
  * sent yet, it says where they stand: waiting for the approval of the owner
  * whose invitation they accepted, or nothing shared yet.
  *
@@ -40,6 +41,8 @@ watch(visibility, (state) => {
 
 /** What was sent, under each sender. */
 const groups = computed(() => groupBySender(items.value))
+/** The rows keep a column for their share button, empty beside a private item so the dates line up. */
+const shareColumn = computed(() => items.value.some(item => item.canShare))
 /** Where the friend stands, once the account is read. */
 const status = computed(() => (account.value ? listenerStatus(account.value) : null))
 /** Who will approve them: the owner by name when there is one, as their profile names them. */
@@ -91,10 +94,11 @@ const waitingFor = computed(() => {
             <li
               v-for="item in group.items"
               :key="item.id"
+              class="flex items-center"
             >
               <NuxtLink
                 :to="itemPath(item)"
-                class="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-elevated/50 sm:px-4"
+                class="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 transition-colors hover:bg-elevated/50 sm:px-4"
                 data-testid="shared-item"
               >
                 <TrackCover
@@ -111,11 +115,19 @@ const waitingFor = computed(() => {
                   </p>
                 </div>
                 <span class="hidden shrink-0 text-xs text-muted sm:inline">{{ timeAgo(item.sentAt) }}</span>
-                <UIcon
-                  name="i-lucide-chevron-right"
-                  class="size-5 shrink-0 text-muted"
-                />
               </NuxtLink>
+              <div
+                v-if="shareColumn"
+                class="mr-2 w-8 shrink-0"
+              >
+                <ShareButton
+                  v-if="item.canShare"
+                  :id="item.itemId"
+                  :kind="item.kind === 'track' ? 'track' : 'playlist'"
+                  :title="item.title"
+                  row
+                />
+              </div>
             </li>
           </ul>
         </UCard>

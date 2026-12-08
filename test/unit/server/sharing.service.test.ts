@@ -41,7 +41,7 @@ function makeRow(overrides: Partial<SharedTrackRow> = {}): SharedTrackRow {
     id: TRACK, title: 'Artemisia', composers: 'Chronovault', album: 'Baroque', year: 2026, genre: 'Ambient',
     description: 'About it', lyrics: '[Intro]\nla la', lyrics_synced: [{ time: 1, text: 'la la' }],
     duration_seconds: 200, peaks: [0.5], cover_path: COVER, audio_path: AUDIO, visibility: 'unlisted',
-    updated_at: '2026-10-18T10:00:00Z',
+    updated_at: '2026-10-18T10:00:00Z', can_share: false,
     ...overrides,
   }
 }
@@ -119,7 +119,7 @@ describe('shared playlists', () => {
   /** The shared (unlisted) playlist row, without a custom cover. */
   const playlistRow = {
     id: PLAYLIST, purpose: 'playlist', title: 'Night drive', description: 'Late songs', cover_path: null,
-    visibility: 'unlisted', updated_at: '2026-10-20T10:00:00Z',
+    visibility: 'unlisted', updated_at: '2026-10-20T10:00:00Z', can_share: false,
   } as unknown as SharedPlaylistRow
 
   /** A row as get_shared_playlist_tracks() returns it (the track unlisted unless said otherwise). */
@@ -141,6 +141,16 @@ describe('shared playlists', () => {
     expect(playlist.mosaic).toEqual([`https://signed/${COVER}`])
     expect(playlist.durationSeconds).toBe(400)
     expect(JSON.stringify(playlist)).not.toMatch(/audio_?[pP]ath|sunoPrompt|mastered|\.flac/)
+  })
+
+  it('says which links a friend may pass on: the playlist\'s and each track\'s, as the database decides', async () => {
+    vi.mocked(findSharedPlaylistRow).mockResolvedValue({ ...playlistRow, can_share: true })
+    vi.mocked(listSharedPlaylistTrackRows).mockResolvedValue([{ ...tracks[0]!, can_share: true }, tracks[1]!])
+
+    const playlist = await getSharedPlaylist(db, PLAYLIST)
+
+    expect(playlist.canShare).toBe(true)
+    expect(playlist.tracks.map(t => t.canShare)).toEqual([true, false])
   })
 
   it('tells a group of versions from a playlist (the page words it differently)', async () => {

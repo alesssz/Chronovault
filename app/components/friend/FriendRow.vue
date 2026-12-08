@@ -69,7 +69,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
   [
     // A link made after an account accepted (waiting for that friend's new account): Copy link is not the button there.
     ...(code.value && state.value !== 'invited'
-      ? [{ label: copyLabel.value, icon: 'i-lucide-link', onSelect: () => emit('copy') }]
+      ? [{ label: copyLabel.value, icon: 'i-lucide-share-2', onSelect: () => emit('copy') }]
       : []),
     // Expired and unlinked friends have New link as their button already.
     ...(state.value === 'expired' || state.value === 'unlinked'
@@ -137,7 +137,7 @@ const menu = computed<DropdownMenuItem[][]>(() => [
       <UButton
         v-else-if="state === 'invited'"
         :label="copyLabel"
-        :icon="nativeShare ? 'i-lucide-share-2' : 'i-lucide-copy'"
+        icon="i-lucide-share-2"
         color="neutral"
         variant="outline"
         size="sm"

@@ -35,7 +35,7 @@ Chronovault/
 │   │   │                             #   (invite, rename), FriendLinkDialog (the link just made, to copy or share: 7.20)
 │   │   ├── share/                    # ShareLinkBox (editors' sharing box), ShareUnavailable, ShareVersionVote (a group's vote
 │   │   │                             #   panel: the pick, saved, and its note), ShareHeader (a shared playlist's header: cover, title,
-│   │   │                             #   actions) (public pages)
+│   │   │                             #   actions), ShareButton (a friend passes on a link: 7.20) (public pages, Shared with me)
 │   │   ├── stats/                    # StatsDailyChart (one number per day: views, plays), StatsBreakdown (referrers, countries, devices)
 │   │   └── track/                    # TrackList, TrackCover, TrackTitle (a title cut before its last word), TrackCoverPicker, TrackShowcase (the full-screen view's
 │   │                                 #   body from tablet width), the editor's TrackEditSidebar (file,

@@ -130,6 +130,8 @@ export interface SharedWithMeItem {
   trackCount: number | null
   /** The cover (signed), or null for the app's fallback. */
   coverUrl: string | null
+  /** The friend may pass on its link: it is not private. */
+  canShare: boolean
   /** When it was sent (ISO 8601). */
   sentAt: string
   /** Who sent it. */

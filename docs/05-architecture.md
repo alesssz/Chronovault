@@ -136,7 +136,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `useCoverEditor` + `useCoverStorage` | composables | Cover pickers (crop → WebP → Storage → `PATCH coverPath`), and the covers found in tags during an upload |
 | `useSortableList` + `<DragHandle>` | composable + component | Drag and drop of the playlist page and the "Up next" panel |
 | `useSharedItem`, `useShareMeta` | composables | Public pages: SSR load with `404`/`500`, link-preview tags |
-| `<ShareHeader>`, `<ShareUnavailable>`, `<ShareLinkBox>` | components | A shared playlist's header (cover, title, a row of actions) and the share pages' "not available" state; the "Sharing" box of the editors |
+| `<ShareHeader>`, `<ShareUnavailable>`, `<ShareLinkBox>`, `<ShareButton>` | components | A shared playlist's header (cover, title, a row of actions) and the share pages' "not available" state; the "Sharing" box of the editors; a friend's button to pass on the link of what was sent to them |
 | `<PlayerBar>`, `<PlayerExpanded>`, `<PlayerView>` | components | The player bar and its full-screen view (`PlayerExpanded`, a dialog around `PlayerView`, which is also a shared track's whole page, `embedded`), in the app's layout and in the share pages' (`shared`: no owner's tools; Up next, shuffle and repeat hide themselves outside the library) |
 | `useQueueActions().menuItems`, `usePlaylists().addToPlaylistMenu`, `useVersionGroups().addToGroupMenu` | composables | "Play next / Add to queue", "Add to playlist" and "Add to group" menu entries (library, selection bar, playlist page) |
 | `useSignedInRedirect` | composable | Sign-in and confirmation pages: enter the app once a session exists |

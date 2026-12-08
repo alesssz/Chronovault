@@ -84,11 +84,11 @@ describe('toSharedTrack', () => {
       id: TRACK, title: 'Night', composers: 'A, B', album: null, year: 2026, genre: 'Ambient',
       description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }],
       duration_seconds: 180.5, peaks: [0.1, 1], cover_path: `${USER}/${TRACK}.webp`,
-      audio_path: `${USER}/${TRACK}.mp3`, visibility: 'public', status: 'draft', updated_at: '2026-10-18T11:00:00Z',
+      audio_path: `${USER}/${TRACK}.mp3`, visibility: 'public', status: 'draft', updated_at: '2026-10-18T11:00:00Z', can_share: true,
     }, 'https://signed/cover')
 
     expect(Object.keys(shared).sort()).toEqual([
-      'album', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
+      'album', 'canShare', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
       'lyrics', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'visibility', 'year',
     ])
     expect(shared).toMatchObject({ genre: 'Ambient', visibility: 'public', coverUrl: 'https://signed/cover' })
@@ -104,11 +104,11 @@ describe('toSharedPlaylistTrack', () => {
       id: TRACK, title: 'Night', composers: 'A, B', album: null, year: 2026, genre: 'Ambient',
       description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }],
       duration_seconds: 180.5, peaks: [0.1, 1], cover_path: `${USER}/${TRACK}.webp`,
-      position: 3, status: 'draft', updated_at: '2026-10-18T11:00:00Z',
+      position: 3, status: 'draft', updated_at: '2026-10-18T11:00:00Z', can_share: true,
     }, path => (path ? `https://signed/${path}` : null))
 
     expect(Object.keys(shared).sort()).toEqual([
-      'album', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
+      'album', 'canShare', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
       'lyrics', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'year',
     ])
     expect(shared).toMatchObject({ status: 'draft', coverUrl: `https://signed/${USER}/${TRACK}.webp` })

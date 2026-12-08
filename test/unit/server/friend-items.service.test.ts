@@ -105,22 +105,22 @@ describe('listSharedWithMe', () => {
   function shared(overrides: Partial<itemsRepo.SharedWithMeRow> = {}): itemsRepo.SharedWithMeRow {
     return {
       id: 'i1', sent_at: '2026-12-03T10:00:00Z', track_id: TRACK, playlist_id: null, purpose: null,
-      title: 'Secret song', composers: 'Anna', duration_seconds: 180, track_count: null, cover_path: 'o/c.webp',
+      title: 'Secret song', composers: 'Anna', duration_seconds: 180, track_count: null, cover_path: 'o/c.webp', can_share: false,
       owner_name: 'Anna', owner_tagline: 'History in music', owner_bio: null, owner_avatar_path: null, owner_google_picture: null,
       ...overrides,
     }
   }
 
-  it('gives each item its kind, its signed cover and who sent it', async () => {
+  it('gives each item its kind, its signed cover, whether its link may be passed on and who sent it', async () => {
     vi.mocked(itemsRepo.listSharedWithMeRows).mockResolvedValue([
       shared(),
       shared({ id: 'i2', track_id: null, playlist_id: 'g1', purpose: 'versions', title: 'Teutoburg', composers: null, track_count: 2, cover_path: null }),
-      shared({ id: 'i3', track_id: null, playlist_id: PLAYLIST, purpose: 'playlist', title: 'Road trip', cover_path: 'o/unsigned.webp' }),
+      shared({ id: 'i3', track_id: null, playlist_id: PLAYLIST, purpose: 'playlist', title: 'Road trip', cover_path: 'o/unsigned.webp', can_share: true }),
     ])
     vi.mocked(storageRepo.createSignedUrls).mockResolvedValue(new Map([['o/c.webp', 'https://signed/c']]))
     const items = await listSharedWithMe(db)
-    expect(items.map(item => [item.kind, item.itemId, item.coverUrl])).toEqual([
-      ['track', TRACK, 'https://signed/c'], ['versions', 'g1', null], ['playlist', PLAYLIST, null],
+    expect(items.map(item => [item.kind, item.itemId, item.coverUrl, item.canShare])).toEqual([
+      ['track', TRACK, 'https://signed/c', false], ['versions', 'g1', null, false], ['playlist', PLAYLIST, null, true],
     ])
     expect(items[0]!.from).toEqual({ name: 'Anna', tagline: 'History in music', bio: null, pictureUrl: null })
   })

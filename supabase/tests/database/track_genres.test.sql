@@ -9,11 +9,11 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(23);
 
 -- -----------------------------------------------------------------------------
 -- Fixtures (inserted as superuser, so RLS does not apply)
---   user A: a custom subgenre "Mountain Doom" under Metal, an unlisted track in it
+--   user A: a custom subgenre "Mountain Doom" under Metal, an unlisted track in it, in an unlisted playlist
 --   user B: a track without a genre
 -- -----------------------------------------------------------------------------
 insert into auth.users (id, instance_id, aud, role, email) values
@@ -35,6 +35,11 @@ insert into public.tracks (id, user_id, title, audio_path, mime_type, size_bytes
   ('b1111111-1111-4111-8111-111111111111', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Track B',
    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/b1111111-1111-4111-8111-111111111111.mp3', 'audio/mpeg', 1, 'private',
    null, null);
+
+insert into public.playlists (id, user_id, title, visibility) values
+  ('c1111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'List A', 'unlisted');
+insert into public.playlist_tracks (playlist_id, track_id, position) values
+  ('c1111111-1111-4111-8111-111111111111', 'a1111111-1111-4111-8111-111111111111', 0);
 
 -- -----------------------------------------------------------------------------
 -- The lists
@@ -165,6 +170,11 @@ select is(
   (select genre from public.get_shared_track('a1111111-1111-4111-8111-111111111111')),
   'Mountain Doom',
   'a shared track names its subgenre, the most specific'
+);
+select is(
+  (select genre from public.get_shared_playlist_tracks('c1111111-1111-4111-8111-111111111111')),
+  'Mountain Doom',
+  'and so does a shared playlist''s track'
 );
 select lives_ok(
   $$ update public.tracks set title = 'Track A, renamed' where id = 'a1111111-1111-4111-8111-111111111111' $$,

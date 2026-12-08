@@ -41,7 +41,8 @@ import { STORAGE_KEYS } from '~/lib/storage-keys'
  * library playback (`queueEditable`). Embedded in a page (`embedded`), there
  * is no top bar: nothing to collapse, close or edit, and a bar holding only
  * Lyrics and Cast left them floating over the cover. Cast sits at the end of
- * the title's row on phones, in the controls bar from `md`. A page holds one
+ * the title's row on phones, in the controls bar from `md`, and before it the
+ * link to pass on, for a friend who may (ShareButton). A page holds one
  * track, so it gets a named Play instead of the transport buttons (previous
  * and next have nowhere to go, stop only does what a click on the waveform
  * does), and on phones a named Lyrics beside it, in the same place in both
@@ -84,6 +85,8 @@ const own = computed(() => (props.track && player.current?.id !== props.track.id
 const current = computed(() => own.value ?? player.current)
 /** What the view names (the queued summary while the full data loads). */
 const shown = computed(() => own.value ?? player.displayTrack)
+/** The page's track, when the friend it was sent to may pass on its link. */
+const shareable = computed(() => (props.embedded && props.track?.canShare ? props.track : null))
 /** Position and length: the page's track is at its start until loaded. */
 const currentTime = computed(() => (own.value ? 0 : player.currentTime))
 const duration = computed(() => (own.value ? own.value.durationSeconds ?? 0 : player.duration))
@@ -240,11 +243,19 @@ function seek(seconds: number) {
             {{ shown?.composers || '—' }}
           </p>
         </div>
-        <!-- A page's Cast: it has no top bar -->
-        <PlayerCastButton
+        <!-- A page's share and Cast: it has no top bar -->
+        <div
           v-if="embedded"
-          class="-mr-2 shrink-0"
-        />
+          class="-mr-2 flex shrink-0"
+        >
+          <ShareButton
+            v-if="shareable"
+            :id="shareable.id"
+            kind="track"
+            :title="shareable.title"
+          />
+          <PlayerCastButton />
+        </div>
       </div>
 
       <!--
@@ -363,7 +374,7 @@ function seek(seconds: number) {
       </div>
 
       <!--
-        The controls bar: controls (a page's Play), elapsed time, waveform, time left, then a page's Cast and the
+        The controls bar: controls (a page's Play), elapsed time, waveform, time left, then a page's share and Cast, and the
         volume (from `lg`: below it, a tablet, the device's own buttons set it). Below `lg` in two
         rows, the waveform and its times the whole width on top: in one row, on a 820px tablet
         the six controls would leave it little room (a page's Play alone leaves plenty).
@@ -418,6 +429,12 @@ function seek(seconds: number) {
               <span class="w-12 shrink-0 text-xs tabular-nums text-muted">{{ formatRemaining(currentTime, duration) }}</span>
             </div>
             <div class="ml-auto flex shrink-0 items-center gap-2">
+              <ShareButton
+                v-if="shareable"
+                :id="shareable.id"
+                kind="track"
+                :title="shareable.title"
+              />
               <PlayerCastButton v-if="embedded" />
               <PlayerVolume class="hidden lg:flex" />
             </div>
@@ -474,11 +491,19 @@ function seek(seconds: number) {
               {{ meta }}
             </p>
           </div>
-          <!-- A page's Cast, at the end of the title's row: it has no top bar -->
-          <PlayerCastButton
+          <!-- A page's share and Cast, at the end of the title's row: it has no top bar -->
+          <div
             v-if="embedded"
-            class="-mr-2 shrink-0"
-          />
+            class="-mr-2 flex shrink-0"
+          >
+            <ShareButton
+              v-if="shareable"
+              :id="shareable.id"
+              kind="track"
+              :title="shareable.title"
+            />
+            <PlayerCastButton />
+          </div>
         </div>
 
         <!-- The waveform seeks by dragging: never a pull-down -->

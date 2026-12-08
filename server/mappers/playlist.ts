@@ -125,6 +125,7 @@ export function toSharedPlaylist(row: SharedPlaylistRow, tracks: SharedPlaylistT
     description: row.description ?? null,
     // The database function never returns private playlists.
     visibility: row.visibility === 'public' ? 'public' : 'unlisted',
+    canShare: row.can_share,
     coverUrl: signed(row.cover_path ?? null),
     mosaic: signedMosaic(tracks.map(t => ({ cover_path: t.cover_path ?? null })), signed),
     durationSeconds: totalDuration(tracks.map(t => ({ duration_seconds: t.duration_seconds ?? null }))),

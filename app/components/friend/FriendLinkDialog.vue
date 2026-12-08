@@ -71,7 +71,7 @@ useCloseOnBack(open, () => {
         />
         <UButton
           :label="nativeShare ? 'Share link' : 'Copy link'"
-          :icon="nativeShare ? 'i-lucide-share-2' : 'i-lucide-copy'"
+          icon="i-lucide-share-2"
           @click="send"
         />
       </div>
