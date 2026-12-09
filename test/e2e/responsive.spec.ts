@@ -1036,6 +1036,28 @@ test.describe('touch screens', () => {
     await expect.poll(async () => (await deviceLog(page)).shared).toEqual([sent])
   })
 
+  test('phone: the Friends page keeps Invite beside its title and spreads its tabs across the row', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone layout only')
+    await signUp(page)
+    expect((await page.request.post('/api/friends', { data: { name: 'Marco' } })).status()).toBe(201)
+    await page.goto('/friends')
+
+    // Invite: its icon alone, on the title's row, its name still read out.
+    const title = (await page.getByRole('heading', { name: 'Friends', level: 1 }).boundingBox())!
+    const invite = page.getByRole('button', { name: 'Invite a friend' })
+    await expect(invite.getByText('Invite a friend')).toBeHidden()
+    const button = (await invite.boundingBox())!
+    expect(Math.abs((button.y + button.height / 2) - (title.y + title.height / 2))).toBeLessThanOrEqual(4)
+    expect(button.width).toBeLessThan(48)
+
+    // The tabs: as wide as the list under them, an equal share each.
+    const friendsTab = (await page.getByRole('tab', { name: 'Friends' }).boundingBox())!
+    const sentTab = (await page.getByRole('tab', { name: 'Sent' }).boundingBox())!
+    const list = (await page.getByRole('list', { name: 'Friends' }).boundingBox())!
+    expect(Math.abs(friendsTab.width - sentTab.width)).toBeLessThanOrEqual(1)
+    expect(sentTab.x + sentTab.width - friendsTab.x).toBeGreaterThan(list.width - 16)
+  })
+
   test('phone: a friend shares what they were sent, from beside its title and its rows', async ({ page, browser }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone layout only')
     test.setTimeout(90_000)
