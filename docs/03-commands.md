@@ -33,14 +33,14 @@ Docker Desktop is never started automatically: when it is not running, the comma
 | `pnpm check` | lint + typecheck + test:coverage (the tests, with the coverage floors) |
 | `pnpm db:start` · `db:stop` · `db:status` | Start / stop the local Supabase stack · print its URLs and keys |
 | `pnpm db:migrate` | **Apply new migrations to the local database, keeping its data** |
-| `pnpm db:check-migrations` | Fail, naming them, when the local database lacks migrations of `supabase/migrations/`; changes nothing. `pnpm local`, `pnpm docker`, `pnpm test:db` and the e2e tests run it first (`scripts/lib/local-migrations.mjs`) |
+| `pnpm db:check-migrations` | Fail, naming them, when the local database lacks migrations of `supabase/migrations/`; changes nothing. `pnpm local`, `pnpm docker`, `pnpm test:db`, `pnpm db:types` (and `:check`) and the e2e tests run it first (`scripts/lib/local-migrations.mjs`) |
 | `pnpm db:reset` | Start the local data afresh: the stack is stopped without a backup (its Docker volumes deleted) and started again, so the database comes back from the migrations and the seed and the storage comes back empty. It **deletes every local account, track and uploaded file**, and asks first (`--yes` answers) (`scripts/reset-local.mjs`) |
 | `pnpm db:reset:database` | The database only (`supabase db reset`, asks first): every account and track goes, the uploaded files stay on disk with nothing pointing to them |
 | `pnpm storage:clean` | The files only: deletes the local files no object of the database points to (what a database reset leaves), after saying how many; the database and the files in use stay |
 | `pnpm db:migration <name>` | Create a new, empty migration file |
 | `pnpm db:lint` | Type check of the SQL functions (plpgsql); fails on any warning |
 | `pnpm db:advisors` | Supabase's security and performance advisors on the local database (tables without RLS, unsafe functions, missing indexes…); fails on warnings, lists infos only |
-| `pnpm db:types` | Regenerate `shared/types/database.types.ts` (written only when generation succeeds) |
+| `pnpm db:types` | Regenerate `shared/types/database.types.ts` (written only when generation succeeds; refused while the local database lacks a migration, whose types it would drop) |
 | `pnpm db:types:check` | Fail when the committed `database.types.ts` differs from the schema (a migration added without `pnpm db:types`); writes nothing |
 | `pnpm db:push` | Apply pending migrations to the linked Supabase Cloud project (`--remote`; it asks first), by hand: CI does it on every merge into `main` ([13.5](13-deployment.md#135-updating-production)) |
 | `pnpm env:local` | Write `.env` from the running local stack |

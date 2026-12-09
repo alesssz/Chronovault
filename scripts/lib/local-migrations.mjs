@@ -1,6 +1,7 @@
 /**
- * Migrations the local database has not applied yet, checked before the app or the tests start
- * on it (`pnpm local`, `pnpm docker`, `pnpm test:db`, the e2e tests' globalSetup).
+ * Migrations the local database has not applied yet, checked before the app, the tests or the
+ * type generator use it (`pnpm local`, `pnpm docker`, `pnpm test:db`, `pnpm db:types`, the e2e
+ * tests' globalSetup).
  *
  * `supabase start` applies every migration only when it creates the database; one that arrives
  * later with a pull or a merge waits for `pnpm db:migrate`. Until then the code expects columns

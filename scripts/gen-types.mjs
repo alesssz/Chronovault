@@ -11,14 +11,27 @@
  * added without `pnpm db:types`. CI runs it after applying the migrations,
  * since a stale file still typechecks and the query then fails at runtime.
  *
+ * Both refuse a local database that lacks a migration of the folder: its
+ * schema is behind the code, so the file written would drop what the missing
+ * migrations add, and the comparison would blame the committed file.
+ *
  * Usage:  pnpm db:types         or   make db-types         (write the file)
  *         pnpm db:types:check   or   make db-types-check   (compare only)
  */
 import { execSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { assertMigrationsApplied } from './lib/local-migrations.mjs'
 
 const target = resolve(process.cwd(), 'shared/types/database.types.ts')
+
+try {
+  assertMigrationsApplied()
+}
+catch (error) {
+  console.error(`✖ ${error.message}`)
+  process.exit(1)
+}
 
 // The generated TypeScript, kept in memory until we know it is valid.
 let output
