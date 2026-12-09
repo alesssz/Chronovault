@@ -4,8 +4,8 @@
 
 | Command | What it does | App URL |
 |---|---|---|
-| `pnpm local` / `make local` | **Develop.** Checks Docker → **1/2** starts Supabase in Docker (if not running) → writes `.env` → **2/2** runs the Nuxt **dev server** (pages and API, hot reload) in the foreground. Warns when the `pnpm docker` container is also running, since it serves an older build. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops Nuxt; Supabase keeps running. | http://localhost:3100 |
-| `pnpm docker` / `make docker` | **Try the production build.** Checks Docker → starts Supabase → writes `.env.docker` → builds the **production image** and starts the container in the background → waits until `/api/health` answers. No hot reload: run it again after a change. | http://localhost:8180 |
+| `pnpm local` / `make local` | **Develop.** Checks Docker → **1/2** starts Supabase in Docker (if not running) → stops when its database lacks a migration of `supabase/migrations/`, naming it (`pnpm db:migrate` applies it) → writes `.env` → **2/2** runs the Nuxt **dev server** (pages and API, hot reload) in the foreground. Warns when the `pnpm docker` container is also running, since it serves an older build. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops Nuxt; Supabase keeps running. | http://localhost:3100 |
+| `pnpm docker` / `make docker` | **Try the production build.** Checks Docker → starts Supabase → stops, as `pnpm local` does, when its database lacks a migration → writes `.env.docker` → builds the **production image** and starts the container in the background → waits until `/api/health` answers. No hot reload: run it again after a change. | http://localhost:8180 |
 | `make docker-stop` | Stops only the app container of `pnpm docker`; Supabase keeps running. | |
 | `pnpm stop` / `make stop` | Removes the app container and stops Supabase. **Data is kept** (Docker volumes) for the next start. Works also without a `.env.docker` (someone who only used `pnpm local`). | |
 | `make docker-logs` | Follows the app container logs (`docker compose logs -f app`). | |
@@ -28,11 +28,12 @@ Docker Desktop is never started automatically: when it is not running, the comma
 | `pnpm test` | All Vitest tests (unit + components) |
 | `pnpm test:unit` · `pnpm test:nuxt` | Unit tests only · component tests only |
 | `pnpm test:watch` · `pnpm test:coverage` | Watch mode · totals in the terminal, per-file report in `coverage/index.html`, failing below the floors ([12](12-testing.md#12-testing)) |
-| `pnpm test:db` | pgTAP database tests (local Supabase must be running) |
+| `pnpm test:db` | pgTAP database tests (local Supabase must be running); stops first when the local database lacks a migration |
 | `pnpm test:e2e` · `pnpm test:e2e:ui` | Playwright end-to-end tests · in UI mode |
 | `pnpm check` | lint + typecheck + test:coverage (the tests, with the coverage floors) |
 | `pnpm db:start` · `db:stop` · `db:status` | Start / stop the local Supabase stack · print its URLs and keys |
 | `pnpm db:migrate` | **Apply new migrations to the local database, keeping its data** |
+| `pnpm db:check-migrations` | Fail, naming them, when the local database lacks migrations of `supabase/migrations/`; changes nothing. `pnpm local`, `pnpm docker`, `pnpm test:db` and the e2e tests run it first (`scripts/lib/local-migrations.mjs`) |
 | `pnpm db:reset` | Start the local data afresh: the stack is stopped without a backup (its Docker volumes deleted) and started again, so the database comes back from the migrations and the seed and the storage comes back empty. It **deletes every local account, track and uploaded file**, and asks first (`--yes` answers) (`scripts/reset-local.mjs`) |
 | `pnpm db:reset:database` | The database only (`supabase db reset`, asks first): every account and track goes, the uploaded files stay on disk with nothing pointing to them |
 | `pnpm storage:clean` | The files only: deletes the local files no object of the database points to (what a database reset leaves), after saying how many; the database and the files in use stay |

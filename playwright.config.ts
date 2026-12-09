@@ -21,9 +21,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 2,
   retries: process.env.CI ? 1 : 0,
-  // The accounts the tests sign up are deleted, with their tracks and files, before and after a
-  // run; during it they are owners (test-owners.ts, whose setup returns its own teardown).
-  globalSetup: ['./test/e2e/test-accounts.ts', './test/e2e/test-owners.ts'],
+  // A local database missing a migration stops the run first (migrations.ts). The accounts the
+  // tests sign up are deleted, with their tracks and files, before and after a run; during it they
+  // are owners (test-owners.ts, whose setup returns its own teardown).
+  globalSetup: ['./test/e2e/migrations.ts', './test/e2e/test-accounts.ts', './test/e2e/test-owners.ts'],
   globalTeardown: './test/e2e/test-accounts.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },

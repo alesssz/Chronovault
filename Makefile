@@ -175,7 +175,7 @@ db-advisors: ## Supabase's security and performance advisors; fails on warnings
 	$(PNPM) db:advisors
 
 db-test: ## pgTAP tests for RLS and constraints
-	$(SUPABASE) test db
+	$(PNPM) test:db
 
 db-studio: ## Supabase Studio address
 	@echo "Supabase Studio: http://127.0.0.1:54323"
