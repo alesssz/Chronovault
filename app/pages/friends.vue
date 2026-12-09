@@ -182,21 +182,27 @@ async function confirm(): Promise<void> {
 
 <template>
   <UContainer class="py-6 sm:py-8">
-    <!-- Title, what the page is for, and "Invite a friend" -->
-    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h1 class="text-2xl font-semibold tracking-tight">
+    <!--
+      Title with "Invite a friend" beside it, as a playlist's page has its actions, and what the
+      page is for under them. On phones the button is its icon alone (its name from `sm`,
+      `aria-label` naming it meanwhile): spelt out, it wrapped onto a row of its own.
+    -->
+    <div class="mb-6">
+      <div class="flex items-center gap-3">
+        <h1 class="min-w-0 flex-1 text-2xl font-semibold tracking-tight">
           Friends
         </h1>
-        <p class="mt-1 text-sm text-muted">
-          Invite a friend with a link: they sign in with their Google account, and you approve it here.
-        </p>
+        <UButton
+          icon="i-lucide-user-plus"
+          aria-label="Invite a friend"
+          @click="openInvite"
+        >
+          <span class="hidden sm:inline">Invite a friend</span>
+        </UButton>
       </div>
-      <UButton
-        label="Invite a friend"
-        icon="i-lucide-user-plus"
-        @click="openInvite"
-      />
+      <p class="mt-1 text-sm text-muted">
+        Invite a friend with a link: they sign in with their Google account, and you approve it here.
+      </p>
     </div>
 
     <!-- Nobody invited yet -->
@@ -210,13 +216,15 @@ async function confirm(): Promise<void> {
     />
 
     <template v-else>
+      <!-- Phones: the whole row, an equal share each (`basis-0`), as the share pages' buttons; from `sm` as wide as their names -->
       <UTabs
         v-model="tab"
         :items="tabs"
         :content="false"
         variant="pill"
         size="sm"
-        class="mb-4 w-fit"
+        class="mb-4 sm:w-fit"
+        :ui="{ trigger: 'basis-0 sm:basis-auto' }"
         aria-label="Friends page view"
       />
 

@@ -61,21 +61,6 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 **Recommended.** A): placeholders in the content's shape say what is coming and leave nothing to jump when it arrives, which a spinner does not; the loading screen covers the first visit, when there is no app yet to draw them. Done when, with the network slowed (DevTools, *Slow 4G*), no page is ever blank: the loading screen, then each page's placeholders, then its content in the same place; and an end-to-end test holds a page's request back (`page.route`) and sees the placeholders, then the content.
 
-### UI-52 The Friends page spends its first rows on a lone button and a pair of tabs
-
-**Priority:** low · **Kind:** layout, phones · **Found:** 2026-12-06
-
-**What is wrong.** On a phone the Friends page (the owner's) stacks three rows before its list: the title with its sentence, "Invite a friend" on a row of its own, then the Friends and Sent tabs on another, only as wide as their names. The button and the tabs each take a row of mostly empty space, and the list starts lower than it needs to.
-
-**Where.** `pages/friends.vue`: the header (`flex-wrap`, the button wrapping under the title block) and `UTabs` (`w-fit`).
-
-**Options.**
-- A) **As the owner's playlist page:** Invite beside the title, its icon alone on phones (its name from `sm`), the sentence under them; the tabs the whole width on phones, an equal share each, as the share pages' buttons.
-- B) **The tabs and Invite on one row:** the tabs on the left, the button on the right.
-- C) **Invite as a floating button** at the bottom right on phones.
-
-**Recommended.** A): the pattern the playlist page already has (the page's action beside its title), and tabs that fill their row instead of leaving most of it empty. Done when, at 390 px, no row holds a lone button, Invite sits on the title's row, the tabs span the row, and the list starts higher than now; checked in `responsive.spec.ts` (phone).
-
 ## Features (FEAT)
 
 ### FEAT-5 Plays and votes by friends are counted per browser
