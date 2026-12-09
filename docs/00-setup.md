@@ -190,7 +190,7 @@ pnpm db:migrate      # when supabase/migrations/ has new files: applies them, ke
 pnpm local
 ```
 
-`pnpm local` does not apply new migrations to a database that already exists: without `pnpm db:migrate`, the app's new code would find the old schema. It stops instead, naming the migrations missing, and so do `pnpm docker`, `pnpm test:db` and the e2e tests. When Supabase itself was updated (a new CLI version in `pnpm-lock.yaml`), `pnpm stop` first, so the next start uses the new images.
+`pnpm local` does not apply new migrations to a database that already exists: without `pnpm db:migrate`, the app's new code would find the old schema. It stops instead, naming the migrations missing, and so do `pnpm docker`, `pnpm test:db`, `pnpm db:types` and the e2e tests. When Supabase itself was updated (a new CLI version in `pnpm-lock.yaml`), `pnpm stop` first, so the next start uses the new images.
 
 ## 0.8 Starting over
 
