@@ -153,9 +153,11 @@ Chronovault/
 │                                     #   · helpers.ts (tracks, playlists and friends through the API, accounts, generated WAVs)
 │                                     #   · test-accounts.ts (deletes the test accounts before and after a run)
 │                                     #   · test-owners.ts (makes them owners during a run) · local-db.ts (SQL on the local database)
+│                                     #   · migrations.ts (stops the run when the local database lacks a migration)
 ├── scripts/
 │   ├── stack.mjs                     # pnpm local / docker / stop
 │   ├── lib/local-stack.mjs           # Docker check, Supabase status, .env writing
+│   ├── check-migrations.mjs          # pnpm db:check-migrations · lib/local-migrations.mjs (the migrations the local database lacks)
 │   ├── reset-local.mjs               # pnpm db:reset / db:reset:database / storage:clean (11.5)
 │   ├── lib/local-storage.mjs         # the local Storage's files on disk, and which ones no row points to
 │   ├── setup-env.mjs                 # pnpm env:local

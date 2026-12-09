@@ -25,6 +25,7 @@
 | `source ~/.zshrc` prints `command not found: compdef` (macOS) | Another tool's completion runs before zsh's: add `autoload -Uz compinit && compinit` on the line before it |
 | `npm warn install-scripts … pnpm@12.14.0` | Harmless: pnpm works without its install script. `npm i -g pnpm@12.14.0 --allow-scripts=pnpm` silences it and uses the native binary |
 | "Docker is not running" | Open Docker Desktop and wait for the engine; if it hangs while starting, use **Restart** from its tray menu. Windows: if it complains about WSL, run `wsl --update` in an administrator PowerShell |
+| `The local database is missing a migration` (`pnpm local`, `pnpm docker`, `pnpm test:db`, the e2e tests) | A pull or a merge brought migrations the local database has not applied: `pnpm db:migrate` applies them, keeping the data |
 | `supabase start` fails | Docker must be running; `pnpm db:stop`, then try again |
 | `supabase start`: `Bind for 0.0.0.0:54322 failed: port is already allocated` | Another Supabase stack holds the ports: `docker ps` shows it (`supabase_db_<project>`). Stop it with `pnpm exec supabase stop --project-id <project>` (its data stays in Docker volumes) |
 | A change (or a fix just merged) does not show up | Check the address. **:8180** is the `pnpm docker` container: it serves the build of its last `pnpm docker`, so run that again, or develop on **:3100** with `pnpm local` (which warns when the container is still up; `make docker-stop` stops it). An **installed app (PWA)** may still be on its cached version: close it and open it again, or reload |

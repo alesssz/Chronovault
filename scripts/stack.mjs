@@ -28,6 +28,7 @@ import {
   waitForUrl,
   writeEnvFile,
 } from './lib/local-stack.mjs'
+import { assertMigrationsApplied } from './lib/local-migrations.mjs'
 
 /** Where the app container answers (compose.yaml maps 8180 → 3000). */
 const DOCKER_APP_URL = 'http://localhost:8180'
@@ -56,6 +57,7 @@ async function local() {
 
   console.log('▸ 1/2 Supabase (Docker)')
   const status = await ensureSupabase()
+  assertMigrationsApplied()
   writeEnvFile(resolve('.env'), {
     SUPABASE_URL: status.API_URL,
     SUPABASE_KEY: publishableKey(status),
@@ -82,6 +84,7 @@ async function local() {
 async function docker() {
   await ensureDocker()
   const status = await ensureSupabase()
+  assertMigrationsApplied()
 
   writeEnvFile(resolve('.env.docker'), {
     NUXT_PUBLIC_SUPABASE_URL: dockerSupabaseUrl(status.API_URL),
