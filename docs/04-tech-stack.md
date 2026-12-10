@@ -19,7 +19,7 @@
 | Validation | **Zod 4** | The same schemas for client forms and API bodies |
 | Visit statistics | **Vercel Web Analytics** (`@vercel/analytics`) | Cookieless page-view counting on the share pages, read back through its REST API |
 | PWA | **@vite-pwa/nuxt** | Manifest, icons, Workbox service worker (static assets only) |
-| Brand images | **sharp** (development only) | Draws the favicon, the PWA icons and the fallback cover (`pnpm generate:brand`); the results are committed |
+| Brand images | **sharp** (development only) | Draws the favicon, the PWA icons and the fallback cover, and writes the loading screen (`pnpm generate:brand`); the results are committed |
 | Tests | **Vitest 5**, **@nuxt/test-utils**, **Playwright**, **pgTAP** | Unit, components, end-to-end, database |
 | Code quality | ESLint 10 (`@nuxt/eslint`, stylistic rules, no Prettier), vue-tsc | |
 | Package manager | **pnpm 12** | Store inside the project (`.pnpm-store/`) |

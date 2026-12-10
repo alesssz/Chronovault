@@ -205,15 +205,41 @@ function isPrivateNow(visibility: string): boolean {
       class="mb-6"
     />
 
-    <!-- First load -->
+    <!-- First load: the totals, the two charts and the shared pages, in their places -->
     <div
       v-if="!report && !plays && loading"
-      class="flex justify-center py-16"
+      role="status"
+      class="space-y-6"
+      data-testid="stats-loading"
     >
-      <UIcon
-        name="i-lucide-loader-circle"
-        class="size-6 animate-spin text-muted"
-      />
+      <span class="sr-only">Loading statistics</span>
+      <div
+        class="space-y-6"
+        aria-hidden="true"
+      >
+        <div class="grid grid-cols-3 gap-3 sm:gap-4">
+          <USkeleton
+            v-for="n in 6"
+            :key="n"
+            class="h-20 rounded-lg sm:h-25"
+          />
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <USkeleton
+            v-for="n in 2"
+            :key="n"
+            class="h-69 rounded-lg"
+          />
+        </div>
+        <UCard :ui="{ body: 'p-0 sm:p-0' }">
+          <USkeleton class="mx-4 mt-4 h-4 w-28 sm:mx-5 sm:mt-5" />
+          <SkeletonRows
+            :rows="3"
+            picture="size-10"
+            row-class="px-4 py-2.5 sm:px-5"
+          />
+        </UCard>
+      </div>
     </div>
 
     <div

@@ -44,22 +44,7 @@ This page is not a numbered section of the docs: it changes all the time, and it
 
 ## Interface (UI)
 
-### UI-50 A page loading shows nothing, as if the app had stopped
-
-**Priority:** medium · **Kind:** loading states · **Found:** 2026-12-06
-
-**What is wrong.** In production a page can take a second or two to show, on the first visit most of all, and meanwhile there is nothing to say that the app is working. The signed-in pages are rendered in the browser (`ssr: false`, [5.3](05-architecture.md#53-where-everything-runs)): on a first visit the browser gets no page of its own until the code arrives, and then each page waits for its data. Only the library (`USkeleton`) and the player bar have placeholders. Playlists, Versions and Friends show an empty area until their data comes (their empty state rightly waits for the end of loading, but nothing is drawn meanwhile), and so do Statistics, the track editor, a playlist's page, Shared with me and the profile. `NuxtLoadingIndicator` (`app.vue`) draws a thin bar only on a navigation inside the app, and stops when the route is ready, not when its data is.
-
-**Where.**
-- **Before the app starts:** Nuxt's `spaLoadingTemplate` (`app/spa-loading-template.html`, absent), the HTML a browser-rendered route gets before the code runs.
-- **While a page loads its data:** `pages/playlists/index.vue` and `pages/versions/index.vue` (`PlaylistGrid`), `pages/friends.vue`, `pages/stats.vue`, `pages/tracks/[id]/edit.vue`, `components/playlist/PlaylistEditor.vue`, `pages/shared.vue`, the profile page: each knows its `status` (`useAsyncData`).
-
-**Options.**
-- A) **Placeholders shaped like the content**, per page while it loads (a grid of cards, rows, the editor's form), from a few shared components (a card grid, a list of rows), plus a loading screen before the app starts: the logo on the theme's background (`spa-loading-template.html`, static, light or dark by `prefers-color-scheme`).
-- B) **One spinner** in the middle of every page while it loads.
-- C) **The loading screen alone**, before the app starts.
-
-**Recommended.** A): placeholders in the content's shape say what is coming and leave nothing to jump when it arrives, which a spinner does not; the loading screen covers the first visit, when there is no app yet to draw them. Done when, with the network slowed (DevTools, *Slow 4G*), no page is ever blank: the loading screen, then each page's placeholders, then its content in the same place; and an end-to-end test holds a page's request back (`page.route`) and sees the placeholders, then the content.
+Nothing pending.
 
 ## Features (FEAT)
 

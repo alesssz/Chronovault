@@ -7,18 +7,51 @@ import type { PlaylistSummary } from '~~/shared/types/playlist'
  * card opens the item's page (/playlists/:id or /versions/:id, by its purpose).
  * A group with feedback the owner has not seen yet gets a "new" badge on its
  * cover (`unseen`).
+ *
+ * With `loading` (the list's first answer still to come) it draws
+ * placeholder cards in the same grid, so the cards arrive where they were.
  */
 withDefaults(defineProps<{
   /** The cards to show, in order (the lists come newest first from the API). */
   items: PlaylistSummary[]
   /** Unseen votes per item id (Versions page); items without any show no badge. */
   unseen?: Record<string, number>
-}>(), { unseen: () => ({}) })
+  /** Placeholder cards instead of `items`, read out as this text ("Loading playlists"). */
+  loading?: string
+}>(), { unseen: () => ({}), loading: undefined })
+
+/** The grid's columns: 2 on phones, up to 5 on wide screens. */
+const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 </script>
 
 <template>
-  <!-- 2 columns on phones, up to 5 on wide screens -->
-  <ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+  <!-- Placeholders: a cover and two lines per card, two full rows on wide screens -->
+  <div
+    v-if="loading"
+    role="status"
+    data-testid="playlist-grid-loading"
+  >
+    <span class="sr-only">{{ loading }}</span>
+    <ul
+      :class="GRID"
+      aria-hidden="true"
+    >
+      <li
+        v-for="n in 10"
+        :key="n"
+        class="p-2"
+      >
+        <USkeleton class="aspect-square w-full rounded-lg" />
+        <USkeleton class="mt-2 h-5 w-3/4" />
+        <USkeleton class="mt-1.5 h-4 w-1/2" />
+      </li>
+    </ul>
+  </div>
+
+  <ul
+    v-else
+    :class="GRID"
+  >
     <!-- One card per item; the whole card is the link -->
     <li
       v-for="playlist in items"
