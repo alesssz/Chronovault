@@ -24,9 +24,10 @@ usePageTitle('Shared with me')
 const user = useSupabaseUser()
 const { account, refresh } = useAccount()
 // What was sent; empty until read, and when reading fails (the states below say why).
-const { data: items, refresh: refreshItems } = useAsyncData('shared-with-me', () => sharedWithMeApi.list(), {
+const { data: items, refresh: refreshItems, status: itemsStatus } = useAsyncData('shared-with-me', () => sharedWithMeApi.list(), {
   default: (): SharedWithMeItem[] => [],
 })
+const settled = useSettled(itemsStatus)
 
 /** Reads the account and the items again. */
 function reload() {
@@ -132,6 +133,26 @@ const waitingFor = computed(() => {
           </ul>
         </UCard>
       </section>
+    </div>
+
+    <!-- A sender and their rows, until the first answer -->
+    <div v-else-if="!settled">
+      <div
+        class="mb-3 flex items-center gap-3"
+        aria-hidden="true"
+      >
+        <USkeleton class="size-9 shrink-0 rounded-full" />
+        <USkeleton class="h-5 w-40" />
+      </div>
+      <UCard
+        variant="outline"
+        :ui="{ body: 'p-0 sm:p-0' }"
+      >
+        <SkeletonRows
+          label="Loading what was shared with you"
+          :rows="3"
+        />
+      </UCard>
     </div>
 
     <!-- Accepted, not approved yet: who the owner will see asking -->

@@ -45,9 +45,12 @@ const editing = ref(false)
 const providers = computed(() => (user.value?.app_metadata?.providers as string[] | undefined) ?? [])
 
 // --- The owner's library -------------------------------------------------------------------
-const { data: library } = useAsyncData('profile-library', () => (owner.value ? accountApi.library() : Promise.resolve(null)), {
+const { data: library, status: libraryStatus } = useAsyncData('profile-library', () => (owner.value ? accountApi.library() : Promise.resolve(null)), {
   default: (): LibrarySummary | null => null,
 })
+const librarySettled = useSettled(libraryStatus)
+/** The library's first answer is still to come: its numbers and last uploads show placeholders. */
+const libraryLoading = computed(() => owner.value && !librarySettled.value)
 /** The numbers only the owner sees. */
 const stats = computed(() => {
   const summary = library.value
@@ -165,6 +168,7 @@ const fill = { root: 'flex flex-col', body: 'flex flex-1 flex-col' }
             :person="account"
             :editable="owner"
             :stats="stats"
+            :stats-loading="libraryLoading"
             @edit="editing = true"
           />
           <div class="grid items-stretch gap-4 md:grid-cols-2">
@@ -193,9 +197,16 @@ const fill = { root: 'flex flex-col', body: 'flex flex-1 flex-col' }
                   />
                 </div>
               </template>
+              <SkeletonRows
+                v-if="libraryLoading"
+                label="Loading your latest uploads"
+                :rows="3"
+                picture="size-10"
+                row-class="py-2"
+              />
               <!-- From the top: with one or two tracks, the rest of the card's height stays below them -->
               <ul
-                v-if="latest.length"
+                v-else-if="latest.length"
                 class="flex flex-col divide-y divide-default"
                 aria-label="Latest uploads"
               >

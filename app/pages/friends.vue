@@ -18,6 +18,7 @@ usePageTitle('Friends')
 
 // The cached list, shared with the header's dot.
 const { friends, status, refresh, remember, forget } = useFriends()
+const settled = useSettled(status)
 // Success messages (failures go through useAsyncTask).
 const toast = useToast()
 // Copying a row's link, or the share sheet on phones.
@@ -205,9 +206,26 @@ async function confirm(): Promise<void> {
       </p>
     </div>
 
+    <!-- The tabs and the friends' card, until the list's first answer -->
+    <template v-if="!friends.length && !settled">
+      <USkeleton class="mb-4 h-9 w-full rounded-lg sm:w-40" />
+      <UCard
+        variant="outline"
+        :ui="{ body: 'p-0 sm:p-0' }"
+      >
+        <SkeletonRows
+          label="Loading friends"
+          :rows="3"
+          picture="size-8"
+          round
+          row-class="px-3 py-4 sm:px-4"
+        />
+      </UCard>
+    </template>
+
     <!-- Nobody invited yet -->
     <UEmpty
-      v-if="!friends.length && status !== 'pending'"
+      v-else-if="!friends.length"
       icon="i-lucide-users"
       title="No friends yet"
       description="Invite someone: you get a link to send them, valid for 7 days."

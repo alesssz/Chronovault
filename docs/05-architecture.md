@@ -89,6 +89,8 @@ The local database and the production database are **completely separate**: acco
 
 The `@nuxtjs/supabase` route middleware sends signed-out visitors to `/login`, except on `/t/*`, `/p/*` and `/reset-password` (its session comes from the email's link).
 
+**While a page loads, it is never blank.** A client-only route's HTML holds nothing of the app until its code has run: until then, and until the first page has the data it waits for (`await useAsyncData`: the track editor, a playlist's or group's page, an invitation), the browser shows the **loading screen** (`app/spa-loading-template.html`, Nuxt's `spaLoadingTemplate`, made by `pnpm generate:brand`): the app icon on the theme's background, in the theme chosen in the app, which the color-mode script in the head has set on `<html>` by then. Inside the app, a page that waits for its data keeps the previous one on screen under the progress bar (`NuxtLoadingIndicator`) until it is ready. The other pages open at once and draw **placeholders** in the shape of their content until their list's first answer: the library's rows, the cards of Playlists and Versions (`PlaylistGrid` with `loading`), the rows of Friends, Shared with me and the profile's last uploads (`SkeletonRows`), the Statistics dashboard. Only the first answer: a refresh (the page opened again, the app back on screen) keeps what is there, and an empty list its empty state (`useSettled`).
+
 Server-rendered pages hand the Pinia state they built to the browser, which applies it to the stores. The player's volume, shuffle and repeat are read from this browser's `localStorage` instead, so they are `skipHydrate` refs: opening `/t/…` and then the library keeps the settings saved on the device.
 
 ## 5.5 Reusable building blocks
@@ -205,7 +207,7 @@ Nuxt UI's default is step 500 in the light theme and 400 in the dark one. Step 5
 | `cover-fallback.webp` | the cover of tracks and playlists without one, in the app and on the lock screen; precached by the service worker | the artwork, central square, 800×800 |
 | `cover-fallback.jpg` | the same in link previews (not every chat app reads WebP) | the same |
 
-After changing the mark, the colours or the artwork: `pnpm generate:brand`, then commit the files. The brand test fails while the favicon still draws an old mark, or when a file the head or the manifest names is missing.
+The same script writes the loading screen (`app/spa-loading-template.html`, 5.4): the `full` mark on its rounded tile, as the PWA icons, inlined as a data URI. After changing the mark, the colours or the artwork: `pnpm generate:brand`, then commit the files. The brand test fails while the favicon still draws an old mark, or when a file the head or the manifest names is missing.
 
 ---
 

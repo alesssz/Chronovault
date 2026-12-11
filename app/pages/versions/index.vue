@@ -9,6 +9,7 @@ usePageTitle('Versions')
 
 // The cached list of groups (shared with the group pages and "Share for feedback").
 const { items: groups, status, refresh } = usePlaylistList('versions')
+const settled = useSettled(status)
 // Votes and comments since the owner's last visit to each group (the cards' "new" badges).
 const { unseen, refresh: refreshUnseen } = useUnseenFeedback()
 
@@ -33,7 +34,7 @@ onMounted(() => {
 
     <!-- No groups yet: how to make one -->
     <UEmpty
-      v-if="!groups.length && status !== 'pending'"
+      v-if="!groups.length && settled"
       icon="i-lucide-layers"
       title="No versions shared yet"
       description="In the library, tap Select, tick the versions of a song and use “Share for feedback”."
@@ -42,11 +43,12 @@ onMounted(() => {
       data-testid="versions-empty"
     />
 
-    <!-- Group cards, "N new" on those with feedback not seen yet -->
+    <!-- Group cards, "N new" on those with feedback not seen yet; placeholders until the first answer -->
     <PlaylistGrid
       v-else
       :items="groups"
       :unseen="unseen.groups"
+      :loading="settled ? undefined : 'Loading versions'"
     />
   </UContainer>
 </template>

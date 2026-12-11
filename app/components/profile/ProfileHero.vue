@@ -15,7 +15,9 @@ const props = withDefaults(defineProps<{
   editable?: boolean
   /** The library's numbers ("21 tracks"), shown to the owner alone. */
   stats?: string[]
-}>(), { editable: false, stats: () => [] })
+  /** The numbers are on their way: a placeholder line holds their place. */
+  statsLoading?: boolean
+}>(), { editable: false, stats: () => [], statsLoading: false })
 
 const emit = defineEmits<{ edit: [] }>()
 
@@ -99,8 +101,12 @@ const blank = computed(() => props.editable && !props.person.tagline && !props.p
       </p>
 
       <!-- What only the owner sees: the library's numbers -->
+      <USkeleton
+        v-if="statsLoading"
+        class="mt-3 h-5 w-full max-w-sm"
+      />
       <p
-        v-if="stats.length"
+        v-else-if="stats.length"
         class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted"
         data-testid="profile-stats"
       >

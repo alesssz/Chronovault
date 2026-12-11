@@ -8,6 +8,7 @@ usePageTitle('Playlists')
 
 // The cached list of curated playlists, and the "New playlist" dialog.
 const { playlists, status, refresh, openCreateDialog } = usePlaylists()
+const settled = useSettled(status)
 
 // Track edits and deletions elsewhere change counts and mosaics.
 onMounted(() => void refresh())
@@ -30,17 +31,18 @@ onMounted(() => void refresh())
 
     <!-- No playlists yet -->
     <UEmpty
-      v-if="!playlists.length && status !== 'pending'"
+      v-if="!playlists.length && settled"
       icon="i-lucide-list-music"
       title="No playlists yet"
       description="Create one here, or use “Add to playlist” in a track's menu."
       class="py-16"
     />
 
-    <!-- Playlist cards -->
+    <!-- Playlist cards, or their placeholders until the list's first answer -->
     <PlaylistGrid
       v-else
       :items="playlists"
+      :loading="settled ? undefined : 'Loading playlists'"
     />
   </UContainer>
 </template>
