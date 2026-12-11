@@ -8,7 +8,7 @@ Chronovault/
 │   ├── app.config.ts                 # Nuxt UI theme: gold, spectral blue, night blue (5.6)
 │   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the tab bar and the player bar
 │   ├── components/
-│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · EmailSentNotice.vue ("Check your email" after a link is sent)
+│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · EmailSentNotice.vue ("Check your email" after a link is sent) · PasswordField.vue (a new password's input: its strength as a line under it, its rules ticked below)
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
@@ -87,6 +87,8 @@ Chronovault/
 │   │   ├── play-tracker.ts           #   when listening becomes a play (30 s or half; completed at 90%)
 │   │   ├── keyboard-shortcuts.ts     #   the player's shortcuts: which key does what, and when a key is someone else's
 │   │   ├── listener-id.ts            #   this browser's random id, for plays and votes
+│   │   ├── password.ts               #   a new password's rules, as Supabase Auth enforces them, and the forms' own (7.1)
+│   │   ├── password-strength.ts      #   how hard a new password is to guess (zxcvbn-ts, imported on demand)
 │   │   ├── reset-session.ts          #   whether a session may choose a new password: opened by a reset link a moment ago
 │   │   ├── storage-keys.ts           #   every localStorage key, and the move of keys under the legacy chronoplayer: prefix
 │   │   ├── web-analytics.ts          #   which pages Vercel Web Analytics may count

@@ -76,7 +76,7 @@ export function uniqueId(): string {
 }
 
 /** The password of every account the tests make. */
-export const TEST_PASSWORD = 'password-e2e-123'
+export const TEST_PASSWORD = 'Password-e2e-123'
 
 /**
  * Makes an account without signing in, as Google does for a friend in production: the app has no

@@ -168,6 +168,19 @@ export default defineNuxtConfig({
   vite: {
     // The FLAC worker loads libFLAC with a dynamic import: ES module workers are required.
     worker: { format: 'es' },
+    // Nuxt's own chunk names (`_nuxt/[hash].js`), except the chunks made of zxcvbn-ts alone, named
+    // so the service worker can leave them out of its precache (pwa.workbox.globIgnores).
+    $client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            chunkFileNames: chunk => chunk.moduleIds.length > 0 && chunk.moduleIds.every(id => id.includes('/@zxcvbn-ts/'))
+              ? '_nuxt/zxcvbn-[hash].js'
+              : '_nuxt/[hash].js',
+          },
+        },
+      },
+    },
     // Pre-bundled at dev startup: otherwise Vite discovers them on the first
     // visit to the page that imports them, and reloads it.
     optimizeDeps: {
@@ -175,6 +188,10 @@ export default defineNuxtConfig({
         '@tanstack/vue-virtual',
         '@vercel/analytics/nuxt/runtime',
         '@vueuse/integrations/useSortable',
+        '@zxcvbn-ts/core',
+        '@zxcvbn-ts/language-common',
+        '@zxcvbn-ts/language-en',
+        '@zxcvbn-ts/language-it',
         'browser-id3-writer',
         'hash-wasm',
         'libflacjs/dist/libflac.wasm.js',
@@ -243,6 +260,10 @@ export default defineNuxtConfig({
       // without a cover keep it offline; its JPEG twin is for link previews
       // only and stays out.
       globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
+      // zxcvbn-ts's dictionaries, about 1.6 MB the password pages import on demand (vite.$client
+      // below names their chunks): precached, every install would download them, even owners who
+      // never choose a password in the app.
+      globIgnores: ['**/_nuxt/zxcvbn-*.js'],
       navigateFallback: null,
     },
     devOptions: {

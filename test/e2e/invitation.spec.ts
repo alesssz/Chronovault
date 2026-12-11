@@ -112,7 +112,13 @@ test('a friend joins with an email and a password, confirmed from the email on a
   const email = testEmail({ confirm: true })
   const form = friend.getByTestId('invitation-account-form')
   await form.getByRole('textbox', { name: 'Email' }).fill(email)
+  // A password holding a piece of the address is refused, whatever its case.
+  await form.locator('input[name="password"]').fill('Listener-Confirm-2026')
+  await expect(form.getByTestId('password-rules').getByRole('listitem').filter({ hasText: 'Not your name or email' })).toHaveAttribute('data-met', 'false')
   await form.locator('input[name="password"]').fill(TEST_PASSWORD)
+  // The rules of a new password, all met (password-reset.spec.ts tries a weak one and a mismatch).
+  await expect(form.getByTestId('password-summary')).toContainText('All requirements met')
+  await form.locator('input[name="confirm"]').fill(TEST_PASSWORD)
   await form.getByRole('button', { name: 'Create account' }).click()
   await expect(friend.getByRole('heading', { name: 'Check your email' })).toBeVisible()
   await expect(friend.getByTestId('email-sent-address')).toHaveText(`${email}.`)
@@ -168,7 +174,8 @@ test('an address with an account already is told to sign in: no email, the same 
   await friend.goto(`/invite/${invited.invitationCode}`)
   const form = friend.getByTestId('invitation-account-form')
   await form.getByRole('textbox', { name: 'Email' }).fill(email)
-  await form.locator('input[name="password"]').fill('another-password-456')
+  await form.locator('input[name="password"]').fill('Another-password-456')
+  await form.locator('input[name="confirm"]').fill('Another-password-456')
   const signUpAnswer = friend.waitForResponse(response => new URL(response.url()).pathname === '/auth/v1/signup')
   await form.getByRole('button', { name: 'Create account' }).click()
   const answer = await signUpAnswer
@@ -182,7 +189,7 @@ test('an address with an account already is told to sign in: no email, the same 
 
   // The password stays the account's own.
   const other = await visitor(browser)
-  await fillSignIn(other, email, 'another-password-456')
+  await fillSignIn(other, email, 'Another-password-456')
   await expect(other.getByText('Invalid login credentials', { exact: true })).toBeVisible()
 
   // Sign in, from the notice: back to the invitation, accepted.
