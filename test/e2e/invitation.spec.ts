@@ -1,7 +1,9 @@
 /**
  * End-to-end, the friend's side of an invitation: the invitation page greets them by the name the
  * owner gave them; an email and a password make their account once the emailed link, opened on
- * another device, confirms the address, and the link brings them back to the invitation; signing
+ * another device, confirms the address, and the link brings them back to the invitation, while
+ * an address that has an account already is told to sign in, its account unchanged and no email
+ * sent; signing
  * in from it comes back to it and accepts it, and the friend lands on
  * Shared with me, waiting for approval, with none of the owner's pages, and their profile names
  * who invited them; once the owner approves
@@ -12,7 +14,7 @@
  * is made the way Google would make it, a new listener, and signed in with its password.
  */
 import { expect, test, type Browser, type Page } from './fixtures'
-import { TEST_PASSWORD, createAccount, emailedLink, fillSignIn, inviteFriend, signUp, testEmail } from './helpers'
+import { TEST_PASSWORD, createAccount, emailSubjects, emailedLink, fillSignIn, inviteFriend, signUp, testEmail } from './helpers'
 
 /** A browser of its own, signed in as nobody. */
 async function visitor(browser: Browser): Promise<Page> {
@@ -149,4 +151,45 @@ test('a friend joins with an email and a password, confirmed from the email on a
   await phone.getByRole('textbox', { name: 'Email' }).fill(email)
   await phone.getByRole('button', { name: 'Send link' }).click()
   expect(await emailedLink(request, email, 'Reset your Chronovault password')).toMatch(/\/reset-password\?token_hash=/)
+})
+
+test('an address with an account already is told to sign in: no email, the same password; Sign in accepts', async ({ page, browser, request }) => {
+  await signUp(page)
+  const invited = await inviteFriend(page, 'Sara')
+
+  // A friend with an account of their own (from another owner's invitation, or Google's).
+  const friend = await visitor(browser)
+  const email = testEmail({ listener: true })
+  await createAccount(friend, email)
+  const emailsBefore = await emailSubjects(request, email)
+
+  // The invitation's form with that address and another password: Supabase refuses it, and the
+  // page says to sign in instead.
+  await friend.goto(`/invite/${invited.invitationCode}`)
+  const form = friend.getByTestId('invitation-account-form')
+  await form.getByRole('textbox', { name: 'Email' }).fill(email)
+  await form.locator('input[name="password"]').fill('another-password-456')
+  const signUpAnswer = friend.waitForResponse(response => new URL(response.url()).pathname === '/auth/v1/signup')
+  await form.getByRole('button', { name: 'Create account' }).click()
+  const answer = await signUpAnswer
+  expect(answer.status()).toBe(422)
+  expect((await answer.json() as { code?: string }).code).toBe('user_already_exists')
+  const told = friend.getByTestId('invitation-registered')
+  await expect(told).toContainText('This address has an account already')
+  await expect(told).toContainText(email)
+  // Auth sends its email within the request: none came.
+  expect(await emailSubjects(request, email)).toEqual(emailsBefore)
+
+  // The password stays the account's own.
+  const other = await visitor(browser)
+  await fillSignIn(other, email, 'another-password-456')
+  await expect(other.getByText('Invalid login credentials', { exact: true })).toBeVisible()
+
+  // Sign in, from the notice: back to the invitation, accepted.
+  await told.getByRole('button', { name: 'Sign in' }).click()
+  await expect(friend).toHaveURL(/\/login$/)
+  await fillSignIn(friend, email, TEST_PASSWORD)
+  await expect(friend.getByTestId('shared-waiting')).toContainText(email)
+  expect((await (await page.request.get('/api/friends')).json() as { id: string, accountEmail: string | null }[])
+    .find(row => row.id === invited.id)?.accountEmail).toBe(email)
 })
