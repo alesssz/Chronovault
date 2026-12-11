@@ -3,10 +3,17 @@
  * The invitation a friend opens (`/invite/<code>`, the link the owner sent
  * from the Friends page). Before sign-in it greets them by the name the owner
  * gave them, says who invited them (InvitationGreeting: the owner's picture,
- * name, tagline and bio, as their profile sets them) and offers Continue
- * with Google, which makes their account (a listener) the first time. Back
- * from Google, or opened while signed in, it accepts the invitation and
- * opens Shared with me, where they wait for the owner's approval.
+ * name, tagline and bio, as their profile sets them) and offers two ways to
+ * make their account (a listener): Continue with Google, or an email and a
+ * password. Back from Google, back from the email's link (see /confirm), or
+ * opened while signed in, it accepts the invitation and opens Shared with
+ * me, where they wait for the owner's approval.
+ *
+ * An email and a password make the account only once the address is
+ * confirmed: the page then says to check the inbox. The sign-up carries the
+ * invitation's code (`user_metadata.invitation`), which Supabase's sign-up
+ * hook asks for (…_friend_email_sign_up.sql) and the email's link brings
+ * back, so the link leads here even opened on another device.
  *
  * The code survives the round trip through Google in the cookie of the page
  * to return to after sign-in, the one the auth middleware saves for any page
@@ -18,6 +25,8 @@
  * same), and an owner's session (an owner is nobody's friend), each get a
  * message of their own instead.
  */
+import { z } from 'zod'
+import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import { LISTENER_HOME } from '~/lib/account'
 import { invitationsApi } from '~/services/api'
 
@@ -37,7 +46,7 @@ const toast = useToast()
 const { data: invitation, error } = await useAsyncData(`invitation-${code}`, () => invitationsApi.get(code))
 
 /** What the page shows. */
-const view = ref<'loading' | 'invitation' | 'owner' | 'accepting' | 'gone' | 'taken'>('loading')
+const view = ref<'loading' | 'invitation' | 'sent' | 'owner' | 'accepting' | 'gone' | 'taken'>('loading')
 
 /** Accepts for the signed-in account, then opens Shared with me. */
 async function accept() {
@@ -96,6 +105,48 @@ async function continueWithGoogle() {
   toast.add({ title: 'Sign-in failed', description: getErrorMessage(failure), color: 'error', icon: 'i-lucide-circle-alert' })
 }
 
+// --- An email and a password ------------------------------------------------------------
+const accountSchema = z.object({
+  email: z.email('Invalid email'),
+  // As Supabase's minimum (minimum_password_length), so the form says it before the server does.
+  password: z.string().min(8, 'At least 8 characters'),
+})
+/** Validated values of the account form. */
+type AccountSchema = z.output<typeof accountSchema>
+const accountFields: AuthFormField[] = [
+  { name: 'email', type: 'email', label: 'Email', placeholder: 'name@example.com', required: true },
+  { name: 'password', type: 'password', label: 'Password', placeholder: 'At least 8 characters', required: true },
+]
+/** The sign-up is running. */
+const creating = ref(false)
+/** The address the confirmation link went to. */
+const sentTo = ref('')
+
+/**
+ * Makes the account; its email's link comes back through /confirm. Without
+ * Confirm email (never in production) Supabase signs the friend in at once,
+ * and the watch on the user accepts as for Google.
+ */
+async function createAccount(event: FormSubmitEvent<AccountSchema>) {
+  creating.value = true
+  try {
+    const { data, error: failure } = await supabase.auth.signUp({
+      ...event.data,
+      options: { emailRedirectTo: `${window.location.origin}/confirm`, data: { invitation: code } },
+    })
+    if (failure) throw failure
+    if (data.session) return
+    sentTo.value = event.data.email
+    view.value = 'sent'
+  }
+  catch (failure) {
+    toast.add({ title: 'Could not create the account', description: getErrorMessage(failure), color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    creating.value = false
+  }
+}
+
 /** Signs in with an account that exists, to come back here. */
 async function signIn() {
   redirect.path.value = route.path
@@ -134,7 +185,7 @@ async function signIn() {
           :owner="invitation.owner"
         />
         <p class="mt-2 text-sm text-pretty text-muted">
-          Sign in to accept: they approve your account, then it's all in one place.
+          Make your account to accept: they approve it, then it's all in one place.
         </p>
       </div>
       <div
@@ -155,6 +206,20 @@ async function signIn() {
           Google will say you are continuing to <span class="break-all text-default">{{ authHost }}</span>: that is the service Chronovault signs you in with.
         </p>
       </div>
+      <USeparator
+        v-if="googleSignIn"
+        label="or"
+      />
+      <!-- An email and a password: the account works once the emailed link confirms the address -->
+      <UAuthForm
+        :schema="accountSchema"
+        :fields="accountFields"
+        :loading="creating"
+        :submit="{ label: 'Create account', block: true }"
+        class="text-left"
+        data-testid="invitation-account-form"
+        @submit="createAccount"
+      />
       <p class="text-sm text-muted">
         Already have an account?
         <UButton
@@ -165,6 +230,31 @@ async function signIn() {
         />
       </p>
     </div>
+
+    <!-- The confirmation link is on its way -->
+    <EmailSentNotice
+      v-else-if="view === 'sent'"
+      :email="sentTo"
+      before="We sent a link to"
+      punctuation="."
+      after="Open it to confirm your address and accept the invitation, on this device or another. It works for 15 minutes."
+    >
+      <UButton
+        variant="link"
+        label="Use another address"
+        @click="view = 'invitation'"
+      />
+      <!-- An address with an account already gets no email (Supabase answers the same): sign in with it -->
+      <p class="text-sm text-muted">
+        Already have an account with it?
+        <UButton
+          variant="link"
+          class="p-0"
+          label="Sign in"
+          @click="signIn"
+        />
+      </p>
+    </EmailSentNotice>
 
     <!-- Not for an owner, and not anymore -->
     <div

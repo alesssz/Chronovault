@@ -1,11 +1,11 @@
 /**
- * End-to-end helpers: WAV files generated on the fly, a tiny cover image, throwaway accounts,
- * tracks (uploaded through the page when the upload is under test, otherwise made straight
+ * End-to-end helpers: WAV files generated on the fly, a tiny cover image, throwaway accounts and
+ * the emails Auth sends them, tracks (uploaded through the page when the upload is under test, otherwise made straight
  * through the API, as many as needed), playlists, and waiting for a save to really reach the server.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import type { Browser, Locator, Page } from '@playwright/test'
+import type { APIRequestContext, Browser, Locator, Page } from '@playwright/test'
 import type { PlaylistCreateInput } from '../../shared/schemas/playlist'
 import type { TrackUpdateInput } from '../../shared/schemas/track'
 import type { Friend } from '../../shared/types/friend'
@@ -101,9 +101,35 @@ export async function createAccount(page: Page, email: string): Promise<void> {
   expect(status, `sign-up of ${email}`).toBe(200)
 }
 
-/** A new throwaway address, at the domain test-accounts.ts deletes after the run. */
-export function testEmail({ listener = false }: { listener?: boolean } = {}): string {
-  return `e2e-${listener ? 'listener-' : ''}${uniqueId()}@chronovault.test`
+/**
+ * A new throwaway address, at the domain test-accounts.ts deletes after the run. Confirmed as soon
+ * as its account is made (test-owners.ts), except with `confirm`: a listener who confirms it from
+ * the email, as a friend joining with a password does.
+ */
+export function testEmail({ listener = false, confirm = false }: { listener?: boolean, confirm?: boolean } = {}): string {
+  const kind = confirm ? 'listener-confirm-' : listener ? 'listener-' : ''
+  return `e2e-${kind}${uniqueId()}@chronovault.test`
+}
+
+/** Mailpit's API: the `[local_smtp]` port in supabase/config.toml. */
+const MAILPIT = 'http://127.0.0.1:54324/api/v1'
+
+/**
+ * The link in the newest email to `email` with this subject (Auth's reset and confirmation emails,
+ * caught by Mailpit), polled until it has arrived: the one carrying a token, its `&amp;` back to `&`.
+ */
+export async function emailedLink(request: APIRequestContext, email: string, subject: string): Promise<string> {
+  let id = ''
+  await expect.poll(async () => {
+    const search = await request.get(`${MAILPIT}/search`, { params: { query: `to:"${email}"` } })
+    const messages = ((await search.json()).messages ?? []) as { ID: string, Subject: string }[]
+    id = messages.find(message => message.Subject === subject)?.ID ?? ''
+    return id
+  }, { message: `"${subject}" reaches Mailpit` }).not.toBe('')
+  const message = await (await request.get(`${MAILPIT}/message/${id}`)).json()
+  const href = /href="([^"]*token_hash=[^"]*)"/.exec(message.HTML)?.[1]
+  expect(href, 'a link with a token in the email').toBeTruthy()
+  return href!.replaceAll('&amp;', '&')
 }
 
 /**

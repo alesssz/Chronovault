@@ -8,26 +8,11 @@
  */
 import type { APIRequestContext } from '@playwright/test'
 import { expect, test, type Locator } from './fixtures'
-import { signIn, signUp } from './helpers'
+import { emailedLink, signIn, signUp } from './helpers'
 
-/** Mailpit's API: the `[local_smtp]` port in supabase/config.toml. */
-const MAILPIT = 'http://127.0.0.1:54324/api/v1'
-
-/** The link of the reset email last sent to `email`, once it has arrived. */
-async function resetLink(request: APIRequestContext, email: string): Promise<string> {
-  // The newest message to that address, polled until Auth has sent it.
-  let id = ''
-  await expect.poll(async () => {
-    const search = await request.get(`${MAILPIT}/search`, { params: { query: `to:"${email}"` } })
-    id = (await search.json()).messages?.[0]?.ID ?? ''
-    return id
-  }, { message: 'the reset email reaches Mailpit' }).not.toBe('')
-  const message = await (await request.get(`${MAILPIT}/message/${id}`)).json()
-  expect(message.Subject).toBe('Reset your Chronovault password')
-  // The template's link (supabase/templates/recovery.html), its `&amp;` back to `&`.
-  const href = /href="([^"]*token_hash=[^"]*)"/.exec(message.HTML)?.[1]
-  expect(href, 'a link with a token in the email').toBeTruthy()
-  return href!.replaceAll('&amp;', '&')
+/** The link of the reset email last sent to `email`, once it has arrived (supabase/templates/recovery.html). */
+function resetLink(request: APIRequestContext, email: string): Promise<string> {
+  return emailedLink(request, email, 'Reset your Chronovault password')
 }
 
 /** The computed font size of an element, e.g. `20px`. */

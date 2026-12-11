@@ -163,13 +163,14 @@ site_url = "http://localhost:3100"
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 # Chronovault: an email's link leads to the address the app asks for only when it is listed here,
-# otherwise to site_url. /reset-password is the reset email's (login.vue); 3200 is the e2e server,
-# whose password-reset.spec.ts follows that link.
+# otherwise to site_url. /reset-password is the reset email's (login.vue), /confirm the confirmation
+# email's (invite/[code].vue); 3200 is the e2e server, whose tests follow both links.
 additional_redirect_urls = [
   "http://localhost:3100/confirm",
   "http://127.0.0.1:3100/confirm",
   "http://localhost:3100/reset-password",
   "http://127.0.0.1:3100/reset-password",
+  "http://localhost:3200/confirm",
   "http://localhost:3200/reset-password",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
@@ -234,7 +235,10 @@ enabled = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# On, as in production (docs 13.4): a friend joining with a password proves the address is theirs.
+# The e2e tests confirm their own accounts as they are made (test-owners.ts), except the one that
+# follows the email.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 # On, as in production (docs 13.4).
 secure_password_change = true
@@ -261,6 +265,13 @@ otp_expiry = 900
 # [auth.email.template.invite]
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
+
+# Chronovault: as the reset email below, the link goes straight to the app's /confirm with a
+# one-time token, so it works in any browser, and carries the invitation the account was made from.
+# Production needs the same template in the Supabase dashboard (Confirm signup).
+[auth.email.template.confirmation]
+subject = "Confirm your email for Chronovault"
+content_path = "./supabase/templates/confirmation.html"
 
 # Chronovault: the reset email links straight to the app's /reset-password with a one-time token,
 # verified there, so the link works in any browser; Supabase's default goes through its /verify and
