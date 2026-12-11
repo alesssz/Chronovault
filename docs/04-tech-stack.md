@@ -17,6 +17,7 @@
 | Tag writing | **browser-id3-writer 6** (MP3) + own FLAC and WAV writers | Tags written into downloaded files, in the browser |
 | WAV → FLAC | **libflacjs** (libFLAC 1.3.4, WebAssembly) + **hash-wasm** (MD5) | Reference encoder in a Web Worker, verified bit for bit |
 | Validation | **Zod 4** | The same schemas for client forms and API bodies |
+| Password strength | **zxcvbn-ts** (core, common, English and Italian dictionaries) | How hard a new password is to guess, as it is typed; loaded only by the pages that choose a password (7.1) |
 | Visit statistics | **Vercel Web Analytics** (`@vercel/analytics`) | Cookieless page-view counting on the share pages, read back through its REST API |
 | PWA | **@vite-pwa/nuxt** | Manifest, icons, Workbox service worker (static assets only) |
 | Brand images | **sharp** (development only) | Draws the favicon, the PWA icons and the fallback cover, and writes the loading screen (`pnpm generate:brand`); the results are committed |

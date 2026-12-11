@@ -28,6 +28,7 @@
 import { z } from 'zod'
 import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 import { LISTENER_HOME } from '~/lib/account'
+import { personalWords, withNewPassword } from '~/lib/password'
 import { invitationsApi } from '~/services/api'
 
 definePageMeta({ layout: 'auth' })
@@ -106,17 +107,23 @@ async function continueWithGoogle() {
 }
 
 // --- An email and a password ------------------------------------------------------------
-const accountSchema = z.object({
-  email: z.email('Invalid email'),
-  // As Supabase's minimum (minimum_password_length), so the form says it before the server does.
-  password: z.string().min(8, 'At least 8 characters'),
-})
+// The rules Supabase holds a new password to, none of the friend's name or email in it, and the password typed twice.
+const accountSchema = withNewPassword({ email: z.email('Invalid email') }, () => ownWords.value)
 /** Validated values of the account form. */
 type AccountSchema = z.output<typeof accountSchema>
+// Checked as they are typed rather than 300 ms after: an error that clears late moves the button
+// under it while the friend reaches for it.
 const accountFields: AuthFormField[] = [
-  { name: 'email', type: 'email', label: 'Email', placeholder: 'name@example.com', required: true },
-  { name: 'password', type: 'password', label: 'Password', placeholder: 'At least 8 characters', required: true },
+  { name: 'email', type: 'email', label: 'Email', placeholder: 'name@example.com', required: true, validateOnInputDelay: 0 },
+  { name: 'password', type: 'password', label: 'Password', placeholder: '••••••••', required: true, validateOnInputDelay: 0 },
+  { name: 'confirm', type: 'password', label: 'Repeat password', placeholder: '••••••••', required: true, validateOnInputDelay: 0 },
 ]
+/** The form, whose state holds the address as it is typed (its words, which the password must not hold). */
+// Typed by hand, as far as read here: the schema reads the words below, and the form's own type comes from the schema.
+const accountForm = useTemplateRef<{ state: { email?: string } }>('accountForm')
+const typed = computed<{ email?: string }>(() => accountForm.value?.state ?? {})
+/** The words of the name the owner gave the friend and of the address being typed. */
+const ownWords = computed<string[]>(() => personalWords(invitation.value?.name, typed.value.email))
 /** The sign-up is running. */
 const creating = ref(false)
 /** The address the confirmation link went to. */
@@ -134,7 +141,8 @@ async function createAccount(event: FormSubmitEvent<AccountSchema>) {
   registered.value = null
   try {
     const { data, error: failure } = await supabase.auth.signUp({
-      ...event.data,
+      email: event.data.email,
+      password: event.data.password,
       options: { emailRedirectTo: `${window.location.origin}/confirm`, data: { invitation: code } },
     })
     if (failure) throw failure
@@ -228,6 +236,7 @@ async function signIn() {
       />
       <!-- An email and a password: the account works once the emailed link confirms the address -->
       <UAuthForm
+        ref="accountForm"
         :schema="accountSchema"
         :fields="accountFields"
         :loading="creating"
@@ -235,7 +244,15 @@ async function signIn() {
         class="text-left"
         data-testid="invitation-account-form"
         @submit="createAccount"
-      />
+      >
+        <!-- The password's own input: its strength under it, then its rules (PasswordField) -->
+        <template #password-field="{ state }">
+          <PasswordField
+            v-model="state.password"
+            :personal="ownWords"
+          />
+        </template>
+      </UAuthForm>
       <p class="text-sm text-muted">
         Already have an account?
         <UButton

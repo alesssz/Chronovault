@@ -8,7 +8,7 @@
  */
 import type { APIRequestContext } from '@playwright/test'
 import { expect, test, type Locator } from './fixtures'
-import { emailedLink, signIn, signUp } from './helpers'
+import { TEST_PASSWORD, emailedLink, signIn, signUp } from './helpers'
 
 /** The link of the reset email last sent to `email`, once it has arrived (supabase/templates/recovery.html). */
 function resetLink(request: APIRequestContext, email: string): Promise<string> {
@@ -55,7 +55,27 @@ test.describe('password reset', () => {
     await expect(phone.getByText('Choose a new password')).toBeVisible()
     // The used token leaves the address bar: a reload does not try it again.
     await expect(phone).toHaveURL(/\/reset-password$/)
-    await phone.locator('input[name="password"]').fill('password-new-456')
+    // The rules Supabase holds it to, ticked as it is typed: a weak one is not sent.
+    const rules = phone.getByTestId('password-rules')
+    const password = phone.locator('input[name="password"]')
+    const confirm = phone.locator('input[name="confirm"]')
+    await password.fill('password1234')
+    await expect(rules.getByRole('listitem').filter({ hasText: 'Uppercase' })).toHaveAttribute('data-met', 'false')
+    // How hard it is to guess, the line under the input: a hint, which stops nothing by itself.
+    await expect(phone.getByTestId('password-strength')).toHaveAttribute('data-level', 'weak')
+    await expect(rules.getByRole('listitem').filter({ hasText: 'Number' })).toHaveAttribute('data-met', 'true')
+    await confirm.fill('password1234')
+    await phone.getByRole('button', { name: 'Save password' }).click()
+    await expect(phone.getByText('Meet every rule above')).toBeVisible()
+    // Strong, but typed differently the second time.
+    await password.fill('Password-new-456')
+    // Every rule met: the list folds into one line, which names the strength.
+    await expect(rules).toHaveCount(0)
+    await expect(phone.getByTestId('password-summary')).toContainText('All requirements met')
+    await expect(phone.getByTestId('password-summary')).toContainText(/Weak|Fair|Strong/)
+    await phone.getByRole('button', { name: 'Save password' }).click()
+    await expect(phone.getByText('The two passwords differ')).toBeVisible()
+    await confirm.fill('Password-new-456')
     await phone.getByRole('button', { name: 'Save password' }).click()
     await expect(phone.getByRole('heading', { name: 'Your library', exact: true })).toBeVisible()
 
@@ -69,10 +89,10 @@ test.describe('password reset', () => {
     // Back in the first browser: the old password is refused, the new one signs in.
     await page.getByRole('button', { name: 'Back to sign in' }).click()
     await page.getByRole('textbox', { name: 'Email' }).fill(email)
-    await page.locator('input[name="password"]').fill('password-e2e-123')
+    await page.locator('input[name="password"]').fill(TEST_PASSWORD)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Sign-in failed').first()).toBeVisible()
-    await signIn(page, email, 'password-new-456')
+    await signIn(page, email, 'Password-new-456')
   })
 
   test('signed in with the password, the page emails a link instead of taking a new password', async ({ page, request }) => {

@@ -12,8 +12,9 @@
  * comes from the link. A session the link did not just open (signed in with the
  * password) is offered the email instead (app/lib/reset-session.ts).
  */
-import { z } from 'zod'
+import type { z } from 'zod'
 import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
+import { personalWords, withNewPassword } from '~/lib/password'
 import { isFreshLinkSession } from '~/lib/reset-session'
 
 definePageMeta({ layout: 'auth' })
@@ -31,20 +32,22 @@ const toast = useToast()
 const status = ref<'checking' | 'ready' | 'invalid' | 'signed-in' | 'sent'>('checking')
 /** The new password is being saved (spinner, form locked). */
 const saving = ref(false)
-/** The signed-in account's address, where its reset email goes. */
+/** The signed-in account's address: where its reset email goes, and words the new password must not hold. */
 const email = ref('')
 /** The reset email is being sent (spinner on its button). */
 const sending = ref(false)
 
-// The same rule as signing up (login.vue, and minimum_password_length in supabase/config.toml).
-const schema = z.object({
-  password: z.string().min(8, 'At least 8 characters'),
-})
+// The rules Supabase holds a new password to, none of the account's address in it, and the password typed twice.
+const schema = withNewPassword({}, () => personalWords(email.value))
 /** Validated form values. */
 type Schema = z.output<typeof schema>
-/** The one field of Nuxt UI's auth form. */
+/**
+ * The fields of Nuxt UI's auth form, checked as they are typed rather than 300 ms after: an error
+ * that clears late moves the button under it while the user reaches for it.
+ */
 const fields: AuthFormField[] = [
-  { name: 'password', type: 'password', label: 'New password', placeholder: '••••••••', required: true },
+  { name: 'password', type: 'password', label: 'New password', placeholder: '••••••••', required: true, validateOnInputDelay: 0 },
+  { name: 'confirm', type: 'password', label: 'Repeat password', placeholder: '••••••••', required: true, validateOnInputDelay: 0 },
 ]
 
 onMounted(async () => {
@@ -64,9 +67,8 @@ async function signInFromLink(): Promise<'ready' | 'invalid' | 'signed-in'> {
   const { data } = await supabase.auth.getClaims()
   const claims = data?.claims
   if (!claims) return 'invalid'
-  if (isFreshLinkSession(claims.amr)) return 'ready'
   email.value = claims.email ?? ''
-  return 'signed-in'
+  return isFreshLinkSession(claims.amr) ? 'ready' : 'signed-in'
 }
 
 /** Emails the signed-in account a reset link, as "Forgot password?" does (login.vue). */
@@ -191,8 +193,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     :fields="fields"
     :loading="saving"
     title="Choose a new password"
-    description="At least 8 characters."
+    description="It replaces the old one on every device."
     :submit="{ label: 'Save password', block: true }"
     @submit="onSubmit"
-  />
+  >
+    <!-- The password's own input: its strength under it, then its rules (PasswordField) -->
+    <template #password-field="{ state }">
+      <PasswordField
+        v-model="state.password"
+        :personal="personalWords(email)"
+      />
+    </template>
+  </UAuthForm>
 </template>
