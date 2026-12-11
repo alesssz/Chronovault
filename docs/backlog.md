@@ -128,3 +128,17 @@ Nothing pending.
 - B) A checklist of the three manual steps in 13-deployment. Nothing to maintain, but nothing makes sure they are all done, and emptying a large R2 bucket by hand is slow.
 
 **Recommended.** A). It refuses to run when `CI` is set or `.env.r2` is missing, and no other target calls it. Before writing it, check on a throwaway Supabase project and R2 bucket, never on production, what `supabase db reset --remote` does to `auth.users` and `storage.objects`, and that the `.env.r2` token (*Object Read & Write*) can list and delete. Done when, on that throwaway pair with a few uploads, the command leaves no users, no tracks and no objects in either bucket, `supabase migration list --remote` shows every migration applied, and a new account can sign up and upload.
+
+### OPS-9 The app's Gmail account has no recovery email or passkey
+
+**Priority:** medium · **Kind:** accounts, email · **Found:** 2026-12-11
+
+**What is wrong.** Every email the app sends (a new friend's confirmation, "Forgot password?") goes through the Gmail account made for the app, its app password in Supabase's SMTP settings ([13.4](13-deployment.md#134-after-the-first-deploy)). The account can be recovered only through its phone number: no recovery email, no passkey. Losing it (a lost phone, Google locking an account it cannot verify) stops every confirmation and reset email, so no friend could join with a password and none could reset one. Adding them is refused for now: Google answers "could not verify your identity" to security changes on an account this new, a protection that usually lifts after some days of ordinary use.
+
+**Where.** The Google Account of the app's Gmail address → **Security and sign-in** → *How you sign in to Google*; nothing in the repository.
+
+**Options.**
+- A) **A recovery email, then a passkey:** the recovery email first (an address of the owner's other than the app's), a passkey next (the Mac's or the phone's), then *Security Checkup*. Meanwhile no other security change, which could restart the wait, and an ordinary sign-in now and then from the same computer.
+- B) **The phone number alone:** nothing to do, but one lost SIM away from losing the app's email.
+
+**Recommended.** A), tried again from about 2026-12-18, the recovery email first; if Google still refuses, a week later. The account stays the app's sender only: the services' own accounts (Supabase, Vercel, Cloudflare, Google Cloud) stay on another address, since a mailbox whose app password sits in Supabase must not also be the way to reset them. Done when *Security Checkup* shows a recovery email and a passkey, and a test "Forgot password?" still arrives from the app's address.
