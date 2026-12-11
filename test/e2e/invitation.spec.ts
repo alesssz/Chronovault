@@ -1,6 +1,8 @@
 /**
  * End-to-end, the friend's side of an invitation: the invitation page greets them by the name the
- * owner gave them; signing in from it comes back to it and accepts it, and the friend lands on
+ * owner gave them; an email and a password make their account once the emailed link, opened on
+ * another device, confirms the address, and the link brings them back to the invitation; signing
+ * in from it comes back to it and accepts it, and the friend lands on
  * Shared with me, waiting for approval, with none of the owner's pages, and their profile names
  * who invited them; once the owner approves
  * on the Friends page, nothing shared yet. A spent link, an unknown or malformed one, and an
@@ -10,7 +12,7 @@
  * is made the way Google would make it, a new listener, and signed in with its password.
  */
 import { expect, test, type Browser, type Page } from './fixtures'
-import { TEST_PASSWORD, createAccount, fillSignIn, inviteFriend, signUp, testEmail } from './helpers'
+import { TEST_PASSWORD, createAccount, emailedLink, fillSignIn, inviteFriend, signUp, testEmail } from './helpers'
 
 /** A browser of its own, signed in as nobody. */
 async function visitor(browser: Browser): Promise<Page> {
@@ -96,4 +98,55 @@ test('unknown links and an owner\'s session say so; a stranger has nothing share
   const stranger = await visitor(browser)
   await signUp(stranger, { listener: true })
   await expect(stranger.getByTestId('shared-empty')).toBeVisible()
+})
+
+test('a friend joins with an email and a password, confirmed from the email on another device', async ({ page, browser, request }) => {
+  await signUp(page)
+  const invited = await inviteFriend(page, 'Lea')
+
+  // The invitation's own form: the account is made, waiting for its address to be confirmed.
+  const friend = await visitor(browser)
+  await friend.goto(`/invite/${invited.invitationCode}`)
+  const email = testEmail({ confirm: true })
+  const form = friend.getByTestId('invitation-account-form')
+  await form.getByRole('textbox', { name: 'Email' }).fill(email)
+  await form.locator('input[name="password"]').fill(TEST_PASSWORD)
+  await form.getByRole('button', { name: 'Create account' }).click()
+  await expect(friend.getByRole('heading', { name: 'Check your email' })).toBeVisible()
+  await expect(friend.getByTestId('email-sent-address')).toHaveText(`${email}.`)
+
+  // Not confirmed yet: the password does not open it.
+  const early = await visitor(browser)
+  await fillSignIn(early, email, TEST_PASSWORD)
+  await expect(early.getByText('Email not confirmed', { exact: true })).toBeVisible()
+
+  // The email's link, opened on another device: confirmed, back to the invitation, accepted.
+  const link = await emailedLink(request, email, 'Confirm your email for Chronovault')
+  expect(link).toMatch(new RegExp(`/confirm\\?token_hash=[^&]+&type=email&invitation=${invited.invitationCode}$`))
+  const phone = await visitor(browser)
+  await phone.goto(link)
+  await expect(phone.getByTestId('shared-waiting')).toContainText(email)
+  await expect(phone).toHaveURL(/\/shared$/)
+
+  // Used once: opened again, it says so and leads back to the invitation.
+  const again = await visitor(browser)
+  await again.goto(link)
+  await expect(again.getByTestId('confirm-failed')).toContainText('used already')
+  await expect(again.getByRole('link', { name: 'Back to the invitation' })).toHaveAttribute('href', `/invite/${invited.invitationCode}`)
+
+  // Approved: out and back in with the password, on Shared with me with nothing yet.
+  expect((await page.request.post(`/api/friends/${invited.id}/approve`)).status()).toBe(200)
+  await phone.getByRole('button', { name: 'Account' }).click()
+  await phone.getByRole('button', { name: 'Sign out' }).click()
+  await expect(phone).toHaveURL(/\/login/)
+  await fillSignIn(phone, email, TEST_PASSWORD)
+  await expect(phone.getByTestId('shared-empty')).toBeVisible()
+
+  // A forgotten password reaches them too.
+  await phone.getByRole('button', { name: 'Account' }).click()
+  await phone.getByRole('button', { name: 'Sign out' }).click()
+  await phone.getByRole('button', { name: 'Forgot password?' }).click()
+  await phone.getByRole('textbox', { name: 'Email' }).fill(email)
+  await phone.getByRole('button', { name: 'Send link' }).click()
+  expect(await emailedLink(request, email, 'Reset your Chronovault password')).toMatch(/\/reset-password\?token_hash=/)
 })

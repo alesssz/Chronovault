@@ -182,8 +182,8 @@ select is(
 
 select is(
   public.hook_before_user_created('{"user": {"email": "x@example.com", "app_metadata": {"provider": "email"}}}'),
-  '{"error": {"http_code": 403, "message": "New accounts are made with Google only."}}'::jsonb,
-  'the hook refuses a new account made with a password or an emailed link'
+  '{"error": {"http_code": 403, "message": "This invitation no longer works: ask for a new link."}}'::jsonb,
+  'the hook refuses a new account made with a password or an emailed link and no invitation (sign_up_hook.test.sql: with one)'
 );
 
 select ok(

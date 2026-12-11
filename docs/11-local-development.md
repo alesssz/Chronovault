@@ -67,7 +67,7 @@ Plus the `Makefile` help texts, the README and these docs. The dev port goes on 
 - **Files live apart from the database.** Locally, Storage keeps each uploaded file (the `audio` bucket, which stands in for R2, and `covers`) on disk in its container, at `<bucket>/<name>/<version>`, and the file's row in `storage.objects` points to it. A database reset alone (`supabase db reset`, now `pnpm db:reset:database`) removes the rows but not the files, which Storage can then neither list nor delete. Hence the three commands: `pnpm db:reset` deletes the stack's Docker volumes and starts it again (`supabase stop --no-backup`, then `supabase start`: migrations, seed, empty storage); `pnpm db:reset:database` resets the database only; `pnpm storage:clean` deletes only the files no row points to, keeping the database. `storage:clean` reads the disk layout from the container's settings and refuses to delete anything when no file matches a row (a Storage version that lays files out differently) (`scripts/lib/local-storage.mjs`).
 - The e2e tests run against this same stack, with accounts of their own at `@chronovault.test` that they delete before and after each run (12): the local data stays yours.
 - Local and production data are separate (see [5.3](05-architecture.md#53-where-everything-runs)).
-- **Emails** the local Auth sends (sign-up confirmation when turned on, "Forgot password?") land in Mailpit (11.4), never in a real inbox. The reset email's text is in `supabase/templates/recovery.html`; Auth reads it, like the rest of `supabase/config.toml`, only when Supabase starts: after changing either, `pnpm stop` then `pnpm local`.
+- **Emails** the local Auth sends (a new account's confirmation, "Forgot password?") land in Mailpit (11.4), never in a real inbox. Their text is in `supabase/templates/confirmation.html` and `recovery.html`; Auth reads them, like the rest of `supabase/config.toml`, only when Supabase starts: after changing either, `pnpm stop` then `pnpm local`.
 
 ## 11.6 Updating dependencies
 
@@ -172,7 +172,7 @@ On Windows the phone commands run from Git Bash, not WSL (the `Makefile`'s heade
 
 **On the phone, once.** Settings → About phone → tap **Build number** seven times (Developer options), then Settings → System → Developer options → **USB debugging** on. Plug it in, unlocked, and run `adb devices`: the phone asks "Allow USB debugging?". With "Always allow from this computer" ticked the permission stays, and `adb devices` lists the phone as `device`, not `unauthorized`. Chrome's own `chrome://inspect` may never bring that question up on recent phones, and it holds the phone away from `adb` while its *Discover USB devices* is on: leave that off.
 
-**Accounts.** The local database is not production's: sign in with a local account (`demo@chronovault.local` / `chronovault`, or one made locally), with email and password. "Continue with Google" shows only in production, where the provider is set up ([13.10](13-deployment.md#1310-signing-in-with-google)). The phone and Responsively each keep their own session.
+**Accounts.** The local database is not production's: sign in with a local account (`demo@chronovault.local` / `chronovault`, or one made locally), with email and password; a friend's account made from an invitation is confirmed from its email in Mailpit. "Continue with Google" shows only in production, where the provider is set up ([13.10](13-deployment.md#1310-signing-in-with-google)). The phone and Responsively each keep their own session.
 
 ### Not covered
 

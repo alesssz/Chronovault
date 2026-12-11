@@ -131,7 +131,7 @@ pnpm local       # or: make local
 
 `pnpm local` checks Docker, starts Supabase in Docker (database, sign-in, files), writes `.env` from it and runs the Nuxt dev server in the foreground: the pages **and** the API, one process with hot reload, so there is no separate backend to start ([3.1](03-commands.md#31-the-whole-stack-in-one-command), [5.3](05-architecture.md#53-where-everything-runs)). **The first time** it downloads the Supabase images (about 6 GB, several minutes) and creates the database from the migrations and `supabase/seed.sql`. The app is ready when the terminal shows `Local: http://localhost:3100/`.
 
-Open **http://localhost:3100** and sign in with the demo account **`demo@chronovault.local` / `chronovault`**, or create one: email confirmation is off locally, and any email the local Auth sends lands in Mailpit (0.5). The first page takes a while: Vite compiles the dependencies on the first request.
+Open **http://localhost:3100** and sign in with the demo account **`demo@chronovault.local` / `chronovault`**, or make a friend's account from an invitation, confirming it from the email: any email the local Auth sends lands in Mailpit (0.5). The first page takes a while: Vite compiles the dependencies on the first request.
 
 Uploaded audio goes to the local Supabase Storage (bucket `audio`), not to R2: local development needs no Cloudflare account.
 

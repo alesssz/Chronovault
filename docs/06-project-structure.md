@@ -8,7 +8,7 @@ Chronovault/
 │   ├── app.config.ts                 # Nuxt UI theme: gold, spectral blue, night blue (5.6)
 │   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the tab bar and the player bar
 │   ├── components/
-│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4)
+│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · EmailSentNotice.vue ("Check your email" after a link is sent)
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
@@ -110,7 +110,7 @@ Chronovault/
 │   │   ├── versions/[id].vue         # Group of versions (PlaylistEditor)
 │   │   ├── stats.vue                 # Statistics (visits and plays of the share links)
 │   │   ├── friends.vue               # Friends: invitations, and the accounts to approve (7.20)
-│   │   ├── invite/[code].vue         # The invitation a friend opens: Continue with Google, then accepted (7.20)
+│   │   ├── invite/[code].vue         # The invitation a friend opens: Continue with Google, or an email and a password, then accepted (7.20)
 │   │   ├── shared.vue                # Shared with me: what friends sent, under each sender (7.20)
 │   │   ├── profile.vue               # Profile: what friends see, the last uploads, the account; "As a friend" (7.21)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
@@ -145,7 +145,8 @@ Chronovault/
 │   ├── migrations/                   # Versioned schema (section 8.2)
 │   ├── seed.sql                      # Local demo user
 │   ├── templates/recovery.html       # The reset email (also pasted into the Supabase project, 13.4)
-│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · friends.test.sql (invitations, approval) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres)
+│   ├── templates/confirmation.html   # A new account's confirmation email, back to its invitation (also in the Supabase project, 13.4)
+│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · friends.test.sql (invitations, approval) · sign_up_hook.test.sql (who may make an account) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres)
 ├── test/
 │   ├── unit/                         # Vitest in Node: app/, server/, shared/, scripts/, config/ (nuxt.config.ts, brand checks, pnpm and Node versions of the Dockerfile)
 │   ├── nuxt/                         # Vitest in a Nuxt environment: components and composables
