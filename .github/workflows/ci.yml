@@ -86,7 +86,7 @@ jobs:
 
   database-and-e2e:
     name: Database and end-to-end tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Beside quality, not after it: waiting for it saved runner time when lint failed, but
     # held every run back a minute and a half.
