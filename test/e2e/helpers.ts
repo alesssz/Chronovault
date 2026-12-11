@@ -114,6 +114,12 @@ export function testEmail({ listener = false, confirm = false }: { listener?: bo
 /** Mailpit's API: the `[local_smtp]` port in supabase/config.toml. */
 const MAILPIT = 'http://127.0.0.1:54324/api/v1'
 
+/** The subjects of the emails Mailpit holds for `email`, newest first. */
+export async function emailSubjects(request: APIRequestContext, email: string): Promise<string[]> {
+  const search = await request.get(`${MAILPIT}/search`, { params: { query: `to:"${email}"` } })
+  return (((await search.json()).messages ?? []) as { Subject: string }[]).map(message => message.Subject)
+}
+
 /**
  * The link in the newest email to `email` with this subject (Auth's reset and confirmation emails,
  * caught by Mailpit), polled until it has arrived: the one carrying a token, its `&amp;` back to `&`.

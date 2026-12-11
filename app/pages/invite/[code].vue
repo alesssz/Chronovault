@@ -121,6 +121,8 @@ const accountFields: AuthFormField[] = [
 const creating = ref(false)
 /** The address the confirmation link went to. */
 const sentTo = ref('')
+/** The address Supabase said has an account already: the friend signs in with it instead. */
+const registered = ref<string | null>(null)
 
 /**
  * Makes the account; its email's link comes back through /confirm. Without
@@ -129,6 +131,7 @@ const sentTo = ref('')
  */
 async function createAccount(event: FormSubmitEvent<AccountSchema>) {
   creating.value = true
+  registered.value = null
   try {
     const { data, error: failure } = await supabase.auth.signUp({
       ...event.data,
@@ -140,7 +143,8 @@ async function createAccount(event: FormSubmitEvent<AccountSchema>) {
     view.value = 'sent'
   }
   catch (failure) {
-    toast.add({ title: 'Could not create the account', description: getErrorMessage(failure), color: 'error', icon: 'i-lucide-circle-alert' })
+    if ((failure as { code?: string }).code === 'user_already_exists') registered.value = event.data.email
+    else toast.add({ title: 'Could not create the account', description: getErrorMessage(failure), color: 'error', icon: 'i-lucide-circle-alert' })
   }
   finally {
     creating.value = false
@@ -210,6 +214,18 @@ async function signIn() {
         v-if="googleSignIn"
         label="or"
       />
+      <!-- An address with an account already: nothing was made or changed, so sign in with it -->
+      <UAlert
+        v-if="registered"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-user-check"
+        title="This address has an account already"
+        :description="`Sign in as ${registered} to accept the invitation.`"
+        :actions="[{ label: 'Sign in', color: 'info', variant: 'solid', onClick: signIn }]"
+        class="text-left"
+        data-testid="invitation-registered"
+      />
       <!-- An email and a password: the account works once the emailed link confirms the address -->
       <UAuthForm
         :schema="accountSchema"
@@ -244,7 +260,7 @@ async function signIn() {
         label="Use another address"
         @click="view = 'invitation'"
       />
-      <!-- An address with an account already gets no email (Supabase answers the same): sign in with it -->
+      <!-- Supabase may also answer for an address with an account as for a new one, hiding that it exists, and send nothing -->
       <p class="text-sm text-muted">
         Already have an account with it?
         <UButton
