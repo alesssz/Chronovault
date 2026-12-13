@@ -73,7 +73,8 @@ Chronovault/
 │   │   ├── queue-storage.ts          #   saved play queue (localStorage)
 │   │   ├── queue-order.ts            #   shuffle rules: shuffle, unshuffle, new round
 │   │   ├── player/                   #   the player store's parts (7.5): queue.ts (queue and order) · playback.ts
-│   │   │                             #   (loaded track, engine, expired URLs) · sources.ts · settings.ts · types.ts
+│   │   │                             #   (loaded track, engine, expired URLs) · audio-download.ts (the next track's file in memory)
+│   │   │                             #   · sources.ts · settings.ts · types.ts
 │   │   ├── lyrics-sync.ts            #   the sync editor's rows and actions: stamp, undo, replay, nudge… (7.9)
 │   │   ├── library-request.ts        #   the library read, shared while the app opens and by callers asking at once (7.2)
 │   │   ├── library-filter.ts         #   the library's search, filters and sort, and each track's playlists kept current (7.2)

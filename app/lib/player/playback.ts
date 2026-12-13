@@ -10,9 +10,13 @@
  * fresh one at the same position; when storage refuses a URL anyway, the
  * source is reloaded once before an error is shown.
  *
- * The next track can be asked for ahead (prefetch, called by the store a
- * little before the end): load() then finds its data and address ready and
- * starts it in the same moment the previous one ended, with no network wait.
+ * The next track can be asked for ahead (prefetch, called by the store as
+ * soon as the current one plays): its data, its address and its whole file,
+ * held in memory (audio-download.ts). load() then starts it in the same
+ * moment the previous one ended, with no network wait, and with the screen
+ * locked from memory, since Chrome then lets the audio element download only
+ * while it plays. A track with nothing ready, loaded with the screen locked
+ * (a skip from the lock screen), is downloaded whole before it starts.
  *
  * The actual audio lives in the engine (`getAudioEngine`, one `<audio>`
  * element outside Vue): this part only holds reactive state and commands.
@@ -23,6 +27,7 @@ import { clamp } from '~~/shared/utils/numbers'
 import { getAudioEngine, pageControlsVolume, type PlaybackEngine } from '~/lib/audio-engine'
 import { logPlayer } from '~/lib/player-log'
 import { getErrorMessage } from '~/utils/errors'
+import { downloadAudio, releaseAudio, type DownloadedAudio } from './audio-download'
 import { readStoredVolume, storeVolume } from './settings'
 import type { TrackSource } from './sources'
 import type { PlayerStatus, PlayerTrack, QueueItem } from './types'
@@ -120,6 +125,10 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
   let autoplayWanted = false
   /** The loaded track played to its end and stayed there (no next track): playing it again is a new listen. */
   let endedHere = false
+  /** The file in the engine, when it plays from memory: released when another source replaces it. */
+  let memoryAudio: DownloadedAudio | null = null
+  /** The download the current load waits for (screen locked): a newer load cancels it. */
+  let loadDownload: AbortController | null = null
 
   /**
    * The shared audio engine, created lazily (it needs the browser) and wired
@@ -182,13 +191,18 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
   }
 
   /**
-   * Puts a signed URL in the engine, remembers its expiry and moves to
-   * `position` (applied by the element as soon as the metadata is in).
+   * Puts a signed URL in the engine, or the file downloaded from it (`memory`),
+   * remembers its expiry and moves to `position` (applied by the element as
+   * soon as the metadata is in). The file played before, if it was in memory,
+   * is released.
    */
-  function applySource(playback: PlaybackSource, position: number): void {
+  function applySource(playback: PlaybackSource, position: number, memory: DownloadedAudio | null = null): void {
     const e = engine()
-    e.load(playback.url)
-    sourceExpiresAt = Date.parse(playback.expiresAt) || 0
+    e.load(memory?.url ?? playback.url)
+    releaseAudio(memoryAudio)
+    memoryAudio = memory
+    // A file in memory never expires; a failure on it reloads from a fresh signed URL (recoverSource).
+    sourceExpiresAt = memory ? Number.POSITIVE_INFINITY : Date.parse(playback.expiresAt) || 0
     if (position > 0) e.seek(position)
   }
 
@@ -242,10 +256,11 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
 
   // --- The next track, asked for ahead ------------------------------------------------
   // Loading the next track only when one ends would take two requests (its data and its
-  // streaming address): a pause of a few hundred ms on the deployed app, and with the
-  // screen off a play() that comes only after a network wait, which some browsers refuse
-  // in the background. The store asks for the next track a little before the end
-  // (prefetch); load() then finds it ready and starts it in the same moment.
+  // streaming address): a pause of a few hundred ms on the deployed app. And with the
+  // screen locked, Chrome holds back the element's download of a file it does not play
+  // yet: playback stopped between two tracks until the screen came on. The store asks for
+  // the next track early in the current one (prefetch), its file downloaded into memory;
+  // load() then finds it ready and starts it in the same moment, from memory.
 
   /** A track's data and streaming address, as load() needs them. */
   interface TrackData {
@@ -263,6 +278,14 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     promise: Promise<TrackData>
     /** Their answer once in (null until then): load() uses it without waiting. */
     ready: TrackData | null
+    /** The file's download, started once the address is in (null until then). */
+    audio: Promise<DownloadedAudio> | null
+    /** The file once downloaded (null until then): load() plays it from memory. */
+    downloaded: DownloadedAudio | null
+    /** Cancels the download. */
+    abort: AbortController
+    /** Replaced or forgotten before load() took it: what it downloads is released. */
+    dropped: boolean
   }
   /** The track asked for ahead, until load() takes it (or another one replaces it); null when none. */
   let prepared: Prepared | null = null
@@ -285,22 +308,44 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     return Date.now() > (Date.parse(playback.expiresAt) || 0) - SOURCE_EXPIRY_MARGIN_MS
   }
 
+  /** Forgets a track asked for ahead that load() will not take: its download stops, its file is released. */
+  function dropPrepared(entry: Prepared | null): void {
+    if (!entry) return
+    entry.dropped = true
+    entry.abort.abort()
+    releaseAudio(entry.downloaded)
+    entry.downloaded = null
+  }
+
   /**
-   * Asks for `item`'s data and address now, so that loading it later needs no
-   * network wait. Asking for another track replaces it (the next one changed:
-   * Up next edited, shuffle); asking again for the same one does nothing. A
-   * failure is forgotten: load() then asks as usual.
+   * Asks for `item`'s data and address now, then downloads its file, so that
+   * loading it later needs no network wait, even with the screen locked.
+   * Asking for another track replaces it (the next one changed: Up next
+   * edited, shuffle, a skip), its download cancelled; asking again for the
+   * same one does nothing. A failure is forgotten: load() then asks as usual.
    */
   function prefetch(item: QueueItem): void {
     const key = preparedKey(item.id)
     if (prepared?.key === key) return
-    const entry: Prepared = { key, promise: fetchTrack(item.id), ready: null }
+    dropPrepared(prepared)
+    const entry: Prepared = { key, promise: fetchTrack(item.id), ready: null, audio: null, downloaded: null, abort: new AbortController(), dropped: false }
     prepared = entry
     logPlayer('player', `next asked ahead: "${item.title}"`)
     entry.promise.then(
       (data) => {
         entry.ready = data
         logPlayer('player', `next ready: "${item.title}"`)
+        if (entry.dropped) return
+        entry.audio = downloadAudio(data.playback.url, entry.abort.signal)
+        entry.audio.then(
+          (audio) => {
+            if (entry.dropped) return releaseAudio(audio)
+            entry.downloaded = audio
+            logPlayer('player', `next in memory: "${item.title}", ${megabytes(audio.size)}`)
+          },
+          // Streamed as before when its turn comes (or downloaded then, with the screen locked).
+          (err: unknown) => logPlayer('player', `next download failed: ${getErrorMessage(err)}`),
+        )
       },
       (err: unknown) => {
         logPlayer('player', `next ahead failed: ${getErrorMessage(err)}`)
@@ -308,6 +353,30 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
         if (prepared === entry) prepared = null
       },
     )
+  }
+
+  /**
+   * The file of the track being loaded, in memory, for a start with the screen
+   * locked: the one downloaded ahead (waited for if still on its way), else
+   * downloaded now. Null when the download fails or is too large: the track is
+   * then streamed, as before. A newer load cancels the wait.
+   */
+  async function downloadForLoad(playback: PlaybackSource, ahead: Prepared | null): Promise<DownloadedAudio | null> {
+    loadDownload?.abort()
+    const abort = ahead?.audio ? ahead.abort : new AbortController()
+    loadDownload = abort
+    logPlayer('player', ahead?.audio ? 'screen off: waiting for the file asked ahead' : 'screen off: downloading the file before playing')
+    try {
+      const audio = ahead?.audio
+        ? await ahead.audio.catch(() => downloadAudio(playback.url, abort.signal))
+        : await downloadAudio(playback.url, abort.signal)
+      logPlayer('player', `in memory: ${megabytes(audio.size)}`)
+      return audio
+    }
+    catch (err) {
+      logPlayer('player', `download failed, streaming instead: ${getErrorMessage(err)}`)
+      return null
+    }
   }
 
   /** What was asked for ahead for `item`, if anything: handed over once (load() takes it). */
@@ -331,6 +400,9 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     const token = ++loadToken
     const e = engine()
     const ahead = claimPrepared(item)
+    // A download a previous load was waiting for (skips with the screen locked) is not needed any more.
+    loadDownload?.abort()
+    loadDownload = null
 
     e.pause()
     status.value = 'loading'
@@ -341,7 +413,7 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     // Start once in, unless a press during the load says otherwise (see play/pause/togglePlay).
     autoplayWanted = autoplay
     endedHere = false
-    logPlayer('player', `load "${item.title}": ${ahead?.ready ? 'ready ahead' : ahead ? 'waiting for the request ahead' : 'asking now'}${autoplay ? ', then play' : ''}`)
+    logPlayer('player', `load "${item.title}": ${ahead?.downloaded ? 'in memory' : ahead?.ready ? 'ready ahead' : ahead ? 'waiting for the request ahead' : 'asking now'}${autoplay ? ', then play' : ''}`)
 
     try {
       // Ready: no await at all here, so play() below runs in the same moment as the track
@@ -349,12 +421,23 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
       // failure then is the load's own, reported as usual).
       let { detail, playback } = ahead?.ready
         ?? await (ahead ? ahead.promise.catch(() => fetchTrack(item.id)) : fetchTrack(item.id))
+      // Already in memory: started from there at once, whether the screen is on or off.
+      let memory = ahead?.downloaded ?? null
       // Asked for long ago (a paused track): the address may be about to expire.
-      if (expiresSoon(playback)) ({ detail, playback } = await fetchTrack(item.id))
+      if (!memory && expiresSoon(playback)) ({ detail, playback } = await fetchTrack(item.id))
       if (token !== loadToken) return
+      // The screen locked: the element could not download it, so it plays from memory, downloaded
+      // first if it is not yet. The screen on: streamed, as it starts sooner; a download still on
+      // its way is not needed.
+      if (!memory && isPageHidden()) memory = await downloadForLoad(playback, ahead)
+      else if (!memory) dropPrepared(ahead)
+      if (token !== loadToken) {
+        releaseAudio(memory)
+        return
+      }
       // Audio source first, then the current track: the waveform mounted when
       // `current` changes already finds the audio element on the right file.
-      applySource(playback, position)
+      applySource(playback, position, memory)
       if (position > 0) currentTime.value = position
       current.value = detail
       if (detail.durationSeconds) duration.value = detail.durationSeconds
@@ -514,7 +597,10 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
    * one needs nothing more: its next load asks for its address anyway.
    */
   async function reloadAudio(trackId: string): Promise<void> {
-    if (prepared?.key === preparedKey(trackId)) prepared = null
+    if (prepared?.key === preparedKey(trackId)) {
+      dropPrepared(prepared)
+      prepared = null
+    }
     // Only the loaded track, once in: a load on its way asks for the address itself, an error reloads on Play.
     if (current.value?.id !== trackId || (status.value !== 'playing' && status.value !== 'paused')) return
     // Allowed even if this source already recovered once: this is a new file, not a retry.
@@ -528,8 +614,13 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
    */
   function reset(): void {
     loadToken++
+    dropPrepared(prepared)
     prepared = null
+    loadDownload?.abort()
+    loadDownload = null
     if (engineRef) engineRef.unload()
+    releaseAudio(memoryAudio)
+    memoryAudio = null
     current.value = null
     status.value = 'idle'
     currentTime.value = 0
@@ -558,4 +649,14 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
  */
 function isInterrupted(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError'
+}
+
+/** The page is not on screen (the phone locked, another app in front); false where there is no document (tests). */
+function isPageHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden'
+}
+
+/** `31.4 MB`, for the player's log. */
+function megabytes(bytes: number): string {
+  return `${(bytes / 1_000_000).toFixed(1)} MB`
 }

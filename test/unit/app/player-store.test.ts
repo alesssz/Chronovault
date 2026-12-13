@@ -3,7 +3,8 @@
  * conditions between loads, expired signed URLs (refresh before resume/seek, one retry after a
  * refusal, an older reload superseded by a newer one), playback rate, the shared sources (public
  * track and playlist pages), the next track asked for ahead (so it starts at once when the
- * current one ends), commands given while a track loads, where a queue was started from (a
+ * current one ends) and its file held in memory (played from there with the screen locked, where
+ * the audio element cannot download), commands given while a track loads, where a queue was started from (a
  * playlist's page or the library, kept by a restored queue), a listen starting over (for the
  * play counter), deleting many tracks at once, and a track's audio replaced (the loaded one
  * moving to the new file at the same second).
@@ -13,8 +14,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { SharedTrack, TrackDetail, TrackSummary } from '~~/shared/types/track'
 import type { SharedPlaylist } from '~~/shared/types/playlist'
 import { setAudioEngine, type AudioEngineEvents, type PlaybackEngine } from '~/lib/audio-engine'
+import { downloadAudio, releaseAudio } from '~/lib/player/audio-download'
 import { sharedApi, tracksApi } from '~/services/api'
 import { usePlayerStore } from '~/stores/player'
+
+// Downloads of whole files (the next track in memory): none ever finishes unless a test says so.
+vi.mock('~/lib/player/audio-download', () => ({ downloadAudio: vi.fn(), releaseAudio: vi.fn() }))
 
 vi.mock('~/services/api', () => ({
   tracksApi: { get: vi.fn(), playback: vi.fn() },
@@ -152,6 +157,7 @@ beforeEach(() => {
   engine = new FakeEngine()
   setAudioEngine(engine)
   vi.mocked(tracksApi.get).mockImplementation(async id => detail(id))
+  vi.mocked(downloadAudio).mockImplementation(() => new Promise(() => {}))
   // Signed URLs like the server's: valid for six hours from now.
   vi.mocked(tracksApi.playback).mockImplementation(async id => ({
     url: `https://audio/${id}`,
@@ -435,7 +441,8 @@ describe('expired or refused audio sources', () => {
     vi.setSystemTime(Date.now() + SIX_HOURS + 60_000)
     await player.play()
 
-    expect(tracksApi.playback).toHaveBeenCalledTimes(2)
+    // Track "a"'s addresses only: playing past 10 s has also asked for "b", the next one.
+    expect(vi.mocked(tracksApi.playback).mock.calls.filter(([id]) => id === 'a')).toHaveLength(2)
     expect(engine.load).toHaveBeenCalledTimes(2)
     expect(engine.seek).toHaveBeenLastCalledWith(42)
     expect(player.status).toBe('playing')
@@ -481,7 +488,8 @@ describe('expired or refused audio sources', () => {
     player.seek(90)
     await player.play()
     releaseSeek()
-    await vi.waitFor(() => expect(tracksApi.playback).toHaveBeenCalledTimes(3))
+    // Track "a"'s addresses only: playing again at 90 s also asks for "b", the next one.
+    await vi.waitFor(() => expect(vi.mocked(tracksApi.playback).mock.calls.filter(([id]) => id === 'a')).toHaveLength(3))
     await new Promise(resolve => setTimeout(resolve))
 
     // Guards against the seek's late answer reloading the element and leaving it paused after Play.
@@ -1272,23 +1280,24 @@ describe('the next track, asked for ahead', () => {
     return new Promise(resolve => setTimeout(resolve, 0))
   }
 
-  it('asks for the next track 20 seconds before the end, not earlier', async () => {
+  it('asks for the next track 10 seconds into the current one, not earlier, and downloads its file', async () => {
     await playFirst()
-    engine.emit('time', 90)
+    engine.emit('time', 9)
     await settle()
     expect(asked('b')).toBe(0)
-    engine.emit('time', 101)
+    engine.emit('time', 11)
     await vi.waitFor(() => expect(asked('b')).toBe(1))
     expect(tracksApi.get).toHaveBeenCalledWith('b')
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledWith('https://audio/b', expect.any(AbortSignal)))
   })
 
-  it('asks half-way through a track shorter than 40 seconds', async () => {
+  it('asks half-way through a track shorter than 20 seconds', async () => {
     await playFirst()
-    engine.emit('duration', 30)
-    engine.emit('time', 14)
+    engine.emit('duration', 16)
+    engine.emit('time', 7)
     await settle()
     expect(asked('b')).toBe(0)
-    engine.emit('time', 16)
+    engine.emit('time', 9)
     await vi.waitFor(() => expect(asked('b')).toBe(1))
   })
 
@@ -1553,5 +1562,139 @@ describe('deleting many tracks at once', () => {
     // Guards against B leaving the queue while its audio goes on.
     expect(player.status).toBe('idle')
     expect(player.current).toBeNull()
+  })
+})
+
+describe('the next track, in memory', () => {
+  /** Plays "a" from the library (a, b, c), so "b" comes next. */
+  async function playFirst() {
+    const player = usePlayerStore()
+    await player.playTrack(library[0]!, library)
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+    return player
+  }
+
+  /** Lets pending promises settle. */
+  function settle() {
+    return new Promise(resolve => setTimeout(resolve, 0))
+  }
+
+  /** A download that ends when the test says: its file, or a failure. */
+  function heldDownload() {
+    let finish!: (url: string) => void
+    let fail!: (error: Error) => void
+    const promise = new Promise<{ url: string, size: number }>((resolve, reject) => {
+      finish = url => resolve({ url, size: 30_000_000 })
+      fail = reject
+    })
+    return { promise, finish, fail }
+  }
+
+  /** The page hidden (the phone locked) for the rest of the test. */
+  function lockScreen() {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('plays the next track from memory once its file is in, in the same moment as the end', async () => {
+    const player = await playFirst()
+    vi.mocked(downloadAudio).mockResolvedValueOnce({ url: 'blob:b', size: 30_000_000 })
+    engine.emit('time', 11)
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledTimes(1))
+    await settle()
+    engine.load.mockClear()
+
+    engine.emit('ended')
+    expect(engine.load).toHaveBeenCalledWith('blob:b')
+    expect(engine.play).toHaveBeenCalled()
+    await vi.waitFor(() => expect(player.current?.id).toBe('b'))
+  })
+
+  it('with the screen on, streams a next track whose file is still on its way, and cancels its download', async () => {
+    const player = await playFirst()
+    engine.emit('time', 11)
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledTimes(1))
+    const signal = vi.mocked(downloadAudio).mock.calls[0]![1]
+
+    engine.emit('ended')
+    await vi.waitFor(() => expect(player.current?.id).toBe('b'))
+    expect(engine.load).toHaveBeenLastCalledWith('https://audio/b')
+    expect(signal.aborted).toBe(true)
+  })
+
+  it('with the screen locked, waits for the file on its way and plays it from memory', async () => {
+    const player = await playFirst()
+    const held = heldDownload()
+    vi.mocked(downloadAudio).mockReturnValueOnce(held.promise)
+    engine.emit('time', 11)
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledTimes(1))
+    lockScreen()
+
+    engine.emit('ended')
+    await settle()
+    expect(engine.load).not.toHaveBeenCalledWith('https://audio/b')
+    held.finish('blob:b')
+    await vi.waitFor(() => expect(engine.load).toHaveBeenLastCalledWith('blob:b'))
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+  })
+
+  it('with the screen locked, downloads a track that was not asked for ahead (a skip) before playing it', async () => {
+    const player = await playFirst()
+    lockScreen()
+    vi.mocked(downloadAudio).mockResolvedValueOnce({ url: 'blob:c', size: 30_000_000 })
+
+    await player.playFromQueue(2)
+    await vi.waitFor(() => expect(player.current?.id).toBe('c'))
+    expect(downloadAudio).toHaveBeenCalledWith('https://audio/c', expect.any(AbortSignal))
+    expect(engine.load).toHaveBeenLastCalledWith('blob:c')
+  })
+
+  it('with the screen locked, streams as before when the download fails', async () => {
+    const player = await playFirst()
+    lockScreen()
+    vi.mocked(downloadAudio).mockRejectedValueOnce(new Error('Audio too large to hold in memory'))
+
+    await player.playFromQueue(2)
+    await vi.waitFor(() => expect(player.current?.id).toBe('c'))
+    expect(engine.load).toHaveBeenLastCalledWith('https://audio/c')
+  })
+
+  it('skips in a row with the screen locked: each new one cancels the download before it, only the last plays', async () => {
+    const player = await playFirst()
+    lockScreen()
+    const first = heldDownload()
+    const second = heldDownload()
+    vi.mocked(downloadAudio).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+
+    void player.playFromQueue(1)
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledTimes(1))
+    const firstSignal = vi.mocked(downloadAudio).mock.calls[0]![1]
+    void player.playFromQueue(2)
+    await vi.waitFor(() => expect(downloadAudio).toHaveBeenCalledTimes(2))
+    expect(firstSignal.aborted).toBe(true)
+
+    // The first one's file arriving late is let go, never played.
+    first.finish('blob:b')
+    second.finish('blob:c')
+    await vi.waitFor(() => expect(player.current?.id).toBe('c'))
+    expect(engine.load).not.toHaveBeenCalledWith('blob:b')
+    expect(engine.load).toHaveBeenLastCalledWith('blob:c')
+    await vi.waitFor(() => expect(releaseAudio).toHaveBeenCalledWith({ url: 'blob:b', size: 30_000_000 }))
+  })
+
+  it('releases the file played before once another one takes its place', async () => {
+    const player = await playFirst()
+    lockScreen()
+    vi.mocked(downloadAudio)
+      .mockResolvedValueOnce({ url: 'blob:b', size: 1 })
+      .mockResolvedValueOnce({ url: 'blob:c', size: 1 })
+    await player.playFromQueue(1)
+    await vi.waitFor(() => expect(engine.load).toHaveBeenLastCalledWith('blob:b'))
+    await player.playFromQueue(2)
+    await vi.waitFor(() => expect(engine.load).toHaveBeenLastCalledWith('blob:c'))
+    expect(releaseAudio).toHaveBeenCalledWith({ url: 'blob:b', size: 1 })
   })
 })

@@ -104,3 +104,42 @@ test.describe('track change', () => {
     expect(between, 'requests for the next track between the end and the start').toEqual([])
   })
 })
+
+test.describe('track change with the screen locked', () => {
+  /** The player's log, as text (app/lib/player-log.ts): what happened, in order. */
+  async function playerLog(page: Page): Promise<string> {
+    return page.evaluate(() => (JSON.parse(localStorage.getItem('chronovault:player-log') ?? '[]') as { detail: string }[]).map(e => e.detail).join('\n'))
+  }
+
+  test('the next track plays from memory, and a skip downloads its file before playing it', async ({ page }) => {
+    test.setTimeout(120_000)
+    await signUp(page)
+    // The library shows the newest first: "Lock 4", then 3, 2, 1.
+    for (const title of ['Lock 1', 'Lock 2', 'Lock 3', 'Lock 4']) await createTrack(page, title, { seconds: 6 })
+    await page.goto('/')
+    await page.getByTestId('track-row').filter({ hasText: 'Lock 4' }).getByTestId('track-title').click()
+    const bar = page.getByTestId('player-bar')
+    await expect(bar).toContainText('Lock 4')
+
+    // Half-way through, "Lock 3" is asked for and its file held in memory.
+    await expect.poll(() => playerLog(page), { timeout: 20_000 }).toContain('next in memory: "Lock 3"')
+
+    // The phone locked: Chrome would hold back the element's own download.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    // "Lock 4" ends by itself: "Lock 3" starts from memory.
+    await expect(bar).toContainText('Lock 3', { timeout: 20_000 })
+    await expect.poll(() => playerLog(page)).toMatch(/load "Lock 3": in memory, then play[\s\S]*play\(\) accepted/)
+
+    // Next at once, from the lock screen, before "Lock 2" is asked for ahead (half-way through
+    // "Lock 3"): its file is downloaded first, then played from memory.
+    await page.getByRole('button', { name: 'Next track' }).first().click()
+    await expect(bar).toContainText('Lock 2', { timeout: 20_000 })
+    await expect.poll(() => playerLog(page)).toMatch(
+      /load "Lock 2": asking now, then play[\s\S]*screen off: downloading the file before playing[\s\S]*in memory: [\d.]+ MB[\s\S]*play\(\) accepted/,
+    )
+  })
+})
