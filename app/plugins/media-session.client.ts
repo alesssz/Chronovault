@@ -4,6 +4,7 @@ import {
   setMediaSessionPosition,
   setMediaSessionTrack,
 } from '~/lib/media-session'
+import { logPlayer } from '~/lib/player-log'
 
 /**
  * Connects the player store to the operating system's Media Session
@@ -12,13 +13,32 @@ import {
 export default defineNuxtPlugin(() => {
   const player = usePlayerStore()
 
+  // Each command logged as it arrives (the player's log): a car's head unit sends them too.
   setMediaSessionHandlers({
-    play: () => void player.play(),
-    pause: () => player.pause(),
-    stop: () => player.stop(),
-    previous: () => void player.previous(),
-    next: () => void player.next(),
-    seekTo: seconds => player.seek(seconds),
+    play: () => {
+      logPlayer('session', 'play received')
+      void player.play()
+    },
+    pause: () => {
+      logPlayer('session', 'pause received')
+      player.pause()
+    },
+    stop: () => {
+      logPlayer('session', 'stop received')
+      player.stop()
+    },
+    previous: () => {
+      logPlayer('session', 'previous received')
+      void player.previous()
+    },
+    next: () => {
+      logPlayer('session', 'next received')
+      void player.next()
+    },
+    seekTo: (seconds) => {
+      logPlayer('session', `seek to ${formatTime(seconds)} received`)
+      player.seek(seconds)
+    },
   })
 
   watch(() => player.current, (track) => {
@@ -28,7 +48,9 @@ export default defineNuxtPlugin(() => {
   })
 
   watch(() => player.status, (status) => {
-    setMediaSessionPlaybackState(status === 'playing' ? 'playing' : status === 'idle' ? 'none' : 'paused')
+    const state = status === 'playing' ? 'playing' : status === 'idle' ? 'none' : 'paused'
+    logPlayer('session', `state ${state} (player ${status})`)
+    setMediaSessionPlaybackState(state)
     setMediaSessionPosition(player.duration, player.currentTime, player.playbackRate)
   })
 

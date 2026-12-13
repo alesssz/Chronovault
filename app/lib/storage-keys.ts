@@ -28,6 +28,8 @@ export const STORAGE_KEYS = {
   lyricsView: `${PREFIX}lyrics-view`,
   /** This browser's listener id, for plays and votes (app/lib/listener-id.ts). */
   listenerId: `${PREFIX}listener-id`,
+  /** The player's log, a temporary diagnostic (app/lib/player-log.ts). */
+  playerLog: `${PREFIX}player-log`,
 } as const
 
 /**
