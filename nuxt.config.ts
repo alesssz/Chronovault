@@ -130,6 +130,8 @@ export default defineNuxtConfig({
     '/versions': { ssr: false },
     '/versions/**': { ssr: false },
     '/stats': { ssr: false },
+    // The player's log, a temporary diagnostic read from this browser's storage.
+    '/player-log': { ssr: false },
     '/friends': { ssr: false },
     // A listener's pages: Shared with me, the invitation they open, and every account's profile.
     '/shared': { ssr: false },

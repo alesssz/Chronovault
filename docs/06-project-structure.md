@@ -91,6 +91,7 @@ Chronovault/
 │   │   ├── password-strength.ts      #   how hard a new password is to guess (zxcvbn-ts, imported on demand)
 │   │   ├── reset-session.ts          #   whether a session may choose a new password: opened by a reset link a moment ago
 │   │   ├── storage-keys.ts           #   every localStorage key, and the move of keys under the legacy chronoplayer: prefix
+│   │   ├── player-log.ts             #   TEMPORARY: the player's log, kept in this browser (16)
 │   │   ├── web-analytics.ts          #   which pages Vercel Web Analytics may count
 │   │   ├── save-file.ts              #   hands a file built in the browser to the user
 │   │   ├── metadata-files.ts         #   metadata export and import: reads and writes Excel, CSV and JSON (7.18)
@@ -116,9 +117,11 @@ Chronovault/
 │   │   ├── shared.vue                # Shared with me: what friends sent, under each sender (7.20)
 │   │   ├── profile.vue               # Profile: what friends see, the last uploads, the account; "As a friend" (7.21)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
+│   │   ├── player-log.vue            # TEMPORARY: the player's log, account menu → Player log (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)
 │   ├── plugins/                      # 00.storage-keys.client.ts (moves keys saved under the legacy prefix; runs first) · media-session.client.ts · queue-persistence.client.ts · web-analytics.client.ts
+│   │                                 #   · player-log.client.ts (TEMPORARY: fills the player's log, 16)
 │   │                                 #   · play-counter.client.ts (reports plays, 7.16) · keyboard-shortcuts.client.ts (7.5)
 │   ├── services/api.ts               # Typed API client (the only place that knows the URLs)
 │   ├── stores/player.ts              # Player store: puts together the parts in lib/player/ behind one API

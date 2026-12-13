@@ -21,6 +21,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { PlaybackSource } from '~~/shared/types/track'
 import { clamp } from '~~/shared/utils/numbers'
 import { getAudioEngine, pageControlsVolume, type PlaybackEngine } from '~/lib/audio-engine'
+import { logPlayer } from '~/lib/player-log'
 import { getErrorMessage } from '~/utils/errors'
 import { readStoredVolume, storeVolume } from './settings'
 import type { TrackSource } from './sources'
@@ -148,6 +149,9 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
       if (!waiting) sourceRecovered = false
     })
     e.on('ended', () => {
+      // Logged before the store moves on: the audio element's own `ended` reaches the log after
+      // the next track's source has replaced this one.
+      logPlayer('player', `ended "${current.value?.title ?? '?'}" at ${Math.round(e.currentTime)} s of ${Math.round(e.duration)} s`)
       if (onEnded()) return
       status.value = 'paused'
       endedHere = true
@@ -292,11 +296,14 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     if (prepared?.key === key) return
     const entry: Prepared = { key, promise: fetchTrack(item.id), ready: null }
     prepared = entry
+    logPlayer('player', `next asked ahead: "${item.title}"`)
     entry.promise.then(
       (data) => {
         entry.ready = data
+        logPlayer('player', `next ready: "${item.title}"`)
       },
-      () => {
+      (err: unknown) => {
+        logPlayer('player', `next ahead failed: ${getErrorMessage(err)}`)
         // Still the one waiting: forget it, so load() asks again.
         if (prepared === entry) prepared = null
       },
@@ -334,6 +341,7 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     // Start once in, unless a press during the load says otherwise (see play/pause/togglePlay).
     autoplayWanted = autoplay
     endedHere = false
+    logPlayer('player', `load "${item.title}": ${ahead?.ready ? 'ready ahead' : ahead ? 'waiting for the request ahead' : 'asking now'}${autoplay ? ', then play' : ''}`)
 
     try {
       // Ready: no await at all here, so play() below runs in the same moment as the track
@@ -357,8 +365,10 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
       }
       try {
         await e.play()
+        logPlayer('player', 'play() accepted')
       }
       catch (err) {
+        logPlayer('player', `play() refused: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`)
         if (token !== loadToken || isInterrupted(err)) return
         if (!(await recoverSource(true))) throw err
       }

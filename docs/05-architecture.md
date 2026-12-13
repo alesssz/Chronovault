@@ -84,6 +84,7 @@ The local database and the production database are **completely separate**: acco
 | `/login`, `/confirm`, `/reset-password` | Client only | A form submitted before hydration would send the password in the URL (native GET submit) |
 | `/t/:id`, `/p/:id` | **Server-rendered** | Link previews (chat apps, social networks) read the HTML: title, description and image must be in it |
 | `/api/**` | API, `Cache-Control: no-store` | Responses are personal or contain signed URLs |
+| `/player-log` | Client only | Temporary: the player's log, read from this browser's storage, reached from the account menu (the installed app has no address bar); to be removed once playback no longer stops between tracks on a locked phone (16) |
 | `/cast-test` | Server-rendered (no rule), signed-in only | Temporary Cast diagnostic page, linked from nowhere: to be removed once casting works ([16](16-troubleshooting.md#16-troubleshooting)) |
 | `/api/covers/**` | API, `Cache-Control: private, max-age=31536000, immutable` | Cover images at versioned addresses: each device downloads a cover once ([7.2](07-data-flows.md#72-loading-the-library)) |
 

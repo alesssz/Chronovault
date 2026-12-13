@@ -4,6 +4,7 @@
 
 - **The queue is per device:** it is saved in the browser, not in the account. A choice: listening does not move between devices mid-queue.
 - **Not gapless:** the next track is ready before the end, but the new file still takes a few tens of ms to start ([7.5](07-data-flows.md#75-playback)).
+- **Playback can stop between two tracks on a locked phone:** seen in the installed app on Android, with the sound going to a car over Bluetooth; Spotify carries on in the same car. The cause is not known yet: the player's log ([16](16-troubleshooting.md#16-troubleshooting)) records what happens around each track change to find it.
 - **Storage clean-up is manual** (Storage dialog): nothing removes orphaned files on a schedule.
 - **The Supabase project stays awake only through a daily job** on Vercel ([13.7](13-deployment.md#137-keeping-supabase-awake)): a deployment elsewhere (Docker on a server) has no cron, and needs its own daily call to `/api/keepalive` (with `CRON_SECRET` set there, sending `Authorization: Bearer <secret>`).
 - **The whole library loads at once** (read in pages, drawn with a virtual scroll: [7.2](07-data-flows.md#72-loading-the-library)): about 0.4 KB per track, comfortable up to several thousand. Beyond that, the search, filters and sorting would have to move to the server.
