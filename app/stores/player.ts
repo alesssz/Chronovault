@@ -16,11 +16,13 @@ export type { TrackSource } from '~/lib/player/sources'
 /** Past this point (seconds) "previous" restarts the track instead of going back. */
 const RESTART_THRESHOLD = 3
 /**
- * Seconds before the end of a track at which the next one is asked for
- * (half-way through a track shorter than twice this): early enough for slow
- * networks, late enough not to ask for tracks that get skipped.
+ * Seconds into a track at which the next one is asked for, its whole file
+ * downloaded (half-way through a track shorter than twice this): long before
+ * the end, so a slow mobile network still has it in time with the screen
+ * locked, yet after the current track's own start has had the network to
+ * itself, and not for a track skipped in its first seconds.
  */
-const PREFETCH_LEAD_SECONDS = 20
+const PREFETCH_AFTER_SECONDS = 10
 
 /**
  * Player state shared by the whole app (bottom bar, expanded view, lyrics
@@ -126,16 +128,16 @@ export const usePlayerStore = defineStore('player', () => {
     return (originalOrder.value ? inOriginalOrder(queue.value, originalOrder.value) : queue.value)[0] ?? null
   })
 
-  // A little before the end, the next track's data and address are asked for, so it
-  // starts at once when this one ends (see prefetch in lib/player/playback.ts). The
-  // watched value changes only when the moment comes or the next track changes (Up next
-  // edited, shuffle): the position moving alone asks nothing. While paused, nothing is
-  // asked: the track may never be finished.
+  // Early in the track, the next track's data, address and file are asked for, so it
+  // starts at once when this one ends, from memory with the screen locked (see prefetch
+  // in lib/player/playback.ts). The watched value changes only when the moment comes or
+  // the next track changes (Up next edited, shuffle): the position moving alone asks
+  // nothing. While paused, nothing is asked: the track may never be finished.
   watch(() => {
     const next = comingNext.value
     const length = playback.duration.value
     if (!next || status.value !== 'playing' || length <= 0) return null
-    return currentTime.value >= length - Math.min(PREFETCH_LEAD_SECONDS, length / 2) ? next : null
+    return currentTime.value >= Math.min(PREFETCH_AFTER_SECONDS, length / 2) ? next : null
   }, (next) => {
     if (next) playback.prefetch(next)
   })
