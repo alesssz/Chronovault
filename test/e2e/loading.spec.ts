@@ -43,8 +43,10 @@ test('the loading screen shows until the first page has its data, in the theme c
   await expect(page.getByTestId('field-title')).toHaveValue('Slow song')
   await expect(page.locator('#chronovault-loading')).toHaveCount(0)
 
-  // The light theme chosen in the app: the loading screen is light too.
-  await page.evaluate(() => localStorage.setItem('nuxt-color-mode', 'light'))
+  // The light theme chosen in the app: the loading screen is light too. Written before any of the
+  // page's scripts: written from the running page, the colour mode's own start-up could write its
+  // preference back over it on a slow runner.
+  await page.addInitScript(() => localStorage.setItem('nuxt-color-mode', 'light'))
   release = await holdBack(page, new RegExp(`^/api/tracks/${id}$`))
   await page.goto(`/tracks/${id}/edit`)
   await expect(page.locator('#chronovault-loading')).toBeVisible()
