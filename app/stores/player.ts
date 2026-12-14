@@ -431,7 +431,7 @@ export const usePlayerStore = defineStore('player', () => {
     // state
     queue, index, current, status, currentTime, originalOrder, expanded, queueOpen, sourceKey, queueFrom,
     buffering: playback.buffering, duration: playback.duration, muted: playback.muted,
-    playbackRate: playback.playbackRate, error: playback.error, listen: playback.listen,
+    playbackRate: playback.playbackRate, error: playback.error, stoppedOffscreen: playback.stoppedOffscreen, listen: playback.listen,
     // Read from this browser's storage: kept out of server-rendered state (see shuffle and repeat above).
     volume: skipHydrate(playback.volume), shuffle: skipHydrate(shuffle), repeat: skipHydrate(repeat),
     // derived
@@ -440,7 +440,7 @@ export const usePlayerStore = defineStore('player', () => {
     // commands
     playTrack, playAll, playShuffled, cueShared, playSharedPlaylist, playSharedPlaylistShuffled, togglePlay, next, previous, restoreQueue,
     playNext, addToQueue, playFromQueue, setShuffle, cycleRepeat, setExpanded, setQueueOpen, close, syncTrack, audioReplaced, removeTrack, removeTracks,
-    play: playback.play, pause: playback.pause, stop: playback.stop, seek: playback.seek,
+    play: playback.play, pause: playback.pause, stop: playback.stop, seek: playback.seek, resumeAfterOffscreenStop: playback.resumeAfterOffscreenStop,
     setVolume: playback.setVolume, setMuted: playback.setMuted, toggleMute: playback.toggleMute, setPlaybackRate: playback.setPlaybackRate,
     moveInQueue: playQueue.move, removeFromQueue: playQueue.removeAt, clearUpcoming: playQueue.clearUpcoming,
   }

@@ -142,4 +142,36 @@ test.describe('track change with the screen locked', () => {
       /load "Lock 2": asking now, then play[\s\S]*screen off: downloading the file before playing[\s\S]*in memory: [\d.]+ MB[\s\S]*play\(\) accepted/,
     )
   })
+
+  test.describe('on Android, with the network cut', () => {
+    test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' })
+
+    test('a track that cannot load waits for the screen, then plays, with a notice saying why', async ({ page }) => {
+      await signUp(page)
+      for (const title of ['Cut 1', 'Cut 2']) await createTrack(page, title, { seconds: 30 })
+      await page.goto('/')
+      await page.getByTestId('track-row').filter({ hasText: 'Cut 2' }).getByTestId('track-title').click()
+      const bar = page.getByTestId('player-bar')
+      await expect(bar).toContainText('Cut 2')
+
+      // The phone locked, then Android's battery saver takes the network away: Next cannot load.
+      const setScreen = (state: 'hidden' | 'visible') => page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+      await setScreen('hidden')
+      const trackApi = /\/api\/tracks\/[^/]+(\/playback)?$/
+      await page.route(trackApi, route => route.abort('internetdisconnected'))
+      await page.getByRole('button', { name: 'Next track' }).first().click()
+      await expect(page.getByTestId('player-error')).toBeVisible()
+
+      // The screen on again, and the network with it: "Cut 1" plays.
+      await page.unroute(trackApi)
+      await setScreen('visible')
+      await expect(page.getByTestId('player-error')).toBeHidden()
+      await expect(bar).toContainText('Cut 1')
+      await expect.poll(() => playerLog(page)).toMatch(/back on screen: loading again[\s\S]*load "Cut 1"[\s\S]*play\(\) accepted/)
+      await expect(page.getByText('Playback stopped with the screen off', { exact: true })).toBeVisible()
+    })
+  })
 })

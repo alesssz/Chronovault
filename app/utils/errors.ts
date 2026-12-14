@@ -27,3 +27,19 @@ export function getErrorStatus(error: unknown): number | undefined {
   if (typeof statusCode === 'number') return statusCode
   return typeof status === 'number' ? status : undefined
 }
+
+/**
+ * The request never got an answer: no network, or the system took it away (Android does, a few
+ * minutes after the screen goes off, to save battery). An answer of any status is not one, nor is
+ * a cancelled request.
+ */
+export function isNetworkError(error: unknown): boolean {
+  if (getErrorStatus(error) !== undefined || isAbort(error) || isAbort((error as { cause?: unknown } | null)?.cause)) return false
+  // fetch rejects with a TypeError ("Failed to fetch"); ofetch wraps it in a FetchError without a response.
+  return error instanceof TypeError || (error instanceof Error && error.name === 'FetchError')
+}
+
+/** A request cancelled on purpose (an AbortController): ofetch keeps the AbortError as its error's cause. */
+function isAbort(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError'
+}

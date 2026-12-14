@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { MAX_CROP_ZOOM, centerSquareCrop, clampCropView, cropRectOf, cropSide, initialCropView } from '~/lib/image'
-import { getErrorMessage, getErrorStatus } from '~/utils/errors'
+import { getErrorMessage, getErrorStatus, isNetworkError } from '~/utils/errors'
 
 describe('centerSquareCrop', () => {
   it('center-crops landscape images', () => {
@@ -75,5 +75,25 @@ describe('getErrorStatus', () => {
     expect(getErrorStatus(new Error('offline'))).toBeUndefined()
     expect(getErrorStatus('nope')).toBeUndefined()
     expect(getErrorStatus(null)).toBeUndefined()
+  })
+})
+
+describe('isNetworkError', () => {
+  /** An ofetch error: a FetchError, with the response's status when there was one. */
+  function fetchError(cause: unknown, statusCode?: number) {
+    return Object.assign(new Error('[GET] "/api/tracks/a": <no response> Failed to fetch'), { name: 'FetchError', cause, statusCode })
+  }
+
+  it('is true for a request that got no answer, from fetch or from ofetch', () => {
+    expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true)
+    expect(isNetworkError(fetchError(new TypeError('Failed to fetch')))).toBe(true)
+  })
+
+  it('is false for an answer of any status, a cancelled request or anything else', () => {
+    expect(isNetworkError(fetchError(undefined, 500))).toBe(false)
+    expect(isNetworkError(fetchError(new DOMException('signal is aborted without reason', 'AbortError')))).toBe(false)
+    expect(isNetworkError(new DOMException('signal is aborted without reason', 'AbortError'))).toBe(false)
+    expect(isNetworkError(new Error('Audio too large to hold in memory'))).toBe(false)
+    expect(isNetworkError('offline')).toBe(false)
   })
 })
