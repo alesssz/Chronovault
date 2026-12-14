@@ -83,6 +83,20 @@ Nothing pending.
 
 **Recommended.** A): free, and the address shown is the one the friend's link opened. Done when, with Google's screens checked by hand in a private window (they cannot run in CI), "Continue with Google" on the sign-in page and on an invitation names the app's address and ends signed in, the invitation accepted; the installed app on an iPhone signs in too; and no request is blocked by the CSP (the e2e tests, which stub Google's script).
 
+### FEAT-12 With Android's battery saver, a locked phone plays only a track or two
+
+**Priority:** medium · **Kind:** phones, playback · **Found:** 2026-12-14
+
+**What is wrong.** A few minutes after the screen goes off, Android cuts the network of an app whose battery use is *optimized*, the default ([7.5](07-data-flows.md#75-playback)). Only the next track is kept ready, downloaded 10 seconds into the current one: the first change after locking works, the next download fails, and playback stops at the following track until the screen is on (it then resumes, with a notice pointing to Chrome's *Unrestricted* setting). A friend listening to a shared playlist in the car, on battery, hears about two tracks. Seen in the player's log on 2026-12-14: requests about four minutes after locking hung for two minutes, then failed with `Failed to fetch`.
+
+**Where.** The next track asked for ahead ([playback.ts](../app/lib/player/playback.ts), `prefetch`; [player.ts](../app/stores/player.ts), `comingNext`), [audio-download.ts](../app/lib/player/audio-download.ts); 7.5, 15.1.
+
+**Options.**
+- A) **A stock of tracks on the phone:** when the screen goes off, while the network is still there, download the next few tracks (3–4, about 20 minutes) to the phone's disk (Cache Storage or the origin private file system, not memory: 30–40 MB each in FLAC), play them from there, and try again to top the stock up whenever a download can get through (Android lets the network back for short maintenance windows). Costs mobile data for tracks that may never be played, and a cap to choose.
+- B) **Leave it to the notice:** the resume and the toast already tell the person what to change.
+
+**Recommended.** Measure first: with Chrome's battery back to *Optimized* and the phone on battery, log whether and how often a retry gets through while the screen is off. If windows come every few minutes, A) with a stock of three tracks; if not, A) still stretches playback by the stock's length, against the data it may waste. Done when, on a phone with the default battery setting, a playlist plays at least the stock's length with the screen off.
+
 ## Database (DATA)
 
 ### DATA-1 Plays are kept forever, though the statistics read 30 days

@@ -1698,3 +1698,73 @@ describe('the next track, in memory', () => {
     expect(releaseAudio).toHaveBeenCalledWith({ url: 'blob:b', size: 1 })
   })
 })
+
+describe('playback stopped with the screen off for want of network', () => {
+  /** The page hidden (the phone locked) or back on screen. */
+  function setScreen(state: 'hidden' | 'visible') {
+    vi.stubGlobal('document', { visibilityState: state })
+  }
+
+  /** What fetch rejects with when the network is gone (Android's battery saver). */
+  const noNetwork = () => new TypeError('Failed to fetch')
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** Plays "a" from the library (a, b, c), then moves to "b" with the network cut and the screen off. */
+  async function stopOffscreen() {
+    const player = usePlayerStore()
+    await player.playTrack(library[0]!, library)
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+    setScreen('hidden')
+    vi.mocked(tracksApi.get).mockRejectedValueOnce(noNetwork())
+    await player.next()
+    await vi.waitFor(() => expect(player.status).toBe('error'))
+    return player
+  }
+
+  it('waits in error, then loads the track again, playing, once back on screen', async () => {
+    const player = await stopOffscreen()
+    expect(player.stoppedOffscreen).toBe(true)
+
+    setScreen('visible')
+    expect(player.resumeAfterOffscreenStop()).toBe(true)
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+    expect(player.current?.id).toBe('b')
+    expect(player.stoppedOffscreen).toBe(false)
+    // Once only: nothing left to resume.
+    expect(player.resumeAfterOffscreenStop()).toBe(false)
+  })
+
+  it('fails instead of streaming when the file cannot be downloaded for want of network', async () => {
+    const player = usePlayerStore()
+    await player.playTrack(library[0]!, library)
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+    setScreen('hidden')
+    vi.mocked(downloadAudio).mockRejectedValueOnce(noNetwork())
+    engine.load.mockClear()
+
+    await player.next()
+    await vi.waitFor(() => expect(player.status).toBe('error'))
+    expect(player.stoppedOffscreen).toBe(true)
+    expect(engine.load).not.toHaveBeenCalled()
+  })
+
+  it('leaves alone a failure with the screen on, or one the server answered', async () => {
+    const player = usePlayerStore()
+    await player.playTrack(library[0]!, library)
+    await vi.waitFor(() => expect(player.status).toBe('playing'))
+    vi.mocked(tracksApi.get).mockRejectedValueOnce(noNetwork())
+    await player.next()
+    await vi.waitFor(() => expect(player.status).toBe('error'))
+    expect(player.resumeAfterOffscreenStop()).toBe(false)
+
+    setScreen('hidden')
+    vi.mocked(tracksApi.get).mockRejectedValueOnce(Object.assign(new Error('Track not found'), { statusCode: 404 }))
+    await player.next()
+    await vi.waitFor(() => expect(player.error).toBe('Track not found'))
+    expect(player.stoppedOffscreen).toBe(false)
+    expect(player.resumeAfterOffscreenStop()).toBe(false)
+  })
+})

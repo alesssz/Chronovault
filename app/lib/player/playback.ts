@@ -18,6 +18,11 @@
  * while it plays. A track with nothing ready, loaded with the screen locked
  * (a skip from the lock screen), is downloaded whole before it starts.
  *
+ * A few minutes after the screen goes off, Android may cut the network to
+ * save battery (unless Chrome's battery use is unrestricted): a track that
+ * then fails to load waits, in error, for the screen to come back on, and
+ * is loaded again then (resumeAfterOffscreenStop).
+ *
  * The actual audio lives in the engine (`getAudioEngine`, one `<audio>`
  * element outside Vue): this part only holds reactive state and commands.
  */
@@ -26,7 +31,7 @@ import type { PlaybackSource } from '~~/shared/types/track'
 import { clamp } from '~~/shared/utils/numbers'
 import { getAudioEngine, pageControlsVolume, type PlaybackEngine } from '~/lib/audio-engine'
 import { logPlayer } from '~/lib/player-log'
-import { getErrorMessage } from '~/utils/errors'
+import { getErrorMessage, isNetworkError } from '~/utils/errors'
 import { downloadAudio, releaseAudio, type DownloadedAudio } from './audio-download'
 import { readStoredVolume, storeVolume } from './settings'
 import type { TrackSource } from './sources'
@@ -79,6 +84,12 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
   const playbackRate = ref(1)
   /** Message of the last failure (status 'error'), shown in the player bar. */
   const error = ref<string | null>(null)
+  /**
+   * That failure was a track that could not load for want of network while
+   * the page was hidden: Android's battery saver, not the track. Loaded
+   * again once back on screen (resumeAfterOffscreenStop).
+   */
+  const stoppedOffscreen = ref(false)
 
   /** Something is loaded (or loading): the player bar is shown. */
   const isActive = computed(() => status.value !== 'idle')
@@ -359,7 +370,8 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
    * The file of the track being loaded, in memory, for a start with the screen
    * locked: the one downloaded ahead (waited for if still on its way), else
    * downloaded now. Null when the download fails or is too large: the track is
-   * then streamed, as before. A newer load cancels the wait.
+   * then streamed, as before; without network it throws instead. A newer load
+   * cancels the wait.
    */
   async function downloadForLoad(playback: PlaybackSource, ahead: Prepared | null): Promise<DownloadedAudio | null> {
     loadDownload?.abort()
@@ -374,6 +386,14 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
       return audio
     }
     catch (err) {
+      // Cancelled by a newer load (skips in a row): that one goes on, nothing is streamed for this one.
+      if (abort.signal.aborted) {
+        logPlayer('player', 'download cancelled: another track asked for')
+        return null
+      }
+      // No network (Android's battery saver): streaming would stall as well. The load fails, and
+      // the track is loaded again once the screen is on (resumeAfterOffscreenStop).
+      if (isNetworkError(err)) throw err
       logPlayer('player', `download failed, streaming instead: ${getErrorMessage(err)}`)
       return null
     }
@@ -407,6 +427,7 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     e.pause()
     status.value = 'loading'
     error.value = null
+    stoppedOffscreen.value = false
     currentTime.value = 0
     duration.value = item.durationSeconds ?? 0
     sourceRecovered = false
@@ -458,8 +479,22 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     }
     catch (err) {
       if (token !== loadToken) return
+      stoppedOffscreen.value = isPageHidden() && isNetworkError(err)
       fail(getErrorMessage(err, 'Could not play the track'))
     }
+  }
+
+  /**
+   * Back on screen: a track that could not load for want of network while
+   * the page was hidden (stoppedOffscreen) is loaded again, playing. True
+   * when it was, so the caller can say why playback had stopped.
+   */
+  function resumeAfterOffscreenStop(): boolean {
+    if (!stoppedOffscreen.value || status.value !== 'error') return false
+    stoppedOffscreen.value = false
+    logPlayer('player', 'back on screen: loading again the track the network cut')
+    void play()
+    return true
   }
 
   /**
@@ -626,6 +661,7 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
     currentTime.value = 0
     duration.value = 0
     error.value = null
+    stoppedOffscreen.value = false
     sourceExpiresAt = 0
     sourceRecovered = false
     endedHere = false
@@ -636,10 +672,10 @@ export function createPlayback({ source, reload, onEnded }: PlaybackOptions) {
   }
 
   return {
-    current, status, buffering, currentTime, duration, volume, muted, playbackRate, error,
+    current, status, buffering, currentTime, duration, volume, muted, playbackRate, error, stoppedOffscreen,
     isActive, isPlaying, progress, listen,
     load, prefetch, play, pause, togglePlay, stop, replay, seek, setVolume, setMuted, toggleMute, setPlaybackRate, reset,
-    reloadAudio,
+    reloadAudio, resumeAfterOffscreenStop,
   }
 }
 

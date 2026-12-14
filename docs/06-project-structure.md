@@ -122,6 +122,7 @@ Chronovault/
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)
 │   ├── plugins/                      # 00.storage-keys.client.ts (moves keys saved under the legacy prefix; runs first) · media-session.client.ts · queue-persistence.client.ts · web-analytics.client.ts
+│   │                                 #   · offscreen-resume.client.ts (a track the network cut with the screen off, loaded again on screen)
 │   │                                 #   · player-log.client.ts (TEMPORARY: fills the player's log, 16)
 │   │                                 #   · play-counter.client.ts (reports plays, 7.16) · keyboard-shortcuts.client.ts (7.5)
 │   ├── services/api.ts               # Typed API client (the only place that knows the URLs)
