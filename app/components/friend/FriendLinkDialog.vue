@@ -62,19 +62,16 @@ useCloseOnBack(open, () => {
     </template>
     <!-- Done, and Copy (Share on phones) -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Done"
-          color="neutral"
-          variant="ghost"
-          @click="open = false"
-        />
+      <DialogFooter
+        cancel-label="Done"
+        @cancel="open = false"
+      >
         <UButton
           :label="nativeShare ? 'Share link' : 'Copy link'"
           icon="i-lucide-share-2"
           @click="send"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

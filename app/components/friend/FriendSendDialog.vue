@@ -172,14 +172,10 @@ function joinNames(names: string[]): string {
       </ul>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="sending.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="sending.running"
+        @cancel="open = false"
+      >
         <UButton
           label="Send"
           icon="i-lucide-send"
@@ -188,7 +184,7 @@ function joinNames(names: string[]): string {
           data-testid="send-confirm"
           @click="send"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

@@ -33,21 +33,17 @@ useCloseOnBack(open, () => {
   >
     <!-- Cancel, and the confirming action (spinning while it runs; the dialog stays open meanwhile) -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="loading"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="loading"
+        @cancel="open = false"
+      >
         <UButton
           :label="confirmLabel"
           color="error"
           :loading="loading"
           @click="emit('confirm')"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

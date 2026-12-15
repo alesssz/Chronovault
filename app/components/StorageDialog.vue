@@ -195,14 +195,11 @@ function fileName(orphan: OrphanFile) {
 
     <!-- Close, and delete the deletable orphans (the server scans again before deleting) -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Close"
-          color="neutral"
-          variant="ghost"
-          :disabled="cleaning.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        cancel-label="Close"
+        :busy="cleaning.running"
+        @cancel="open = false"
+      >
         <!--
           Only when there is something to delete: a disabled red button still reads as a live
           destructive action, and the report above already says there is nothing.
@@ -217,7 +214,7 @@ function fileName(orphan: OrphanFile) {
           data-testid="storage-delete"
           @click="clean"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

@@ -84,14 +84,10 @@ async function onSubmit() {
     </template>
     <!-- Cancel, and Create (it submits the form above through its id) -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="saving.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="saving.running"
+        @cancel="open = false"
+      >
         <UButton
           type="submit"
           form="playlist-create-form"
@@ -100,7 +96,7 @@ async function onSubmit() {
           :loading="saving.running"
           data-testid="playlist-create-submit"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

@@ -155,14 +155,10 @@ const descriptionPlaceholder = computed(() => props.playlist.purpose === 'versio
 
     <!-- Cancel, and Save: grey and disabled until something changed, then gold -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="saving.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="saving.running"
+        @cancel="open = false"
+      >
         <UButton
           type="submit"
           form="playlist-form"
@@ -174,7 +170,7 @@ const descriptionPlaceholder = computed(() => props.playlist.purpose === 'versio
           :disabled="!dirty"
           data-testid="save-playlist"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

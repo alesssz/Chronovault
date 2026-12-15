@@ -83,21 +83,17 @@ async function onSubmit() {
     </template>
     <!-- Cancel, and the submit button (it submits the form above through its id) -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="saving.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="saving.running"
+        @cancel="open = false"
+      >
         <UButton
           type="submit"
           form="friend-name-form"
           :label="submitLabel"
           :loading="saving.running"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

@@ -113,14 +113,10 @@ async function onSubmit() {
       </form>
     </template>
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="saving.running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="saving.running"
+        @cancel="open = false"
+      >
         <UButton
           type="submit"
           form="profile-form"
@@ -128,7 +124,7 @@ async function onSubmit() {
           :loading="saving.running"
           data-testid="profile-save"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>
