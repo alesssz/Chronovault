@@ -1,10 +1,13 @@
 /**
  * The player's log (app/lib/player-log.ts): entries kept in order up to the limit, the oldest
  * dropped, read as text one line per event, emptied on demand; a storage that is missing, full
- * or holds something else never stops the player.
+ * or holds something else never stops the player. The network probe: one request every
+ * interval, each answer logged with the minutes since the screen went off, never two at once.
  */
-import { describe, expect, it } from 'vitest'
-import { PLAYER_LOG_LIMIT, clearPlayerLog, formatPlayerLog, logPlayer, readPlayerLog } from '~/lib/player-log'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  NETWORK_PROBE_INTERVAL_MS, PLAYER_LOG_LIMIT, clearPlayerLog, formatPlayerLog, logPlayer, readPlayerLog, startNetworkProbe,
+} from '~/lib/player-log'
 import { STORAGE_KEYS } from '~/lib/storage-keys'
 
 /** A Storage in memory. */
@@ -72,5 +75,58 @@ describe('formatPlayerLog', () => {
       { at, kind: 'audio', detail: 'ended at 3:41 / 3:41', hidden: true },
       { at: at + 100, kind: 'session', detail: 'pause received', hidden: false },
     ])).toBe('18:42:07.3  audio    ended at 3:41 / 3:41  · hidden\n18:42:07.4  session  pause received')
+  })
+})
+
+describe('startNetworkProbe', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  /** A probe started 4 minutes after the screen went off, its log lines collected. */
+  function probe(request: () => Promise<unknown>) {
+    const lines: string[] = []
+    const stop = startNetworkProbe({
+      hiddenAt: Date.now() - 4 * 60_000,
+      request,
+      log: (kind, detail) => lines.push(`${kind} ${detail}`),
+    })
+    return { lines, stop }
+  }
+
+  it('says it started, then logs each answer with the minutes since the screen went off', async () => {
+    const request = vi.fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({})
+    const { lines, stop } = probe(request)
+    await vi.advanceTimersByTimeAsync(NETWORK_PROBE_INTERVAL_MS * 2)
+    stop()
+    expect(lines).toEqual([
+      'network probe: asking every 30 s',
+      'network still none after 5 min: Failed to fetch',
+      'network back after 5 min',
+    ])
+  })
+
+  it('asks again only once the last request has answered', async () => {
+    let answer: (value: unknown) => void = () => {}
+    const request = vi.fn(() => new Promise((resolve) => {
+      answer = resolve
+    }))
+    const { lines, stop } = probe(request)
+    await vi.advanceTimersByTimeAsync(NETWORK_PROBE_INTERVAL_MS * 3)
+    expect(request).toHaveBeenCalledTimes(1)
+    answer({})
+    await vi.advanceTimersByTimeAsync(NETWORK_PROBE_INTERVAL_MS)
+    stop()
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(lines).toContain('network back after 6 min')
+  })
+
+  it('asks nothing more once stopped', async () => {
+    const request = vi.fn().mockResolvedValue({})
+    const { stop } = probe(request)
+    stop()
+    await vi.advanceTimersByTimeAsync(NETWORK_PROBE_INTERVAL_MS * 3)
+    expect(request).not.toHaveBeenCalled()
   })
 })

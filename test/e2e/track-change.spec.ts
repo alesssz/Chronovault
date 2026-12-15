@@ -164,6 +164,7 @@ test.describe('track change with the screen locked', () => {
       await page.route(trackApi, route => route.abort('internetdisconnected'))
       await page.getByRole('button', { name: 'Next track' }).first().click()
       await expect(page.getByTestId('player-error')).toBeVisible()
+      await expect.poll(() => playerLog(page)).toContain('probe: asking every 30 s')
 
       // The screen on again, and the network with it: "Cut 1" plays.
       await page.unroute(trackApi)
