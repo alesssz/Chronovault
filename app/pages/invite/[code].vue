@@ -15,11 +15,12 @@
  * hook asks for (…_friend_email_sign_up.sql) and the email's link brings
  * back, so the link leads here even opened on another device.
  *
- * The code survives the round trip through Google in the cookie of the page
- * to return to after sign-in, the one the auth middleware saves for any page
- * (useSignedInRedirect reads it on /confirm). "Sign in" uses it too, for an
- * account that exists already (a friend of another owner, or one with a
- * password).
+ * With Google's own button (GoogleSignIn) the friend signs in on this very
+ * page. Where the sign-in goes through Supabase instead, the code survives the
+ * round trip in the cookie of the page to return to after sign-in, the one
+ * the auth middleware saves for any page (useSignedInRedirect reads it on
+ * /confirm). "Sign in" uses it too, for an account that exists already (a
+ * friend of another owner, or one with a password).
  *
  * A link that no longer works (unknown, expired or spent: the API answers the
  * same), and an owner's session (an owner is nobody's friend), each get a
@@ -86,25 +87,6 @@ watch(user, async (value) => {
 
 /** "Continue with Google", where the provider is set up (as on the sign-in page). */
 const googleSignIn = useRuntimeConfig().public.googleSignIn
-/** The address Google's screens will name: Supabase's, which signs the friend in. */
-const authHost = new URL(useRuntimeConfig().public.supabase.url).host
-/** Google is on its way (the button stays busy while the browser leaves). */
-const leaving = ref(false)
-
-/** Leaves for Google, to come back here through /confirm. */
-async function continueWithGoogle() {
-  leaving.value = true
-  redirect.path.value = route.path
-  // The cookie is written on the next tick: before the browser leaves the page.
-  await nextTick()
-  const { error: failure } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: `${window.location.origin}/confirm` },
-  })
-  if (!failure) return
-  leaving.value = false
-  toast.add({ title: 'Sign-in failed', description: getErrorMessage(failure), color: 'error', icon: 'i-lucide-circle-alert' })
-}
 
 // --- An email and a password ------------------------------------------------------------
 // The rules Supabase holds a new password to, none of the friend's name or email in it, and the password typed twice.
@@ -200,24 +182,11 @@ async function signIn() {
           Make your account to accept: they approve it, then it's all in one place.
         </p>
       </div>
-      <div
+      <GoogleSignIn
         v-if="googleSignIn"
-        class="flex flex-col gap-2"
-      >
-        <UButton
-          label="Continue with Google"
-          icon="i-logos-google-icon"
-          color="neutral"
-          variant="subtle"
-          block
-          :loading="leaving"
-          @click="continueWithGoogle"
-        />
-        <!-- Google names Supabase's address, not the app's: said here, so it does not look like a trap -->
-        <p class="text-xs text-pretty text-muted">
-          Google will say you are continuing to <span class="break-all text-default">{{ authHost }}</span>: that is the service Chronovault signs you in with.
-        </p>
-      </div>
+        :return-to="route.path"
+        name-host
+      />
       <USeparator
         v-if="googleSignIn"
         label="or"

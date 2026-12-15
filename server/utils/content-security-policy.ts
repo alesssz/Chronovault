@@ -57,6 +57,20 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
 }
 
+/**
+ * Google's own sign-in button (app/lib/google-identity.ts): its script, the frame it draws the
+ * button in, its requests and its stylesheet, all under `/gsi/` of Google's accounts host. Paths,
+ * not the host: nothing else Google serves there may load. On every page, not only the two that
+ * show the button: a move inside the app keeps the policy of the page it started from (signing
+ * out lands on /login that way).
+ */
+const GOOGLE_IDENTITY = {
+  script: 'https://accounts.google.com/gsi/client',
+  frames: 'https://accounts.google.com/gsi/',
+  requests: 'https://accounts.google.com/gsi/',
+  styles: 'https://accounts.google.com/gsi/style',
+}
+
 /** Where Google serves account pictures (server/mappers/profile.ts shows them from there only). */
 const GOOGLE_PICTURES_ORIGIN = 'https://lh3.googleusercontent.com'
 
@@ -74,9 +88,9 @@ export function contentSecurityPolicy(nonce: string, origins: CspOrigins, castSd
 
   const directives: Record<string, string[]> = {
     'default-src': ['\'self\''],
-    'script-src': ['\'self\'', `'nonce-${nonce}'`, ...(castSdk ? [GOOGLE_CAST_SDK] : [])],
+    'script-src': ['\'self\'', `'nonce-${nonce}'`, GOOGLE_IDENTITY.script, ...(castSdk ? [GOOGLE_CAST_SDK] : [])],
     // Vue's :style bindings and Nuxt UI's inline styles: not worth a nonce each.
-    'style-src': ['\'self\'', '\'unsafe-inline\''],
+    'style-src': ['\'self\'', '\'unsafe-inline\'', GOOGLE_IDENTITY.styles],
     // blob: the cover crop editor previews the picked file; data: small inlined icons;
     // Supabase: the covers of the share pages (/t, /p), signed Storage URLs, and the profile
     // pictures (the public avatars bucket). The owner's pages use the app's own /api/covers
@@ -85,7 +99,9 @@ export function contentSecurityPolicy(nonce: string, origins: CspOrigins, castSd
     'font-src': ['\'self\'', 'data:'],
     // blob: wavesurfer can play audio it fetched itself (lyrics sync timeline).
     'media-src': ['\'self\'', 'blob:', ...(audio ? [audio] : [])],
-    'connect-src': ['\'self\'', ...backends],
+    'connect-src': ['\'self\'', ...backends, GOOGLE_IDENTITY.requests],
+    // Google's sign-in button is drawn in a frame of its own.
+    'frame-src': ['\'self\'', GOOGLE_IDENTITY.frames],
     // The FLAC encoder's worker and the PWA service worker, both served by the site.
     'worker-src': ['\'self\''],
     'object-src': ['\'none\''],

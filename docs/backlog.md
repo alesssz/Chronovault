@@ -68,21 +68,6 @@ Nothing pending.
 
 **Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
 
-### FEAT-9 Google's sign-in names `<project-ref>.supabase.co`, not the app
-
-**Priority:** low · **Kind:** sign-in, trust · **Found:** 2026-12-02
-
-**What is wrong.** "Continue with Google" sends the browser to Google, which comes back to Supabase's callback, so Google's screens say "Choose an account to continue to `<project-ref>.supabase.co`" ([13.10](13-deployment.md#1310-signing-in-with-google)). A friend opening an invitation ([7.20](07-data-flows.md#720-friends-and-invitations)) is asked to trust an address that names neither the app nor its owner, which looks like phishing; the invitation page can only warn about it. Google shows the app's name instead of a domain only for a brand it has verified, and verifying one needs a home page and a privacy policy on a domain the owner proves is theirs: `chronovault-music.vercel.app` is Vercel's.
-
-**Where.** The sign-in page and the invitation page ([login.vue](../app/pages/login.vue), [invite/[code].vue](../app/pages/invite/%5Bcode%5D.vue)), where "Continue with Google" starts; the Content Security Policy ([content-security-policy.ts](../server/utils/content-security-policy.ts)); the Google client's *Authorized JavaScript origins* and Supabase's Google provider (13.10); [7.1](07-data-flows.md#71-authentication-and-route-protection); e2e tests.
-
-**Options.**
-- A) **Google's own button, signing in with its ID token:** Google Identity Services draws "Sign in with Google" on the app's page and hands it an ID token, which `supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })` turns into a session. Nothing goes through Supabase's callback, so Google names the app's own address (`chronovault-music.vercel.app`). Free. To do: Google's script on the two pages and its hosts in the CSP (`accounts.google.com`), a nonce made per sign-in (hashed for Google, plain for Supabase), the app's origins in the Google client, the invitation's code carried without the redirect, the button's look (Google's, not the app's); and a try on an iPhone with the app installed, where popups are fragile (Google's redirect mode posts the token to a route of the app instead).
-- B) **A domain of the owner's and Google's brand verification:** Google then shows "Chronovault". About 10 € a year for the domain, a public home page and a privacy policy on it, and a review by Google; combined with A, or with Supabase's custom domain, so the callback is on that domain too.
-- C) **Supabase's custom domain** (`auth.<domain>`): the current flow unchanged, Google naming that domain. A paid add-on, outside the Free plan the project runs on.
-
-**Recommended.** A): free, and the address shown is the one the friend's link opened. Done when, with Google's screens checked by hand in a private window (they cannot run in CI), "Continue with Google" on the sign-in page and on an invitation names the app's address and ends signed in, the invitation accepted; the installed app on an iPhone signs in too; and no request is blocked by the CSP (the e2e tests, which stub Google's script).
-
 ### FEAT-12 With Android's battery saver, a locked phone plays only a track or two
 
 **Priority:** medium · **Kind:** phones, playback · **Found:** 2026-12-14

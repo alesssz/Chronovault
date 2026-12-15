@@ -11,7 +11,7 @@
  * After sign-in, the user goes back to the page they were trying to open.
  */
 import { z } from 'zod'
-import type { AuthFormField, ButtonProps, FormSubmitEvent } from '@nuxt/ui'
+import type { AuthFormField, FormSubmitEvent } from '@nuxt/ui'
 
 definePageMeta({ layout: 'auth' })
 usePageTitle('Sign in')
@@ -47,30 +47,12 @@ const fields: AuthFormField[] = [
 ]
 
 /**
- * "Continue with Google", above the form, only where the provider is set up
- * (runtimeConfig.public.googleSignIn): elsewhere Supabase would answer that
- * the provider is not enabled.
+ * "Continue with Google" (GoogleSignIn), above the form, only where the
+ * provider is set up (runtimeConfig.public.googleSignIn): elsewhere Supabase
+ * would answer that the provider is not enabled. Signed in there,
+ * useSignedInRedirect enters the app as for a password.
  */
-const providers = computed<ButtonProps[]>(() => useRuntimeConfig().public.googleSignIn
-  ? [{ label: 'Continue with Google', icon: 'i-logos-google-icon', color: 'neutral', variant: 'subtle', block: true, loading: loading.value, onClick: signInWithGoogle }]
-  : [])
-
-/**
- * Leaves for Google's consent screen; Supabase brings the user back to
- * /confirm, which enters the app. The page asked for before sign-in is in a
- * cookie (useSignedInRedirect), so it survives the round trip.
- */
-async function signInWithGoogle() {
-  loading.value = true
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: `${window.location.origin}/confirm` },
-  })
-  // On success the browser is already leaving the page: keep the button busy.
-  if (!error) return
-  loading.value = false
-  toast.add({ title: 'Sign-in failed', description: getErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
-}
+const googleSignIn = useRuntimeConfig().public.googleSignIn
 
 /** Signs in (useSignedInRedirect then enters the app). */
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -159,13 +141,24 @@ function setMode(value: typeof mode.value) {
     v-else
     :schema="schema"
     :fields="fields"
-    :providers="providers"
     :loading="loading"
     title="Welcome back"
     description="Sign in to your music library."
     :submit="{ label: 'Sign in', block: true }"
     @submit="onSubmit"
   >
+    <template
+      v-if="googleSignIn"
+      #providers
+    >
+      <GoogleSignIn />
+    </template>
+    <template
+      v-if="googleSignIn"
+      #separator
+    >
+      <USeparator label="or" />
+    </template>
     <!-- A way out for a forgotten password, next to its label -->
     <template #password-hint>
       <UButton
