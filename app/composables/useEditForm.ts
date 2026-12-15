@@ -2,9 +2,8 @@
  * State of an edit form saved with a "Save" button (track editor, playlist
  * details): the reactive values bound to the inputs, whether they differ from
  * the last saved ones, and a question before leaving the page with unsaved
- * changes: for a page of the app, the app's own dialog (useLeaveConfirm) with
- * Stay, Leave without saving and, given `save`, Save and leave; for leaving
- * the app itself (reload, closed tab), the browser's beforeunload question.
+ * changes (useLeaveGuard): Stay, Leave without saving and, given `save`, Save
+ * and leave.
  *
  * "Dirty" compares JSON snapshots: forms are small, and it catches every
  * kind of change (texts, numbers, arrays of synced lines) without a deep watcher.
@@ -63,24 +62,11 @@ export function useEditForm<T extends object>(initial: T, options: {
     baseline.value = JSON.stringify(saved)
   }
 
-  // Leaving with unsaved changes asks first.
-  const confirmLeave = useLeaveConfirm()
-  onBeforeRouteLeave(async () => {
-    if (!dirty.value) return true
-    const answer = await confirmLeave({
-      title: 'Unsaved changes',
-      description: options.save ? 'Save them before leaving?' : 'Leaving drops them.',
-      leaveLabel: 'Leave without saving',
-      canSave: !!options.save,
-    })
-    if (answer === 'save') return options.save!()
-    return answer === 'leave'
-  })
-  // So does leaving the app itself: a reload (pull-to-refresh on a phone), closing the tab or the
-  // installed app. The browser shows its own question; its text cannot be set.
-  useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
-    if (dirty.value) event.preventDefault()
-  })
+  useLeaveGuard(dirty, {
+    title: 'Unsaved changes',
+    description: options.save ? 'Save them before leaving?' : 'Leaving drops them.',
+    leaveLabel: 'Leave without saving',
+  }, options.save)
 
   return { state, dirty, markSaved, snapshot, reset }
 }

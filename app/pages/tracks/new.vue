@@ -41,22 +41,12 @@ const statusInfo: Record<UploadStatus, { label: string, color: 'neutral' | 'prim
   error: { label: 'Error', color: 'error', icon: 'i-lucide-circle-alert' },
 }
 
-// Warn before closing the page while uploads are in progress.
-useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
-  if (pending.value > 0) event.preventDefault()
-})
-// And before leaving it for another page of the app, in the app's own dialog: once left, the file
-// in progress finishes but the ones still queued are not uploaded (nothing would show them:
-// useTrackUploader). Uploads cannot be saved for later: stay, or leave.
-const confirmLeave = useLeaveConfirm()
-onBeforeRouteLeave(async () => {
-  if (pending.value === 0) return true
-  const answer = await confirmLeave({
-    title: 'Uploads in progress',
-    description: 'The file being uploaded will finish, but files not started yet will not be uploaded.',
-    leaveLabel: 'Leave',
-  })
-  return answer === 'leave'
+// Once the page is left, the file in progress finishes but the ones still queued are not uploaded
+// (nothing would show them: useTrackUploader). Uploads cannot be saved for later: stay, or leave.
+useLeaveGuard(() => pending.value > 0, {
+  title: 'Uploads in progress',
+  description: 'The file being uploaded will finish, but files not started yet will not be uploaded.',
+  leaveLabel: 'Leave',
 })
 </script>
 

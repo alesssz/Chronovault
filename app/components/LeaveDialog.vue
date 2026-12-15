@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { LeaveAnswer, LeaveQuestion } from '~/composables/useLeaveConfirm'
+import type { LeaveAnswer, LeaveQuestion } from '~/composables/useLeaveGuard'
 
 /**
- * "Leave this page?" with unsaved work on it, opened by useLeaveConfirm (a
+ * "Leave this page?" with unsaved work on it, opened by useLeaveGuard (a
  * Nuxt UI overlay: `close` carries the answer). Stay, leave anyway, and in
  * an editor Save and leave. On phones the buttons stack, the main one on top.
  */
