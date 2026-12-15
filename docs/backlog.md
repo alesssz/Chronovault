@@ -95,7 +95,7 @@ Nothing pending.
 - A) **A stock of tracks on the phone:** when the screen goes off, while the network is still there, download the next few tracks (3–4, about 20 minutes) to the phone's disk (Cache Storage or the origin private file system, not memory: 30–40 MB each in FLAC), play them from there, and try again to top the stock up whenever a download can get through (Android lets the network back for short maintenance windows). Costs mobile data for tracks that may never be played, and a cap to choose.
 - B) **Leave it to the notice:** the resume and the toast already tell the person what to change.
 
-**Recommended.** Measure first: with Chrome's battery back to *Optimized* and the phone on battery, log whether and how often a retry gets through while the screen is off. If windows come every few minutes, A) with a stock of three tracks; if not, A) still stretches playback by the stock's length, against the data it may waste. Done when, on a phone with the default battery setting, a playlist plays at least the stock's length with the screen off.
+**Recommended.** Measure first, with OPS-10's probe and phone test: whether and how often a request gets through while the screen is off. If windows come every few minutes, A) with a stock of three tracks; if not, A) still stretches playback by the stock's length, against the data it may waste. Done when, on a phone with the default battery setting, a playlist plays at least the stock's length with the screen off.
 
 ## Database (DATA)
 
@@ -156,3 +156,25 @@ Nothing pending.
 - B) **The phone number alone:** nothing to do, but one lost SIM away from losing the app's email.
 
 **Recommended.** A), tried again from about 2026-12-18, the recovery email first; if Google still refuses, a week later. The account stays the app's sender only: the services' own accounts (Supabase, Vercel, Cloudflare, Google Cloud) stay on another address, since a mailbox whose app password sits in Supabase must not also be the way to reset them. Done when *Security Checkup* shows a recovery email and a passkey, and a test "Forgot password?" still arrives from the app's address.
+
+### OPS-10 The resume on screen is not checked on a phone, and the player's log is still in the app
+
+**Priority:** medium · **Kind:** phones, playback, diagnostics · **Found:** 2026-12-15
+
+**What is wrong.** Playback that Android's battery saver stopped with the screen off now resumes once the screen is on, with a notice ([7.5](07-data-flows.md#75-playback)): tested in unit and e2e tests, never on a phone, where the stop comes from Android itself. Until it is, the player's log stays in the app (Account menu → *Player log*, [16](16-troubleshooting.md#16-troubleshooting)), a temporary diagnostic that should go once it has told what it can. The same phone test can also measure what FEAT-12 needs to know: whether Android lets the network back now and then while the screen is off. Due from 2026-12-18, together with OPS-9.
+
+**Where.**
+- The probe: [playback.ts](../app/lib/player/playback.ts) (`stoppedOffscreen`, `resumeAfterOffscreenStop`).
+- The log: [player-log.ts](../app/lib/player-log.ts), [player-log.client.ts](../app/plugins/player-log.client.ts), [player-log.vue](../app/pages/player-log.vue) and its `ssr: false` route in `nuxt.config.ts`, the menu entry in [AccountMenuBody.vue](../app/components/account/AccountMenuBody.vue), its key in [storage-keys.ts](../app/lib/storage-keys.ts), the `logPlayer` calls in playback.ts and [media-session.client.ts](../app/plugins/media-session.client.ts).
+- Its tests: `player-log.test.ts`, `player-log.spec.ts`, and `track-change.spec.ts`, whose locked-screen cases read the log.
+- Docs 5, 6, 12, 15.1, 16.
+
+**Options.**
+- A) **A temporary probe, then the test, then the log removed:**
+  1. While a track waits for the screen after a stop for want of network, ask for its data again every 30 seconds (Chrome may space hidden timers to one a minute) and log each answer with the minutes since the screen went off: `network back after 7 min` or `still no network`. The probe only measures: playback still waits for the screen, so the resume is tested as it will ship.
+  2. On the phone, the steps of the reminder PDF (*prova ripresa allo sblocco*): Chrome's battery set to *Optimized*, the phone off its charger, a Bluetooth speaker, *Play all* on six tracks or more. Lock it and wait for the stop (about 10 minutes), then 15 minutes more. Unlock: playback must start again by itself, with "Playback stopped with the screen off". Set *Unrestricted* again, then copy the log.
+  3. From the log: the resume confirmed (or fixed); FEAT-12's recommendation updated with what the probe saw.
+  4. A branch that removes the probe, the log, its page and plugin, its key (with a clean-up of the stored log, as `00.storage-keys.client.ts` does for legacy keys), its tests, and its rows in 5, 6, 12 and 16. The locked-screen e2e cases then assert on the player bar and the requests made, not on the log.
+- B) **The test without the probe:** simpler, but FEAT-12 then needs a second test with the same setup.
+
+**Recommended.** A): one test on the phone answers both questions. Done when the log shows the track loaded again and `play() accepted` after `page visible`, FEAT-12 says how often the network came back, and no `player-log` or `logPlayer` is left in the repository.
