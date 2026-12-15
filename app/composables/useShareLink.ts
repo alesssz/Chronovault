@@ -1,11 +1,10 @@
+import { sharePagePath, type SharePageKind } from '~~/shared/utils/share-paths'
+
 /** What a share page shows. */
-export type ShareKind = 'track' | 'playlist'
+export type ShareKind = SharePageKind
 
 /** What a link points to: a share page, or a friend's invitation (by its code). */
 export type LinkKind = ShareKind | 'invitation'
-
-/** Public page path of each kind. */
-const SHARE_PREFIX: Record<LinkKind, string> = { track: '/t/', playlist: '/p/', invitation: '/invite/' }
 
 /** The toast's title once the link is copied. */
 const COPIED_TITLE: Record<LinkKind, string> = {
@@ -52,7 +51,7 @@ export function useShareLink() {
 
   /** Absolute URL of the public page. */
   function shareUrl(id: string, kind: LinkKind = 'track'): string {
-    return `${origin}${SHARE_PREFIX[kind]}${id}`
+    return `${origin}${kind === 'invitation' ? `/invite/${id}` : sharePagePath(kind, id)}`
   }
 
   /** Copies the link to the clipboard and confirms with a toast (showing the link). */

@@ -1,5 +1,6 @@
 import type { AnalyticsPeriod, PlaysCount, PlaysItem, PlaysReport } from '~~/shared/types/analytics'
 import type { DbClient } from '../utils/auth'
+import { sharePagePath } from '~~/shared/utils/share-paths'
 import { listPlayRows, type PlayRow } from '../repositories/feedback.repository'
 import { listTargets, periodOf, type AnalyticsPeriodDays, type AnalyticsTarget } from './analytics.service'
 
@@ -40,7 +41,7 @@ export function countPlays(rows: PlayRow[]): PlaysCount {
  * was heard through (/p/<id>), or the track's own page (/t/<id>).
  */
 export function pagePathOf(row: PlayRow): string {
-  return row.playlist_id ? `/p/${row.playlist_id}` : `/t/${row.track_id}`
+  return row.playlist_id ? sharePagePath('playlist', row.playlist_id) : sharePagePath('track', row.track_id)
 }
 
 /**

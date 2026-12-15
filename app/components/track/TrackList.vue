@@ -3,6 +3,7 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type { ComponentPublicInstance } from 'vue'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
 import type { TrackStatus, TrackSummary } from '~~/shared/types/track'
+import { sharePagePath } from '~~/shared/utils/share-paths'
 import { HAPTIC, haptic } from '~/lib/haptics'
 
 /**
@@ -143,7 +144,7 @@ function menuFor(track: TrackSummary): DropdownMenuItem[][] {
             icon: 'i-lucide-share-2',
             onSelect: () => void shareLink(track.id, 'track', track.title),
           },
-          { label: 'Open share page', icon: 'i-lucide-external-link', to: `/t/${track.id}`, target: '_blank' },
+          { label: 'Open share page', icon: 'i-lucide-external-link', to: sharePagePath('track', track.id), target: '_blank' },
         ]]),
     [{ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => emit('delete', track) }],
   ]

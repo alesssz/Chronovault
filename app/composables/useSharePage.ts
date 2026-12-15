@@ -1,5 +1,6 @@
 import type { ShareKind } from './useShareLink'
 import { APP_NAME, FALLBACK_COVER } from '~~/shared/brand'
+import { sharePagePath } from '~~/shared/utils/share-paths'
 
 /**
  * Building blocks of the public share pages (/t/:id and /p/:id), which are
@@ -42,10 +43,10 @@ export interface ShareMetaOptions {
   isPublic: () => boolean
 }
 
-/** Public page path and cover redirect of each kind (see server/api/shared). */
-const SHARE_ROUTES: Record<ShareKind, { page: string, cover: string, ogType: 'music.song' | 'music.playlist', noun: string }> = {
-  track: { page: '/t/', cover: '/api/shared/', ogType: 'music.song', noun: 'Track' },
-  playlist: { page: '/p/', cover: '/api/shared/playlists/', ogType: 'music.playlist', noun: 'Playlist' },
+/** Cover redirect of each kind (see server/api/shared). */
+const SHARE_ROUTES: Record<ShareKind, { cover: string, ogType: 'music.song' | 'music.playlist', noun: string }> = {
+  track: { cover: '/api/shared/', ogType: 'music.song', noun: 'Track' },
+  playlist: { cover: '/api/shared/playlists/', ogType: 'music.playlist', noun: 'Playlist' },
 }
 
 /**
@@ -64,7 +65,7 @@ export function useShareMeta(options: ShareMetaOptions): void {
     ogDescription: options.description,
     ogType: route.ogType,
     ogSiteName: APP_NAME,
-    ogUrl: `${options.origin}${route.page}${options.id}`,
+    ogUrl: `${options.origin}${sharePagePath(options.kind, options.id)}`,
     // The cover: a stable address that redirects to a fresh signed URL (previews are cached for long).
     // Without one, the artwork, a static file of the app.
     ogImage: () => (options.hasImage() ? `${options.origin}${route.cover}${options.id}/cover` : `${options.origin}${FALLBACK_COVER.preview}`),

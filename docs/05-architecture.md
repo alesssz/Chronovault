@@ -150,6 +150,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `player.displayTrack` | store getter | What the bar, the full-screen view and the queue show: during a change of track (and after a failed load) the track being moved to, never the one before it |
 | `VISIBILITY_INFO`, `VISIBILITY_ITEMS` | `app/utils/visibility.ts` | Labels, explanations and icons of the three visibilities |
 | `PLAYLIST_PURPOSE_INFO`, `playlistPath` | `app/utils/playlist-purpose.ts` | Section, address and wording of each playlist purpose ("playlist"/"track", "group"/"version") |
+| `sharePagePath`, `isSharePagePath` | `shared/utils/share-paths.ts` | The share pages' addresses (`/t/<id>`, `/p/<id>`), built and recognised alike by the app's links, the plays and the web analytics |
 | `copyText` | `app/utils/clipboard.ts` | Clipboard with a fallback (share links, LRC export) |
 | `saveFile` | `app/lib/save-file.ts` | Hands a file built in the browser to the user (downloads, LRC export) |
 | `haptic`, `HAPTIC` | `app/lib/haptics.ts` | A short vibration as touch feedback, silent where unsupported |

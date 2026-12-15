@@ -6,6 +6,7 @@ import type {
   AnalyticsReport,
 } from '~~/shared/types/analytics'
 import type { DbClient } from '../utils/auth'
+import { sharePagePath } from '~~/shared/utils/share-paths'
 import type { WebAnalyticsSource } from '../utils/web-analytics'
 import type { WebAnalyticsClient, WebAnalyticsDimension, WebAnalyticsRow } from '../repositories/web-analytics'
 import * as tracksRepo from '../repositories/tracks.repository'
@@ -98,7 +99,7 @@ export async function listTargets(db: DbClient, userId: string): Promise<Analyti
       title: t.title,
       visibility: t.visibility,
       coverUrl: trackCoverUrlOf(t),
-      path: `/t/${t.id}`,
+      path: sharePagePath('track', t.id),
     })),
     ...playlists.map(p => ({
       kind: 'playlist' as const,
@@ -107,7 +108,7 @@ export async function listTargets(db: DbClient, userId: string): Promise<Analyti
       title: p.title,
       visibility: p.visibility,
       coverUrl: playlistCoverUrlOf(p),
-      path: `/p/${p.id}`,
+      path: sharePagePath('playlist', p.id),
     })),
   ]
 }
