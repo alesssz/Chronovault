@@ -107,9 +107,9 @@ function applyLrc() {
       />
     </template>
     <template #footer>
-      <div class="flex w-full flex-wrap items-center justify-between gap-2">
+      <DialogFooter @cancel="open = false">
         <!-- Import from a file · export by copy or download -->
-        <div class="flex flex-wrap gap-1">
+        <template #start>
           <UButton
             label="Open file"
             icon="i-lucide-folder-open"
@@ -147,21 +147,13 @@ function applyLrc() {
             data-testid="lrc-download"
             @click="downloadLrc"
           />
-        </div>
-        <!-- Close, or replace the sync with the text above (kept on the right when the footer wraps) -->
-        <div class="ml-auto flex gap-2">
-          <UButton
-            label="Cancel"
-            color="neutral"
-            variant="ghost"
-            @click="open = false"
-          />
-          <UButton
-            label="Apply"
-            @click="applyLrc"
-          />
-        </div>
-      </div>
+        </template>
+        <!-- Replace the sync with the text above -->
+        <UButton
+          label="Apply"
+          @click="applyLrc"
+        />
+      </DialogFooter>
     </template>
   </UModal>
 </template>

@@ -200,13 +200,7 @@ function confirm() {
     </template>
 
     <template #footer>
-      <div class="flex w-full items-center justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          @click="open = false"
-        />
+      <DialogFooter @cancel="open = false">
         <UButton
           icon="i-lucide-list-plus"
           :disabled="!picked.length"
@@ -215,7 +209,7 @@ function confirm() {
         >
           {{ picked.length ? `Add ${pluralize(picked.length, info.trackNoun)}` : `Add ${info.trackNoun}s` }}
         </UButton>
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>

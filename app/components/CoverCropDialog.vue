@@ -295,35 +295,28 @@ function confirm() {
     </template>
 
     <template #footer>
-      <div class="flex w-full items-center justify-between gap-2">
-        <!-- Icon only on phones: the three buttons must fit on one line. -->
-        <UButton
-          icon="i-lucide-rotate-ccw"
-          color="neutral"
-          variant="ghost"
-          aria-label="Reset"
-          :disabled="!ready"
-          @click="reset"
-        >
-          <span class="hidden sm:inline">Reset</span>
-        </UButton>
-        <!-- Cancel, and keep this square -->
-        <div class="flex gap-2">
+      <DialogFooter @cancel="open = false">
+        <template #start>
+          <!-- Icon only on phones: the three buttons must fit on one line. -->
           <UButton
-            label="Cancel"
+            icon="i-lucide-rotate-ccw"
             color="neutral"
             variant="ghost"
-            @click="open = false"
-          />
-          <UButton
-            :label="confirmLabel"
-            icon="i-lucide-check"
+            aria-label="Reset"
             :disabled="!ready"
-            data-testid="crop-confirm"
-            @click="confirm"
-          />
-        </div>
-      </div>
+            @click="reset"
+          >
+            <span class="hidden sm:inline">Reset</span>
+          </UButton>
+        </template>
+        <UButton
+          :label="confirmLabel"
+          icon="i-lucide-check"
+          :disabled="!ready"
+          data-testid="crop-confirm"
+          @click="confirm"
+        />
+      </DialogFooter>
     </template>
   </UModal>
 </template>

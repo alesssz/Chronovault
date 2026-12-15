@@ -223,14 +223,10 @@ onBeforeRouteLeave(async () => {
     </template>
     <!-- Cancel (not while it runs: the file is on its way), or Replace once a file is picked -->
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Cancel"
-          color="neutral"
-          variant="ghost"
-          :disabled="running"
-          @click="open = false"
-        />
+      <DialogFooter
+        :busy="running"
+        @cancel="open = false"
+      >
         <UButton
           label="Replace"
           icon="i-lucide-replace"
@@ -239,7 +235,7 @@ onBeforeRouteLeave(async () => {
           data-testid="replace-audio-confirm"
           @click="onReplace"
         />
-      </div>
+      </DialogFooter>
     </template>
   </UModal>
 </template>
