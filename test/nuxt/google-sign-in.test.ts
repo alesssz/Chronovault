@@ -9,7 +9,6 @@ import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { VueWrapper } from '@vue/test-utils'
-import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import GoogleSignIn from '~/components/GoogleSignIn.vue'
 import LoginPage from '~/pages/login.vue'
@@ -67,11 +66,16 @@ function button(wrapper: VueWrapper, name: string) {
   return wrapper.findAll('button').find(b => b.text().includes(name))
 }
 
-/** Lets the script's fake load, the nonce's hash and the drawing settle. */
-async function settle() {
-  await flushPromises()
-  await new Promise(resolve => setTimeout(resolve, 0))
-  await flushPromises()
+/** Google's button, once the script's fake has loaded and the nonce is hashed (a slow runner takes a while). */
+async function googleButton(wrapper: VueWrapper) {
+  await vi.waitFor(() => expect(button(wrapper, 'Google: Continue with Google')).toBeDefined())
+  return button(wrapper, 'Google: Continue with Google')!
+}
+
+/** The round trip's button, once offered: not the busy stand-in shown while Google's script loads. */
+async function roundTripButton(wrapper: VueWrapper) {
+  await vi.waitFor(() => expect(button(wrapper, 'Continue with Google')?.attributes('disabled')).toBeUndefined())
+  return button(wrapper, 'Continue with Google')!
 }
 
 beforeEach(() => {
@@ -100,8 +104,7 @@ describe('the sign-in page', () => {
     config.googleClientId = 'client.apps.googleusercontent.com'
     fakeGoogle()
     const wrapper = await mountSuspended(LoginPage)
-    await settle()
-    expect(button(wrapper, 'Google: Continue with Google')).toBeDefined()
+    await googleButton(wrapper)
   })
 })
 
@@ -115,12 +118,10 @@ describe('Google\'s own button', () => {
   it('turns Google\'s token into a session with the nonce whose hash Google got', async () => {
     const settings = fakeGoogle()
     const wrapper = await mountSuspended(GoogleSignIn)
-    await settle()
 
-    await button(wrapper, 'Google: Continue with Google')!.trigger('click')
-    await settle()
+    await (await googleButton(wrapper)).trigger('click')
 
-    expect(signInWithIdToken).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(signInWithIdToken).toHaveBeenCalledTimes(1))
     const { provider, token, nonce } = signInWithIdToken.mock.calls[0]![0] as { provider: string, token: string, nonce: string }
     expect({ provider, token }).toEqual({ provider: 'google', token: 'id-token' })
     expect(settings[0]!.nonce).toBe(createHash('sha256').update(nonce).digest('hex'))
@@ -131,23 +132,19 @@ describe('Google\'s own button', () => {
     const settings = fakeGoogle()
     signInWithIdToken.mockResolvedValue({ data: {}, error: { message: 'Database error saving new user', code: 'unexpected_failure' } })
     const wrapper = await mountSuspended(GoogleSignIn)
-    await settle()
 
-    await button(wrapper, 'Google: Continue with Google')!.trigger('click')
-    await settle()
+    await (await googleButton(wrapper)).trigger('click')
 
-    expect(settings).toHaveLength(2)
+    await vi.waitFor(() => expect(settings).toHaveLength(2))
     expect(settings[1]!.nonce).not.toBe(settings[0]!.nonce)
   })
 
   it('goes through Supabase instead when Google\'s script does not load', async () => {
     loadGoogleIdentity.mockRejectedValue(new Error('Google sign-in could not load'))
     const wrapper = await mountSuspended(GoogleSignIn, { props: { returnTo: '/invite/abc' } })
-    await settle()
 
-    await button(wrapper, 'Continue with Google')!.trigger('click')
-    await settle()
-    expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/confirm` } })
+    await (await roundTripButton(wrapper)).trigger('click')
+    await vi.waitFor(() => expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/confirm` } }))
   })
 
   it('goes through Supabase from an iPhone\'s home screen, where popups do not come back', async () => {
@@ -155,9 +152,8 @@ describe('Google\'s own button', () => {
     Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
     try {
       const wrapper = await mountSuspended(GoogleSignIn)
-      await settle()
+      await roundTripButton(wrapper)
       expect(loadGoogleIdentity).not.toHaveBeenCalled()
-      expect(button(wrapper, 'Continue with Google')).toBeDefined()
     }
     finally {
       Reflect.deleteProperty(navigator, 'standalone')
@@ -172,19 +168,18 @@ describe('the round trip through Supabase (no client id)', () => {
 
   it('leaves for Google and comes back to /confirm', async () => {
     const wrapper = await mountSuspended(GoogleSignIn)
-    await button(wrapper, 'Continue with Google')!.trigger('click')
-    await settle()
+    await (await roundTripButton(wrapper)).trigger('click')
 
+    await vi.waitFor(() => expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/confirm` } }))
     expect(loadGoogleIdentity).not.toHaveBeenCalled()
-    expect(signInWithOAuth).toHaveBeenCalledWith({ provider: 'google', options: { redirectTo: `${window.location.origin}/confirm` } })
   })
 
   it('from an invitation, saves it as the page to come back to, and says whose address Google will name', async () => {
     const wrapper = await mountSuspended(GoogleSignIn, { props: { returnTo: '/invite/abc', nameHost: true } })
     expect(wrapper.text()).toContain('Google will say you are continuing to 127.0.0.1:54321')
 
-    await button(wrapper, 'Continue with Google')!.trigger('click')
-    await settle()
+    await (await roundTripButton(wrapper)).trigger('click')
+    await vi.waitFor(() => expect(signInWithOAuth).toHaveBeenCalled())
     expect(savedPath.value).toBe('/invite/abc')
   })
 })
