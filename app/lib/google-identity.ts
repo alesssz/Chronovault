@@ -27,7 +27,7 @@ export interface GoogleButtonOptions {
   theme: 'outline' | 'filled_black'
   size: 'large'
   text: 'continue_with'
-  shape: 'rectangular'
+  shape: 'pill'
   logo_alignment: 'center'
   /** In pixels, 400 at most (Google's limit). */
   width: number
