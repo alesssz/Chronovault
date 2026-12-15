@@ -9,6 +9,7 @@
  * anywhere; no streaming address goes in (they carry a key).
  */
 import { STORAGE_KEYS } from '~/lib/storage-keys'
+import { getErrorMessage } from '~/utils/errors'
 
 export interface PlayerLogEntry {
   /** When, in milliseconds since 1970. */
@@ -78,4 +79,42 @@ export function formatPlayerLog(entries: PlayerLogEntry[]): string {
     const clock = `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}.${Math.floor(time.getMilliseconds() / 100)}`
     return `${clock}  ${entry.kind.padEnd(7)}  ${entry.detail}${entry.hidden ? '  · hidden' : ''}`
   }).join('\n')
+}
+
+/** How often the probe asks. Chrome may space a hidden page's timers to once a minute anyway. */
+export const NETWORK_PROBE_INTERVAL_MS = 30_000
+
+export interface NetworkProbeOptions {
+  /** When the screen went off, in milliseconds since 1970. */
+  hiddenAt: number
+  /** One request to the server: resolves when it got through, rejects otherwise. */
+  request: () => Promise<unknown>
+  /** Where each answer goes: the log by default. */
+  log?: (kind: string, detail: string) => void
+  /** The clock, in milliseconds since 1970. */
+  now?: () => number
+}
+
+/**
+ * While a track waits for the screen after a stop for want of network, asks the server every
+ * NETWORK_PROBE_INTERVAL_MS and logs each answer with the minutes since the screen went off:
+ * whether, and how often, Android lets a hidden page's network back (FEAT-12). It only
+ * measures: playback still waits for the screen. Returns the function that stops it.
+ */
+export function startNetworkProbe({ hiddenAt, request, log = logPlayer, now = Date.now }: NetworkProbeOptions): () => void {
+  const minutes = () => Math.round((now() - hiddenAt) / 60_000)
+  // Android can hold a request for minutes: a new one only once the last has answered.
+  let waiting = false
+  log('network', `probe: asking every ${NETWORK_PROBE_INTERVAL_MS / 1000} s`)
+  const timer = setInterval(() => {
+    if (waiting) return
+    waiting = true
+    request()
+      .then(
+        () => log('network', `back after ${minutes()} min`),
+        (err: unknown) => log('network', `still none after ${minutes()} min: ${getErrorMessage(err)}`),
+      )
+      .finally(() => { waiting = false })
+  }, NETWORK_PROBE_INTERVAL_MS)
+  return () => clearInterval(timer)
 }

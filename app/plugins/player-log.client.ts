@@ -1,5 +1,5 @@
 import { getAudioEngine } from '~/lib/audio-engine'
-import { logPlayer } from '~/lib/player-log'
+import { logPlayer, startNetworkProbe } from '~/lib/player-log'
 
 /**
  * Fills the player's log (app/lib/player-log.ts, read on /player-log): the audio element's events,
@@ -7,7 +7,8 @@ import { logPlayer } from '~/lib/player-log'
  * browser, offline, an audio device coming or going). With the screen locked these are the only
  * witnesses of a track change; the Media Session's commands are logged where they arrive
  * (media-session.client.ts), and the next track asked for ahead in lib/player/playback.ts.
- * Temporary, like the log.
+ * After a stop for want of network with the screen off, the network probe (startNetworkProbe)
+ * logs whether requests get through until the screen is on again. Temporary, like the log.
  */
 export default defineNuxtPlugin(() => {
   const player = usePlayerStore()
@@ -37,7 +38,30 @@ export default defineNuxtPlugin(() => {
     if (error) logPlayer('player', `error: ${error}`)
   })
 
-  document.addEventListener('visibilitychange', () => logPlayer('page', document.visibilityState))
+  // When the screen went off (null while on screen): the probe counts its minutes from it.
+  let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null
+  let stopProbe: (() => void) | null = null
+  const endProbe = () => {
+    stopProbe?.()
+    stopProbe = null
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    logPlayer('page', document.visibilityState)
+    hiddenAt = document.visibilityState === 'hidden' ? Date.now() : null
+    if (hiddenAt === null) endProbe()
+  })
+  watch(() => player.stoppedOffscreen, (stopped) => {
+    endProbe()
+    if (!stopped || hiddenAt === null) return
+    stopProbe = startNetworkProbe({
+      hiddenAt,
+      // The health check: no database, no session. A request still held after 25 s counts
+      // as no network, so each answer comes before the next ask.
+      request: () => fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(25_000) }),
+    })
+  })
+
   // Chrome freezes a hidden page to save power (the Page Lifecycle API), and says so.
   document.addEventListener('freeze', () => logPlayer('page', 'frozen'))
   document.addEventListener('resume', () => logPlayer('page', 'resumed'))
