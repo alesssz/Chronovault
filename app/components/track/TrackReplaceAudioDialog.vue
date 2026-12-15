@@ -90,21 +90,10 @@ async function onReplace() {
   })
 }
 
-// Closing the tab while the file is on its way: the browser asks first.
-useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
-  if (running.value) event.preventDefault()
-})
-// Going to another page of the app meanwhile: the app's own question.
-const confirmLeave = useLeaveConfirm()
-onBeforeRouteLeave(async () => {
-  if (!running.value) return true
-  // Stay or Leave, from the app's dialog.
-  const answer = await confirmLeave({
-    title: 'Replacing the audio',
-    description: 'The new file is being uploaded. If you leave now, the track keeps its old audio.',
-    leaveLabel: 'Leave',
-  })
-  return answer === 'leave'
+useLeaveGuard(running, {
+  title: 'Replacing the audio',
+  description: 'The new file is being uploaded. If you leave now, the track keeps its old audio.',
+  leaveLabel: 'Leave',
 })
 </script>
 

@@ -135,7 +135,8 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `<PlaylistEditor>`, `<PlaylistGrid>` | components | Owner page and card grid of both purposes: Playlists and Versions |
 | `mapSettled` | `app/lib/concurrency.ts` | Requests sent per track, five at a time: the library's bulk Mark final and Delete, the metadata import |
 | `readLibrary` | `app/lib/library-request.ts` | The library list (`GET /api/tracks`): the library page and the saved-queue restore share the read made while the app opens (until the first page is shown), later only a read in progress |
-| `useEditForm` | composable | Track editor, playlist details: form state, "unsaved changes" and the question before leaving the page (the app's LeaveDialog, through `useLeaveConfirm`: Stay, Leave without saving, Save and leave) or the app (reload, closed tab: the browser's own) |
+| `useEditForm` | composable | Track editor, playlist details: form state, "unsaved changes" and the question before leaving them (`useLeaveGuard`, with Save and leave) |
+| `useLeaveGuard(active, question, save?)` | composable | The question before leaving a page while `active` holds work leaving would lose: for another page of the app, the app's LeaveDialog (Stay, Leave, and Save and leave given `save`); for a reload or a closed tab, the browser's own. The edit forms, the upload page, Replace audio |
 | `useCoverEditor` + `useCoverStorage` | composables | Cover pickers (crop → WebP → Storage → `PATCH coverPath`), and the covers found in tags during an upload |
 | `useSortableList` + `<DragHandle>` | composable + component | Drag and drop of the playlist page and the "Up next" panel |
 | `useSharedItem`, `useShareMeta` | composables | Public pages: SSR load with `404`/`500`, link-preview tags |
