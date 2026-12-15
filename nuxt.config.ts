@@ -91,6 +91,10 @@ export default defineNuxtConfig({
       // where the Supabase project has the Google provider on. Off, a local stack or a
       // fork without Google credentials keeps the plain email and password form.
       googleSignIn: false,
+      // The Google client's id (public: Google shows it in every sign-in), for Google's own
+      // button (GoogleSignIn.vue): NUXT_PUBLIC_GOOGLE_CLIENT_ID. Empty, the sign-in goes
+      // through Supabase's callback, whose address Google's screens name.
+      googleClientId: '',
     },
   },
 

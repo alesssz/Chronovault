@@ -15,7 +15,8 @@
 | `NUXT_ANALYTICS_TOKEN` | server only, optional | Vercel access token used to read Web Analytics (Statistics page). **Never commit it** |
 | `NUXT_ANALYTICS_PROJECT_ID` | server only, optional | The Vercel project id (`prj_…`) |
 | `NUXT_ANALYTICS_TEAM_ID` | server only, optional | The team id (`team_…`), only for a project owned by a team |
-| `NUXT_PUBLIC_GOOGLE_SIGN_IN` | browser, optional | `true` shows "Continue with Google" on the sign-in page; only where the Supabase project has the Google provider on ([13.10](13-deployment.md#1310-signing-in-with-google)) |
+| `NUXT_PUBLIC_GOOGLE_SIGN_IN` | browser, optional | `true` shows "Continue with Google" on the sign-in page and on an invitation; only where the Supabase project has the Google provider on ([13.10](13-deployment.md#1310-signing-in-with-google)) |
+| `NUXT_PUBLIC_GOOGLE_CLIENT_ID` | browser, optional | The Google client's id: with it, Google's own button, whose screens name the app's address; without it, the round trip through Supabase, whose screens name Supabase's (13.10). Public: Google shows it in every sign-in |
 | `NUXT_PUBLIC_WEB_ANALYTICS` | browser, optional | Forces loading the Vercel Analytics script on or off (default: on only for builds made on Vercel) |
 
 In the Docker mode the Supabase variables are named `NUXT_PUBLIC_SUPABASE_URL` / `NUXT_PUBLIC_SUPABASE_KEY` (runtime overrides of the build-time values). A missing audio storage variable makes audio routes answer `500 Audio storage is not configured` and logs which one is missing.
@@ -41,6 +42,7 @@ In the Docker mode the Supabase variables are named `NUXT_PUBLIC_SUPABASE_URL` /
 - `runtimeConfig.storageCleanup.minAgeHours`: minimum age of a deletable orphan (24 h).
 - `runtimeConfig.analytics`: server-only Vercel Analytics token and project; `runtimeConfig.public.webAnalytics`: load the counting script (builds on Vercel only).
 - `runtimeConfig.public.googleSignIn`: show "Continue with Google" (off by default, so a stack without Google credentials keeps the plain form).
+- `runtimeConfig.public.googleClientId`: Google's own button for it (empty by default: the round trip through Supabase).
 - `supabase.redirectOptions`: login at `/login`, callback at `/confirm`, public pages excluded; `types` points to the generated database types.
 - `build.transpile: ['pinia']`: one copy of Pinia in the server bundle (without it, server-rendered pages fail with "no active Pinia").
 - `vite.worker.format: 'es'`: the FLAC worker is an ES module worker.

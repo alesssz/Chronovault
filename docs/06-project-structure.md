@@ -8,7 +8,7 @@ Chronovault/
 │   ├── app.config.ts                 # Nuxt UI theme: gold, spectral blue, night blue (5.6)
 │   ├── assets/css/main.css           # Tailwind + Nuxt UI, fonts and colour scales, base scale, room for the tab bar and the player bar
 │   ├── components/
-│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · EmailSentNotice.vue ("Check your email" after a link is sent) · PasswordField.vue (a new password's input: its strength as a line under it, its rules ticked below)
+│   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · EmailSentNotice.vue ("Check your email" after a link is sent) · PasswordField.vue (a new password's input: its strength as a line under it, its rules ticked below) · GoogleSignIn.vue ("Continue with Google": Google's own button, or the round trip through Supabase)
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
@@ -100,6 +100,7 @@ Chronovault/
 │   │   ├── tags/                     #   tags for downloads: track-tags · flac-tags · id3-tags · wav-tags
 │   │   ├── media-session.ts · theme.ts  #   lock-screen card · waveform colours from the theme
 │   │   ├── google-cast.ts            #   Google Cast Web Sender SDK, loaded on demand (only /cast-test, temporary)
+│   │   ├── google-identity.ts        #   Google's sign-in button (Google Identity Services): its script, the nonce
 │   │   └── flac/                     #   wav.ts (parser) · encoder.ts (encode + verify) · seektable.ts · flac.worker.ts · convert.ts
 │   ├── pages/
 │   │   ├── index.vue                 # Library

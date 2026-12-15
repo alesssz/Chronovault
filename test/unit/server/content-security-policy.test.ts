@@ -53,21 +53,28 @@ describe('createNonce', () => {
 })
 
 describe('contentSecurityPolicy', () => {
-  it('allows scripts from the site and with the nonce only', () => {
+  it('allows scripts from the site, with the nonce, and Google\'s sign-in script only', () => {
     const d = directivesOf(contentSecurityPolicy('abc123', LOCAL))
-    expect(d['script-src']).toEqual(['\'self\'', '\'nonce-abc123\''])
+    expect(d['script-src']).toEqual(['\'self\'', '\'nonce-abc123\'', 'https://accounts.google.com/gsi/client'])
     expect(d['script-src']).not.toContain('\'unsafe-inline\'')
     expect(d['object-src']).toEqual(['\'none\''])
     expect(d['frame-ancestors']).toEqual(['\'none\''])
   })
 
   it('adds the Cast SDK\'s origin to the scripts of /cast-test only', () => {
-    expect(directivesOf(contentSecurityPolicy('n', LOCAL, true))['script-src']).toEqual(['\'self\'', '\'nonce-n\'', 'https://www.gstatic.com'])
+    expect(directivesOf(contentSecurityPolicy('n', LOCAL, true))['script-src']).toEqual(['\'self\'', '\'nonce-n\'', 'https://accounts.google.com/gsi/client', 'https://www.gstatic.com'])
+  })
+
+  it('lets Google\'s sign-in button draw its frame, style it and make its requests, under /gsi/ only', () => {
+    const d = directivesOf(contentSecurityPolicy('n', LOCAL))
+    expect(d['frame-src']).toEqual(['\'self\'', 'https://accounts.google.com/gsi/'])
+    expect(d['style-src']).toEqual(['\'self\'', '\'unsafe-inline\'', 'https://accounts.google.com/gsi/style'])
+    expect(d['connect-src']).toContain('https://accounts.google.com/gsi/')
   })
 
   it('lets the page reach Supabase and the audio storage, listed once when they share an origin', () => {
     const d = directivesOf(contentSecurityPolicy('n', LOCAL))
-    expect(d['connect-src']).toEqual(['\'self\'', 'http://127.0.0.1:54321'])
+    expect(d['connect-src']).toEqual(['\'self\'', 'http://127.0.0.1:54321', 'https://accounts.google.com/gsi/'])
     expect(d['media-src']).toEqual(['\'self\'', 'blob:', 'http://127.0.0.1:54321'])
     expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'http://127.0.0.1:54321', 'https://lh3.googleusercontent.com'])
   })
@@ -77,7 +84,7 @@ describe('contentSecurityPolicy', () => {
       supabaseUrl: 'https://xyz.supabase.co',
       audioEndpoint: 'https://abc.r2.cloudflarestorage.com',
     }))
-    expect(d['connect-src']).toEqual(['\'self\'', 'https://xyz.supabase.co', 'https://abc.r2.cloudflarestorage.com'])
+    expect(d['connect-src']).toEqual(['\'self\'', 'https://xyz.supabase.co', 'https://abc.r2.cloudflarestorage.com', 'https://accounts.google.com/gsi/'])
     expect(d['media-src']).toEqual(['\'self\'', 'blob:', 'https://abc.r2.cloudflarestorage.com'])
     // The share pages' covers are signed Supabase Storage URLs; the audio storage holds no images.
     expect(d['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'https://xyz.supabase.co', 'https://lh3.googleusercontent.com'])
@@ -85,7 +92,7 @@ describe('contentSecurityPolicy', () => {
 
   it('leaves out a missing setting instead of writing an invalid source', () => {
     const policy = contentSecurityPolicy('n', { supabaseUrl: '', audioEndpoint: '' })
-    expect(directivesOf(policy)['connect-src']).toEqual(['\'self\''])
+    expect(directivesOf(policy)['connect-src']).toEqual(['\'self\'', 'https://accounts.google.com/gsi/'])
     expect(directivesOf(policy)['img-src']).toEqual(['\'self\'', 'data:', 'blob:', 'https://lh3.googleusercontent.com'])
     expect(policy).not.toContain('null')
   })
