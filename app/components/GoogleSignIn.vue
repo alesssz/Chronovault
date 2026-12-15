@@ -51,7 +51,8 @@ async function drawButton(): Promise<void> {
     theme: colorMode.value === 'dark' ? 'filled_black' : 'outline',
     size: 'large',
     text: 'continue_with',
-    shape: 'rectangular',
+    // A pill, unlike the app's buttons: it reads as another service's.
+    shape: 'pill',
     logo_alignment: 'center',
     width: Math.min(400, Math.round(box.value.clientWidth)),
     locale: 'en',
@@ -117,11 +118,13 @@ async function leaveForGoogle(): Promise<void> {
     class="flex flex-col gap-2"
   >
     <template v-if="way === 'button'">
-      <!-- Google draws its button here; a busy one of the app's stands in until it does, and while Supabase signs in -->
+      <!-- Google draws its button here; a busy one of the app's stands in until it does, and while Supabase signs in.
+           color-scheme light: Google's frame is a light page, and on a dark page Chrome paints such a frame
+           an opaque white instead of leaving it transparent. -->
       <div
         v-show="drawn && !busy"
         ref="target"
-        class="flex h-10 justify-center"
+        class="flex h-10 justify-center [color-scheme:light]"
         data-testid="google-button"
       />
       <UButton
