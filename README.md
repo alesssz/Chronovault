@@ -19,7 +19,7 @@ Chronovault keeps the tracks of the music project of the same name and shares th
 <p align="center">
   <img src="docs/screenshots/phone-library.png" alt="The library on a phone: tracks with their covers, the current one playing, the player bar at the bottom" width="240">
   <img src="docs/screenshots/phone-player.jpg" alt="The full-screen player on a phone: the cover, the waveform with the played part lit, the controls" width="240">
-  <img src="docs/screenshots/phone-sync.png" alt="The lyrics sync editor on a phone: each line waiting for its timestamp, with LRC import and export" width="240">
+  <img src="docs/screenshots/phone-sync.png" alt="The lyrics sync editor on a phone: the waveform, the first lines stamped with their start times, Stamp line under the thumb" width="240">
 </p>
 
 <p align="center">
