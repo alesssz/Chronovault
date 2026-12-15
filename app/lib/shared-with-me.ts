@@ -1,4 +1,5 @@
 import type { Person, SharedWithMeItem } from '~~/shared/types/friend'
+import { sharePagePath } from '~~/shared/utils/share-paths'
 
 /** One sender's part of Shared with me: who, and what they sent, newest first. */
 export interface SenderGroup {
@@ -35,5 +36,5 @@ export function itemDetail(item: SharedWithMeItem, formatDuration: (seconds: num
 
 /** The page an item opens on: the share pages, which open to the friend it was sent to whatever its visibility. */
 export function itemPath(item: SharedWithMeItem): string {
-  return item.kind === 'track' ? `/t/${item.itemId}` : `/p/${item.itemId}`
+  return sharePagePath(item.kind === 'track' ? 'track' : 'playlist', item.itemId)
 }

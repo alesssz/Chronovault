@@ -514,7 +514,7 @@ Audio comes from `GET /api/shared/playlists/:id/tracks/:trackId/playback`, which
 **Counting** happens on the deployed site only (`plugins/web-analytics.client.ts`):
 
 - `@vercel/analytics` loads Vercel's script from `/_vercel/insights`, which exists only on Vercel deployments: the plugin runs only when `public.webAnalytics` is true, i.e. the build ran on Vercel (`VERCEL=1`).
-- Its `beforeSend` hook drops every event except the **share pages** (`/t/<id>`, `/p/<id>`, `lib/web-analytics.ts`) and every visit by a **signed-in** user: the owner opening their own link does not count, and private app pages do not use up the plan's allowance.
+- Its `beforeSend` hook drops every event except the **share pages** (`/t/<id>`, `/p/<id>`, `isSharePagePath` in `shared/utils/share-paths.ts`) and every visit by a **signed-in** user: the owner opening their own link does not count, and private app pages do not use up the plan's allowance.
 - No cookies; Vercel counts unique visitors with a hash that changes every day. Vercel cannot count plays (custom events are not part of its Hobby plan): the app counts them itself, see **Plays** below.
 
 **Reading** (`GET /api/analytics?days=7|30`, `analytics.service.ts`):

@@ -93,7 +93,6 @@ Chronovault/
 │   │   ├── reset-session.ts          #   whether a session may choose a new password: opened by a reset link a moment ago
 │   │   ├── storage-keys.ts           #   every localStorage key, and the move of keys under the legacy chronoplayer: prefix
 │   │   ├── player-log.ts             #   TEMPORARY: the player's log, kept in this browser (16)
-│   │   ├── web-analytics.ts          #   which pages Vercel Web Analytics may count
 │   │   ├── save-file.ts              #   hands a file built in the browser to the user
 │   │   ├── metadata-files.ts         #   metadata export and import: reads and writes Excel, CSV and JSON (7.18)
 │   │   ├── haptics.ts                #   short vibrations as touch feedback (Android)
@@ -146,7 +145,7 @@ Chronovault/
 │   ├── brand.ts                      # Name, tagline, colours, fallback cover, the mark's geometry (5.6)
 │   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts · friend.ts · profile.ts (Zod)
 │   ├── types/                        # track.ts · playlist.ts · friend.ts (accounts, friends, invitations) · storage.ts · analytics.ts · database.types.ts (generated)
-│   └── utils/                        # lyrics (LRC) · peaks · storage-paths · audio-files · time · text · numbers · arrays
+│   └── utils/                        # lyrics (LRC) · peaks · storage-paths · share-paths (/t/, /p/) · audio-files · time · text · numbers · arrays
 │                                     #   · metadata-import (columns, cells, matching by title: 7.18)
 ├── supabase/
 │   ├── config.toml                   # Local stack (ports, auth settings, S3 protocol)

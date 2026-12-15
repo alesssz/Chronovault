@@ -1,5 +1,5 @@
 import { injectAnalytics } from '@vercel/analytics/nuxt/runtime'
-import { isSharePagePath } from '~/lib/web-analytics'
+import { isSharePagePath } from '~~/shared/utils/share-paths'
 
 /**
  * Vercel Web Analytics: counts visits to the public share pages, which the
