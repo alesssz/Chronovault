@@ -59,8 +59,44 @@ Nothing pending.
 **Options.**
 - A) **A stock of tracks on the phone:** when the screen goes off, while the network is still there, download the next few tracks (3–4, about 20 minutes) to the phone's disk (Cache Storage or the origin private file system, not memory: 30–40 MB each in FLAC), play them from there, and try again to top the stock up whenever a download can get through (Android lets the network back for short maintenance windows). Costs mobile data for tracks that may never be played, and a cap to choose.
 - B) **Leave it to the notice:** the resume and the toast already tell the person what to change.
+- C) **An app of its own** (FEAT-13): Android keeps a media app's network with the screen off, so no stock is needed; much more work, weighed there.
 
 **Recommended.** Measure first, with OPS-10's probe and phone test: whether and how often a request gets through while the screen is off. If windows come every few minutes, A) with a stock of three tracks; if not, A) still stretches playback by the stock's length, against the data it may waste. Done when, on a phone with the default battery setting, a playlist plays at least the stock's length with the screen off.
+
+### FEAT-13 No app of its own: on Android, the browser's limits stop playback and casting
+
+**Priority:** low · **Kind:** phones, playback, casting, distribution · **Found:** 2026-12-16
+
+**What is wrong.** Chronovault reaches phones as a web page or an installed PWA, so it lives inside the browser and has the browser's limits. On Android two of them are open problems: Chrome loses its network a few minutes after the screen goes off, so playback stops at the next track not yet downloaded (FEAT-12), and casting from Chrome does not work, since the Remote Playback API never sees the Chromecast built-in TV that Chrome's own menu lists ([7.5](07-data-flows.md#75-playback), [16](16-troubleshooting.md#16-troubleshooting)). An app of its own would remove both: Android keeps the network of a media playback *foreground service* (the one with the play/pause notification, as Spotify has) with the screen off, and Google's native Cast SDK replaces the Remote Playback API. On iPhones nothing is known to be wrong: at least three friends use the web app there and have reported no problem, though nobody has checked the cases that would show one.
+
+**Where.** A new `android/` folder (and `ios/` for option D), a native audio plugin behind the player's `PlaybackEngine` interface ([player.ts](../app/stores/player.ts), [playback.ts](../app/lib/player/playback.ts)), a native Cast plugin beside `useRemotePlayback` ([PlayerCastButton.vue](../app/components/player/PlayerCastButton.vue)), native Google sign-in ([GoogleSignIn.vue](../app/components/GoogleSignIn.vue)); docs 5, 6, 7.1, 7.5, 13, 15.
+
+**What an app would take.**
+- **Capacitor** (open source, free) is the likeliest tool: it wraps the existing Nuxt app in a native shell whose screen is a WebView (a browser without an address bar), and lets the JavaScript call native code through plugins. The interface stays the same code; only playback, casting and sign-in become native, and only inside the app (`Capacitor.isNativePlatform()`): the website keeps its `<audio>` element.
+- **What the WebView loads:**
+  - *The Vercel address* (`server.url`): server rendering, the API and Supabase's cookies work as today, and every deploy reaches the app at once; a new APK is needed only when the native part changes. The simplest for Android; Apple often refuses such an app (guideline 4.2, below).
+  - *The client built into the app:* opens without network, but the API is then called from another origin, so the session must travel as a bearer token instead of cookies.
+- **Google sign-in** is refused inside a WebView (`disallowed_useragent`): a native sign-in plugin, or the system browser with a deep link back to the app.
+- **Tests:** the e2e tests cover the website only; the native parts are checked by hand on a real phone, as casting is today.
+
+**Distribution and cost.**
+- **Android, free:** a signed APK sent to friends (a link, a chat), or Firebase App Distribution (invitations by email, a notification for each new version). Each friend allows "install unknown apps" once, and Play Protect may warn; without a store, updates of the native part are installed by hand. F-Droid is out: it refuses proprietary libraries such as the Cast SDK. Google has announced that apps installed outside the Play Store must come from verified developers, country by country from 2026: check how far it has gone before relying on a free APK.
+- **Android, Play Store:** US$25 once. Automatic installs and updates, no warnings. A new personal developer account must run a closed test with at least 12 testers for 14 days before publishing; the store also asks for a public privacy policy, the *Data safety* form, account deletion from the app and from a web link (the app has neither a privacy page nor account deletion today), and a target SDK raised every year.
+- **iPhone:** the Apple Developer Program, US$99 a year, for any way of reaching friends: TestFlight (invitations or a public link; each build expires after 90 days, so a new one every three months; a light review of the first build), the App Store unlisted (reached only by its link, asked of Apple, full review) or listed. Without paying, Xcode installs it on one's own devices only, for 7 days. App Review refuses apps that are only a website wrapped (guideline 4.2) and asks for a privacy-friendly alternative beside Google sign-in (guideline 4.8; the email and password sign-in may count, to check); the native player, the lock-screen controls and casting help with the first. The native parts are written again in Swift (AVPlayer with background audio, Google's Cast SDK for iOS; AirPlay is built in).
+- **Hosting:** unchanged (Vercel, Supabase, R2).
+
+**Options.**
+- A) **Stay a web app.** Nothing to build, distribute or keep up; FEAT-12 is worked around inside the browser (a stock of tracks on the phone) and casting waits for 15.2. The Android problems stay partly unsolved: a stock only stretches playback, and Chrome's casting may never work.
+- B) **A TWA (Trusted Web Activity)**, the PWA packaged for the Play Store with Bubblewrap or PWABuilder: a day or two of work, but it is still Chrome inside, with the same limits. It fixes neither problem; only for being on the store.
+- C) **Capacitor, Android only, loading the Vercel address, sent as an APK.** A few weeks of part-time work (a rough guess), mostly the native player and casting; US$0, or US$25 with the Play Store. Fixes both Android problems; the app and the website then differ in playback, which is tested by hand.
+- D) **C) plus iOS.** The same JavaScript, the native player and casting again in Swift, US$99 a year, a TestFlight build every 90 days, and App Review's conditions to meet. Worth it only if iPhone friends meet real limits on the web.
+- E) **A native rewrite** (React Native, Flutter, Kotlin and Swift): the API stays, the whole interface is written again. Months of work for nothing C) would not give.
+
+**Recommended.** Decide only after two checks:
+1. **Android:** OPS-10's phone test (due from 2026-12-18). If the resume on unlocking and FEAT-12 are enough in practice, A); if playback with the screen off still gets in the way, C), which also brings casting.
+2. **iPhone:** ask the friends on iOS to play a playlist, lock the phone and leave it 10–15 minutes, both from Safari and from the icon on the home screen if they added one (does it keep playing and move on to the next tracks?), and to try AirPlay if they have a device for it. If both work, nothing to do on iOS: D) is off the table. If one fails, record what they saw as a backlog entry of its own before thinking of an app.
+
+Done when the decision is taken: for A) or B), this entry is deleted with a line in 15.1 saying why there is no app; for C) or D), it is replaced by one entry per piece (native player, casting, sign-in, distribution).
 
 ## Database (DATA)
 
