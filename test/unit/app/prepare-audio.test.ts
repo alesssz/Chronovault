@@ -13,9 +13,9 @@ describe('isAudioStep', () => {
 })
 
 describe('conversionLabel', () => {
-  it('gives the sizes and the saving of a converted file', () => {
+  it('gives the size and the saving of a converted file', () => {
     expect(conversionLabel({ kind: 'flac', originalBytes: 70_000_000, flacBytes: 35_000_000 }))
-      .toMatch(/^FLAC · lossless, verified bit for bit · .+ → .+ \(−50%\)$/)
+      .toMatch(/^FLAC, verified lossless · \S+ MB \(−50%\)$/)
   })
 
   it('says why a WAV was kept', () => {

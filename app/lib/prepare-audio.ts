@@ -32,13 +32,14 @@ export type UploadConversion
     | { kind: 'kept', reason: string }
 
 /**
- * "FLAC · lossless … 70 MB → 35 MB (−50%)", or why the WAV was kept as is:
- * the line under a file in the upload list and in the Replace audio dialog.
+ * "FLAC, verified lossless · 35 MB (−50%)", or why the WAV was kept as is: the line under
+ * a file in the upload list and in the Replace audio dialog, which both show the file's
+ * own size already.
  */
 export function conversionLabel(conversion: UploadConversion): string {
   if (conversion.kind === 'kept') return `Kept as WAV: ${conversion.reason}`
   const saved = Math.round((1 - conversion.flacBytes / conversion.originalBytes) * 100)
-  return `FLAC · lossless, verified bit for bit · ${formatBytes(conversion.originalBytes)} → ${formatBytes(conversion.flacBytes)} (−${saved}%)`
+  return `FLAC, verified lossless · ${formatBytes(conversion.flacBytes)} (−${saved}%)`
 }
 
 /** A file ready to upload, with what was read from it. */

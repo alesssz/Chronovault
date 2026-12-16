@@ -52,7 +52,7 @@ test.describe('library and player', () => {
     const title = `e2e-${uniqueId()}`
     const master: WavOptions = { bitsPerSample: 24, channels: 2, sampleRate: 44_100 }
     await uploadTrack(page, title, master)
-    await expect(page.getByTestId('upload-conversion')).toContainText('FLAC · lossless, verified bit for bit')
+    await expect(page.getByTestId('upload-conversion')).toContainText('FLAC, verified lossless')
 
     // The file stored in the cloud is a FLAC that decodes to exactly the WAV samples
     // (checked with an independent decoder, not the one used by the app).

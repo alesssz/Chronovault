@@ -30,15 +30,15 @@ watch(picked, (files) => {
   picked.value = null
 })
 
-/** Badge label, color and icon for each upload status. */
-const statusInfo: Record<UploadStatus, { label: string, color: 'neutral' | 'primary' | 'success' | 'error', icon: string }> = {
-  queued: { label: 'Queued', color: 'neutral', icon: 'i-lucide-clock' },
-  analyzing: { label: 'Analyzing', color: 'primary', icon: 'i-lucide-scan-search' },
-  converting: { label: 'Converting to FLAC', color: 'primary', icon: 'i-lucide-file-audio' },
-  uploading: { label: 'Uploading', color: 'primary', icon: 'i-lucide-upload' },
-  saving: { label: 'Saving', color: 'primary', icon: 'i-lucide-save' },
-  done: { label: 'Done', color: 'success', icon: 'i-lucide-check' },
-  error: { label: 'Error', color: 'error', icon: 'i-lucide-circle-alert' },
+/** The icon of each upload status, at the start of its row. */
+const STATUS_ICONS: Record<UploadStatus, string> = {
+  queued: 'i-lucide-clock',
+  analyzing: 'i-lucide-scan-search',
+  converting: 'i-lucide-file-audio',
+  uploading: 'i-lucide-upload',
+  saving: 'i-lucide-save',
+  done: 'i-lucide-check',
+  error: 'i-lucide-circle-alert',
 }
 
 // Once the page is left, the file in progress finishes but the ones still queued are not uploaded
@@ -153,7 +153,7 @@ useLeaveGuard(() => pending.value > 0, {
         >
           <!-- Its status as an icon (coloured while working, green done, red failed) -->
           <UIcon
-            :name="statusInfo[item.status].icon"
+            :name="STATUS_ICONS[item.status]"
             class="size-5 shrink-0"
             :class="{
               'text-success': item.status === 'done',
@@ -162,9 +162,9 @@ useLeaveGuard(() => pending.value > 0, {
               'text-muted': item.status === 'queued',
             }"
           />
-          <!-- Title, status text, progress bars and the FLAC outcome -->
+          <!-- Title and size; below, what is happening to it (done says itself, with the icon) and the FLAC outcome -->
           <div class="min-w-0 flex-1 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-baseline gap-2">
               <p class="truncate text-sm font-medium">
                 {{ item.title }}
               </p>
@@ -182,13 +182,12 @@ useLeaveGuard(() => pending.value > 0, {
             >
               {{ item.error }}
             </p>
-            <UBadge
-              v-else
-              :label="statusInfo[item.status].label"
-              :color="statusInfo[item.status].color"
-              variant="subtle"
-              size="sm"
-            />
+            <p
+              v-else-if="item.status === 'queued'"
+              class="text-xs text-muted"
+            >
+              Queued
+            </p>
             <TrackConversionNote
               v-if="item.status !== 'converting'"
               :conversion="item.conversion"
