@@ -2,12 +2,12 @@ import type { Genre } from '~~/shared/types/track'
 import { MAX_AUDIO_BYTES, resolveAudioMimeType, storageExtension } from '~~/shared/utils/audio-files'
 import { buildCoverPath } from '~~/shared/utils/storage-paths'
 import { resolveGenreName } from '~~/shared/utils/genres'
-import { prepareAudio, type UploadConversion } from '~/lib/prepare-audio'
+import { prepareAudio, type AudioStep, type UploadConversion } from '~/lib/prepare-audio'
 import { directUpload } from '~/lib/direct-upload'
 import { genresApi, tracksApi } from '~/services/api'
 
 /** Lifecycle of one file, in order; `error` can happen at any step. */
-export type UploadStatus = 'queued' | 'analyzing' | 'converting' | 'uploading' | 'saving' | 'done' | 'error'
+export type UploadStatus = 'queued' | AudioStep | 'done' | 'error'
 
 // The WAV → FLAC outcome lives with the step (lib/prepare-audio.ts), shared with Replace audio.
 export type { UploadConversion } from '~/lib/prepare-audio'

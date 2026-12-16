@@ -1,14 +1,11 @@
 import type { TrackDetail } from '~~/shared/types/track'
 import { MAX_AUDIO_BYTES, resolveAudioMimeType, storageExtension } from '~~/shared/utils/audio-files'
 import { directUpload } from '~/lib/direct-upload'
-import { prepareAudio, type UploadConversion } from '~/lib/prepare-audio'
+import { isAudioStep, prepareAudio, type AudioStep, type UploadConversion } from '~/lib/prepare-audio'
 import { tracksApi } from '~/services/api'
 
 /** Where a replace has got to, in order; `error` can happen at any step. */
-export type ReplaceStatus = 'idle' | 'analyzing' | 'converting' | 'uploading' | 'saving' | 'done' | 'error'
-
-/** The statuses during which a replace is running (the dialog cannot be closed, leaving asks first). */
-const RUNNING: ReplaceStatus[] = ['analyzing', 'converting', 'uploading', 'saving']
+export type ReplaceStatus = 'idle' | AudioStep | 'done' | 'error'
 
 /**
  * Replace audio (the track editor's TrackReplaceAudioDialog): swaps a
@@ -43,7 +40,7 @@ export function useAudioReplace() {
   /** Why it failed, shown in the dialog; null otherwise. */
   const error = ref<string | null>(null)
   /** A replace is running: nothing else may start, and the dialog stays open. */
-  const running = computed(() => RUNNING.includes(status.value))
+  const running = computed(() => isAudioStep(status.value))
 
   /** Back to the start (the dialog opened again, or another file chosen). */
   function reset(): void {

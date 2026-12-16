@@ -42,7 +42,9 @@ Chronovault/
 │   │                                 #   body from tablet width), the editor's TrackEditSidebar (file,
 │   │                                 #   sharing, deletion) with TrackReplaceAudioDialog (Replace audio, 7.19),
 │   │                                 #   TrackGenreSelect (genre field, the fixed list) and
-│   │                                 #   TrackSubgenreSelect (subgenre field, custom subgenres created in it)
+│   │                                 #   TrackSubgenreSelect (subgenre field, custom subgenres created in it),
+│   │                                 #   TrackAudioProgress · TrackConversionNote (a file's step and the FLAC outcome:
+│   │                                 #   the upload list, Replace audio)
 │   ├── composables/                  # useTrackUploader (upload queue), useAudioReplace (Replace audio, 7.19),
 │   │                                 #   useGenres, usePlaylists, useShareLink,
 │   │                                 #   useQueueActions (Play next / Add to queue with toasts), useTrackDownload,

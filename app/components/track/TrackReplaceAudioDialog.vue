@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { TrackDetail } from '~~/shared/types/track'
 import { AUDIO_ACCEPT, getExtension } from '~~/shared/utils/audio-files'
-import { conversionLabel } from '~/lib/prepare-audio'
-import type { ReplaceStatus } from '~/composables/useAudioReplace'
+import { isAudioStep } from '~/lib/prepare-audio'
 
 /**
  * Replace audio (the File section of the track editor, TrackEditSidebar):
@@ -65,14 +64,6 @@ useCloseOnBack(open, () => {
 
 /** The picked file's format, from its name ("FLAC"); empty for a name without an extension. */
 const pickedFormat = computed(() => picked.value ? getExtension(picked.value.name).toUpperCase() : '')
-
-/** Status line for each step (the upload list's own words). */
-const STATUS_LABELS: Partial<Record<ReplaceStatus, string>> = {
-  analyzing: 'Analyzing',
-  converting: 'Converting to FLAC',
-  uploading: 'Uploading',
-  saving: 'Saving',
-}
 
 /** Replace: runs the whole replace; on success the editor gets the track and the dialog closes. */
 async function onReplace() {
@@ -161,42 +152,19 @@ useLeaveGuard(running, {
         />
 
         <!-- Where the replace has got to: the step, its progress, the FLAC outcome -->
-        <div
-          v-if="running"
-          class="space-y-1.5"
+        <TrackAudioProgress
+          v-if="isAudioStep(status)"
+          :step="status"
+          :progress="progress"
+          :conversion-progress="conversionProgress"
+          labelled
           data-testid="replace-audio-progress"
           :data-status="status"
-        >
-          <p class="text-sm text-muted">
-            {{ STATUS_LABELS[status] }}…
-          </p>
-          <UProgress
-            v-if="status === 'uploading'"
-            :model-value="Math.round(progress * 100)"
-            size="sm"
-          />
-          <UProgress
-            v-else-if="status === 'converting'"
-            :model-value="Math.round(conversionProgress * 100)"
-            size="sm"
-          />
-          <UProgress
-            v-else
-            size="sm"
-          />
-        </div>
-        <!-- What the WAV → FLAC step did (converted and verified, or why the WAV was kept), as on the upload page -->
-        <p
-          v-if="conversion && status !== 'converting'"
-          class="flex items-center gap-1 text-xs"
-          :class="conversion.kind === 'flac' ? 'text-success' : 'text-muted'"
-        >
-          <UIcon
-            :name="conversion.kind === 'flac' ? 'i-lucide-shield-check' : 'i-lucide-info'"
-            class="size-3.5 shrink-0"
-          />
-          {{ conversionLabel(conversion) }}
-        </p>
+        />
+        <TrackConversionNote
+          v-if="status !== 'converting'"
+          :conversion="conversion"
+        />
 
         <!-- A failure, with its reason: the track still has its old file -->
         <UAlert
