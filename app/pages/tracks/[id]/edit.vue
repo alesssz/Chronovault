@@ -33,6 +33,10 @@ definePageMeta({ tabBar: false })
 const route = useRoute()
 /** Track id from the URL (/tracks/:id/edit). */
 const id = route.params.id as string
+// Opened from the upload list (its Edit): back there, to edit the next file.
+const back = route.query.from === 'uploads'
+  ? { to: '/tracks/new', label: 'Back to uploads' }
+  : { to: '/', label: 'Back to library' }
 
 // Edits are pushed to the player, and the Play button toggles this track.
 const player = usePlayerStore()
@@ -221,11 +225,11 @@ const isCurrent = computed(() => player.current?.id === id)
     -->
     <div class="mb-6 flex flex-wrap items-center gap-2">
       <IconButton
-        to="/"
+        :to="back.to"
         icon="i-lucide-arrow-left"
         color="neutral"
         variant="ghost"
-        label="Back to library"
+        :label="back.label"
       />
       <h1 class="min-w-0 flex-1 truncate text-2xl font-semibold tracking-tight">
         {{ track.title }}
