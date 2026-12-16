@@ -15,7 +15,9 @@ import { MAX_VOTE_COMMENT, MAX_VOTER_NAME } from '~~/shared/schemas/feedback'
  * - no pick yet: nothing;
  * - a pick: which one, marked saved (it is stored as soon as the heart is
  *   chosen: a bare "Your pick" would read as still to be sent), and an
- *   optional name and comment for the owner, with their own "Save note".
+ *   optional name and comment for the owner, with their own "Save note". A
+ *   signed-in friend of the owner is not asked a name: their vote carries
+ *   the owner's name for them, said under the comment.
  *
  * Nothing shows until the vote state has loaded (it is per browser, so
  * after the server-rendered page).
@@ -38,6 +40,10 @@ const emit = defineEmits<{
 const picked = computed(() => props.tracks.find(t => t.id === props.state?.pick?.trackId) ?? null)
 /** The version the owner marked final (voting closed), or null. */
 const chosen = computed(() => props.tracks.find(t => t.status === 'final') ?? null)
+/** Who sees the pick; for a friend signed in, also the name it goes under, since no field asks for one. */
+const audience = computed(() => props.state?.friendName
+  ? `Only the owner of this group sees your pick and note, as ${props.state.friendName}.`
+  : 'Only the owner of this group sees your pick and note.')
 
 // The note form, filled from the saved pick (and again whenever it changes).
 /** The voter's name, as typed. */
@@ -118,6 +124,7 @@ const noteChanged = computed(() =>
         </span>
       </p>
       <UInput
+        v-if="!state?.friendName"
         v-model="name"
         :maxlength="MAX_VOTER_NAME"
         placeholder="Your name (optional)"
@@ -138,8 +145,11 @@ const noteChanged = computed(() =>
       />
       <!-- Who reads it, and Save note: named for what it saves, the pick being saved already -->
       <div class="flex items-center justify-between gap-3">
-        <p class="text-xs text-muted">
-          Only the owner of this group sees your pick and note.
+        <p
+          class="text-xs text-muted"
+          data-testid="version-vote-audience"
+        >
+          {{ audience }}
         </p>
         <UButton
           type="submit"

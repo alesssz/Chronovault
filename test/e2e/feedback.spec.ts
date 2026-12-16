@@ -9,10 +9,11 @@
  * Statistics page counts the friend's play, apart from the owner's own. The APIs refuse what
  * they must (plays of tracks the caller cannot hear, the owner's vote), and past the caps on
  * anonymous writes (100 visitors per track a day, 50 votes per group) answer 429. A note typed
- * and not saved yet survives picking another version.
+ * and not saved yet survives picking another version. A friend signed in is one listener and
+ * one vote on all their devices, under the name the owner gave them.
  */
 import { expect, test, type Page } from './fixtures'
-import { createPlaylist, createTrack, listTracks, seedLibrary, signUp, waitForHydration } from './helpers'
+import { TEST_PASSWORD, createPlaylist, createTrack, fillSignIn, inviteFriend, listTracks, seedLibrary, signUp, waitForHydration } from './helpers'
 
 /** Two versions of the same song (3-second WAVs: a play at 1.5 s, completed at 2.7 s). */
 const VERSIONS = ['Echo v1', 'Echo v2']
@@ -147,6 +148,61 @@ test.describe('listeners\' feedback', () => {
     const groupRow = page.getByTestId('stats-item').filter({ hasText: 'Echo – versions' })
     await expect(groupRow.getByTestId('stats-item-plays')).toContainText('1 play')
     await expect(groupRow.getByTestId('stats-item-plays')).toContainText('1 to the end')
+  })
+
+  test('a friend signed in counts once on two devices, and votes under their name', async ({ page, browser }) => {
+    test.setTimeout(120_000)
+    await signUp(page)
+    const ids: Record<string, string> = {}
+    for (const title of VERSIONS) ids[title] = await createTrack(page, title)
+    const group = await createPlaylist(page, {
+      title: 'Echo – versions', purpose: 'versions', visibility: 'unlisted', trackIds: [ids['Echo v1']!, ids['Echo v2']!],
+    })
+
+    // Lisa joins as a friend, then signs in on a second device too.
+    const invited = await inviteFriend(page, 'Lisa')
+    const phone = await (await browser.newContext()).newPage()
+    const email = await signUp(phone, { listener: true })
+    expect((await phone.request.post(`/api/invitations/${invited.invitationCode}/accept`)).status()).toBe(204)
+    expect((await page.request.post(`/api/friends/${invited.id}/approve`)).status()).toBe(200)
+    const laptop = await (await browser.newContext()).newPage()
+    await fillSignIn(laptop, email, TEST_PASSWORD)
+    await expect(laptop.getByRole('heading', { name: 'Shared with me', exact: true })).toBeVisible()
+
+    /** Opens the group and listens to v1 to the end, on one device. */
+    const listen = async (device: Page) => {
+      await device.goto(`/p/${group}`)
+      await waitForHydration(device)
+      const completed = device.waitForRequest(request => request.url().endsWith('/api/plays')
+        && request.method() === 'POST' && (request.postDataJSON() as { completed: boolean }).completed)
+      await device.getByTestId('shared-playlist-track').filter({ hasText: 'Echo v1' })
+        .getByRole('button', { name: /Echo v1/ }).first().click()
+      await completed
+    }
+    await listen(phone)
+    await listen(laptop)
+
+    // --- On the phone, Lisa picks v2: her name is known, not asked ---
+    const pick = (device: Page) => device.getByTestId('shared-playlist-track').filter({ hasText: 'Echo v2' }).getByTestId('version-pick')
+    await pick(phone).click()
+    await expect(pick(phone)).toHaveAttribute('aria-pressed', 'true')
+    await expect(phone.getByTestId('version-vote-name')).toHaveCount(0)
+    await expect(phone.getByTestId('version-vote-audience')).toContainText('as Lisa')
+    // …and the laptop has the same pick.
+    await laptop.reload()
+    await expect(pick(laptop)).toHaveAttribute('aria-pressed', 'true')
+
+    // --- The owner: one listener, one vote, named ---
+    await page.goto(`/versions/${group}`)
+    const panel = page.getByTestId('version-feedback')
+    await expect(panel.getByTestId('version-feedback-totals')).toHaveText('1 vote · 1 listener')
+    await expect(panel.getByTestId('version-feedback-comment')).toContainText('Lisa')
+    // v1 heard to the end on both devices: one play. (v2 may follow on its own, so the totals vary.)
+    await expect(page.getByTestId('playlist-track').filter({ hasText: 'Echo v1' }).getByTestId('version-tally'))
+      .toContainText('1 play, 1 to the end')
+    await page.goto('/stats')
+    await expect(page.getByTestId('stats-listeners')).toHaveText('1')
+    await expect(page.getByTestId('stats-friends')).toContainText('Lisa')
   })
 
   test('the caps on anonymous writes: 100 visitors per track a day, 50 votes per group', async ({ page, browser }) => {

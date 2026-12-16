@@ -1,18 +1,21 @@
 /**
- * Plays report (Statistics page): visitors' plays in total, per day and per share page (a
- * track's own page or the playlist it was heard through), the owner's own plays apart, rows
- * outside the period ignored, and plays of a deleted playlist counted in the totals only.
+ * Plays report (Statistics page): visitors' and friends' plays in total, per day and per share
+ * page (a track's own page or the playlist it was heard through), the owner's own plays apart,
+ * rows outside the period ignored, plays of a deleted playlist counted in the totals only, and
+ * each friend's plays under the owner's name for them.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbClient } from '~~/server/utils/auth'
 import type { PlayRow } from '~~/server/repositories/feedback.repository'
 import { listPlayRows } from '~~/server/repositories/feedback.repository'
+import { listFriendRows } from '~~/server/repositories/friends.repository'
 import { listPlaylistLabels } from '~~/server/repositories/playlists.repository'
 import { listTrackLabels } from '~~/server/repositories/tracks.repository'
 import { periodOf, type AnalyticsTarget } from '~~/server/services/analytics.service'
 import { countPlays, getPlaysReport, pagePathOf, summarizePlays } from '~~/server/services/plays.service'
 
 vi.mock('~~/server/repositories/feedback.repository')
+vi.mock('~~/server/repositories/friends.repository')
 vi.mock('~~/server/repositories/tracks.repository')
 vi.mock('~~/server/repositories/playlists.repository')
 
@@ -90,6 +93,23 @@ describe('summarizePlays', () => {
     expect(summary.items).toEqual([])
   })
 
+  it('counts a friend once whatever their device, and names each friend', () => {
+    const summary = summarizePlays([
+      row('2026-10-24', 'lisa', null, { listener: 'friend', completed: true }),
+      row('2026-10-24', 'lisa', LIST, { listener: 'friend' }),
+      row('2026-10-23', 'gone', null, { listener: 'friend' }),
+      row('2026-10-23', 'gone too', null, { listener: 'friend' }),
+      row('2026-10-24', 'l1'),
+    ], targets, period, new Map([['lisa', 'Lisa']]))
+    expect(summary.totals).toEqual({ plays: 5, completed: 1, listeners: 4 })
+    expect(summary.ownPlays).toBe(0)
+    expect(summary.friends).toEqual([
+      { name: 'Lisa', plays: 2, completed: 1 },
+      // Removed from the friends since: their plays stay, pooled without a name.
+      { name: null, plays: 2, completed: 0 },
+    ])
+  })
+
   it('has zero totals and every day at zero without plays', () => {
     const summary = summarizePlays([], targets, period)
     expect(summary.totals).toEqual({ plays: 0, completed: 0, listeners: 0 })
@@ -102,6 +122,7 @@ describe('getPlaysReport', () => {
     vi.mocked(listPlayRows).mockResolvedValue([row('2026-10-24', 'l1')])
     vi.mocked(listTrackLabels).mockResolvedValue([{ id: TRACK, title: 'Song', visibility: 'unlisted', cover_path: null, updated_at: '' }])
     vi.mocked(listPlaylistLabels).mockResolvedValue([])
+    vi.mocked(listFriendRows).mockResolvedValue([])
     const report = await getPlaysReport(db, USER, 7, new Date('2026-10-24T12:00:00Z'))
     expect(listPlayRows).toHaveBeenCalledWith(db, USER, '2026-10-18')
     expect(report).toMatchObject({ days: 7, since: '2026-10-18', until: '2026-10-24', ownPlays: 0 })

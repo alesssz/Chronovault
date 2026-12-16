@@ -81,7 +81,10 @@ export interface PlaysCount {
   plays: number
   /** Of those, how many reached the end (90% of the track). */
   completed: number
-  /** Different visitors' browsers (one person on two devices counts twice). */
+  /**
+   * Different listeners: a signed-in friend once on all their devices; anyone else by their
+   * browser (one person on two devices counts twice).
+   */
   listeners: number
 }
 
@@ -101,6 +104,15 @@ export interface PlaysDay {
  */
 export interface PlaysItem extends Omit<AnalyticsItem, keyof AnalyticsCount>, PlaysCount {}
 
+/** One friend's plays in the period: signed in, the same listener on all their devices (friends removed since: one row together). */
+export interface FriendPlays {
+  /** The name the owner gave them (a friend removed since: null). */
+  name: string | null
+  plays: number
+  /** Of those, how many reached the end (90% of the track). */
+  completed: number
+}
+
 /** Response of GET /api/analytics/plays. */
 export interface PlaysReport {
   /** The period asked for, in days. */
@@ -109,7 +121,7 @@ export interface PlaysReport {
   since: string
   /** Last day of the period, `YYYY-MM-DD` (UTC, included: today). */
   until: string
-  /** Visitors only: the owner's own plays never count here. */
+  /** Visitors and friends: the owner's own plays never count here. */
   totals: PlaysCount
   /** The owner's own plays (library, own share pages), shown apart. */
   ownPlays: number
@@ -117,6 +129,8 @@ export interface PlaysReport {
   daily: PlaysDay[]
   /** Share pages with visitors' plays in the period, most played first. */
   items: PlaysItem[]
+  /** The friends who listened in the period, most plays first. */
+  friends: FriendPlays[]
 }
 
 /** Response of GET /api/analytics. */

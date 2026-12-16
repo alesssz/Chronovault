@@ -171,10 +171,15 @@ describe('markFeedbackSeen', () => {
 
 describe('vote state', () => {
   it('turns the database row into the page\'s state', () => {
-    expect(toVoteState({ open: true, is_owner: false, track_id: V1, name: 'Ada', comment: null }))
-      .toEqual({ open: true, isOwner: false, pick: { trackId: V1, name: 'Ada', comment: null } })
-    expect(toVoteState({ open: false, is_owner: true, track_id: null, name: null, comment: null }))
-      .toEqual({ open: false, isOwner: true, pick: null })
+    expect(toVoteState({ open: true, is_owner: false, track_id: V1, name: 'Ada', comment: null, friend_name: null }))
+      .toEqual({ open: true, isOwner: false, pick: { trackId: V1, name: 'Ada', comment: null }, friendName: null })
+    expect(toVoteState({ open: false, is_owner: true, track_id: null, name: null, comment: null, friend_name: null }))
+      .toEqual({ open: false, isOwner: true, pick: null, friendName: null })
+  })
+
+  it('passes on the name a signed-in friend votes under', () => {
+    expect(toVoteState({ open: true, is_owner: false, track_id: null, name: null, comment: null, friend_name: 'Lisa' }).friendName)
+      .toBe('Lisa')
   })
 
   it('answers 404 for a playlist that is not a shared group', async () => {
@@ -183,7 +188,7 @@ describe('vote state', () => {
   })
 
   it('returns the new state after a vote', async () => {
-    vi.mocked(feedbackRepo.findVoteState).mockResolvedValue({ open: true, is_owner: false, track_id: V2, name: null, comment: null })
+    vi.mocked(feedbackRepo.findVoteState).mockResolvedValue({ open: true, is_owner: false, track_id: V2, name: null, comment: null, friend_name: null })
     const state = await castVote(db, GROUP, { voterId: VOTER, trackId: V2, name: null, comment: null })
     expect(feedbackRepo.castVote).toHaveBeenCalledWith(db, GROUP, { voterId: VOTER, trackId: V2, name: null, comment: null })
     expect(state.pick?.trackId).toBe(V2)

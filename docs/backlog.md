@@ -48,26 +48,6 @@ Nothing pending.
 
 ## Features (FEAT)
 
-### FEAT-5 Plays and votes by friends are counted per browser
-
-**Priority:** low · **Kind:** feedback, statistics · **Found:** 2026-11-30
-
-**What is wrong.** Plays and version votes are counted per browser ([15.1](15-limitations-and-next-steps.md#151-known-limitations)): the owner sees "3 listeners" and a vote with whatever name the voter typed, if any. A friend signed in, opening what was sent to them from Shared with me ([7.20](07-data-flows.md#720-friends-and-invitations)), is known, yet still counts once per device and types their name by hand.
-
-**Where.**
-- **A migration:**
-  - `plays.listener` gains `friend`, with `listener_id` the friend's user id; `version_votes.voter_id` the same, and its name the friend's. `cast_version_vote` and the play recording learn both.
-  - The current caps (100 visitors per track a day, 50 votes per group) count a friend once.
-- **Statistics** ([7.16](07-data-flows.md#716-statistics)): a breakdown by friend.
-- **The Versions page's feedback** ([7.17](07-data-flows.md#717-draft-versions-and-feedback)): the friend's name on their vote.
-- **Docs:** 7.16, 7.17, 8.1, 15.1.
-
-**Options.**
-- A) **Plays and votes from Shared with me count as that friend:** one listener on any device, the name already known (the vote panel shows it instead of asking). Plays through a plain link stay per browser.
-- B) **Keep browser ids and only fill in the vote's name:** less to change, but one friend still counts twice on two devices.
-
-**Recommended.** A). Done when, in the e2e tests, a friend playing a track from Shared with me in two browser contexts counts as one listener in the statistics, and their vote shows their name on the Versions page without being typed.
-
 ### FEAT-12 With Android's battery saver, a locked phone plays only a track or two
 
 **Priority:** medium · **Kind:** phones, playback · **Found:** 2026-12-14

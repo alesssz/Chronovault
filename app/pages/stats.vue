@@ -87,6 +87,11 @@ const pages = computed<PageRow[]>(() => {
     (b.pageviews ?? 0) - (a.pageviews ?? 0) || b.plays - a.plays || a.title.localeCompare(b.title))
 })
 
+/** The friends who listened, as breakdown rows (the bar is their plays); friends removed since share one row, without a name. */
+const friendRows = computed(() => (plays.value?.friends ?? []).map(f => ({ key: f.name, pageviews: f.plays })))
+/** A friend's row label. */
+const friendLabel = (name: string | null) => name ?? 'A former friend'
+
 /** The identity fields of a plays item (what PageRow shares with AnalyticsItem). */
 function pageOf({ kind, purpose, id, title, visibility, coverUrl, path }: PlaysItem) {
   return { kind, purpose, id, title, visibility, coverUrl, path }
@@ -388,6 +393,15 @@ function isPrivateNow(visibility: string): boolean {
         </ul>
       </UCard>
 
+      <!-- Who of the friends listened, signed in: one listener on all their devices -->
+      <StatsBreakdown
+        v-if="friendRows.length"
+        title="Friends' plays"
+        :rows="friendRows"
+        :label="friendLabel"
+        data-testid="stats-friends"
+      />
+
       <!-- Where visitors come from, their country and device (Vercel only; `report &&` narrows the type) -->
       <div
         v-if="report && hasViews"
@@ -413,7 +427,7 @@ function isPrivateNow(visibility: string): boolean {
 
       <!-- What is (not) counted -->
       <p class="text-xs text-dimmed">
-        Views: openings of your /t/ and /p/ pages by visitors who are not signed in, from Vercel Web Analytics (no cookies, nobody identified); data can take a few minutes to appear. Plays: counted by Chronovault when a visitor listens for 30 seconds (or half a shorter track), once a day per listener; "to the end" means 90% of the track. A listener is a browser, identified only by a random id. Your own plays are counted apart.
+        Views: openings of your /t/ and /p/ pages by visitors who are not signed in, from Vercel Web Analytics (no cookies, nobody identified); data can take a few minutes to appear. Plays: counted by Chronovault when a visitor listens for 30 seconds (or half a shorter track), once a day per listener; "to the end" means 90% of the track. A listener is a browser, identified only by a random id, or a friend signed in, the same on all their devices. Your own plays are counted apart.
       </p>
     </div>
   </UContainer>

@@ -99,7 +99,7 @@ export interface VersionFeedback {
   open: boolean
   /** Votes counted (picks of versions still in the group). */
   votes: number
-  /** Different visitors who listened through the group's link. */
+  /** Different listeners through the group's link (a signed-in friend once on all their devices). */
   listeners: number
   /** Every version of the group, in the group's order. */
   versions: VersionTally[]
@@ -147,8 +147,10 @@ export interface VersionVoteState {
   open: boolean
   /** The signed-in viewer owns the group: they choose, friends vote (the page shows a note). */
   isOwner: boolean
-  /** This browser's current pick, or null. */
+  /** The current pick of this browser, or of the signed-in friend on any device; null without one. */
   pick: VersionPick | null
+  /** The viewer is a signed-in friend of the owner: their vote carries this name, the owner's for them, and the panel does not ask for one. */
+  friendName: string | null
 }
 
 /**
