@@ -38,6 +38,8 @@ export interface VoteStateRow {
   name: string | null
   /** The note given with the pick. */
   comment: string | null
+  /** The caller is the owner's signed-in friend: the owner's name for them. */
+  friend_name: string | null
 }
 
 /** Columns read from `plays`. */
@@ -101,14 +103,14 @@ export async function listPlayRows(db: DbClient, userId: string, since: string):
     .range(from, to), 'plays.list')
 }
 
-/** Every visitors' play heard through one of the user's playlists (any date: a group's whole story). */
+/** Every play by visitors and friends heard through one of the user's playlists (any date: a group's whole story). */
 export async function listPlaylistPlayRows(db: DbClient, userId: string, playlistId: string): Promise<PlayRow[]> {
   return readAllPages((from, to) => db
     .from('plays')
     .select(PLAY_COLUMNS)
     .eq('owner_id', userId)
     .eq('playlist_id', playlistId)
-    .eq('listener', 'visitor')
+    .neq('listener', 'owner')
     .order('id')
     .range(from, to), 'plays.listPlaylist')
 }

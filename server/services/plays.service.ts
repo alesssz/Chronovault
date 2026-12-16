@@ -1,7 +1,8 @@
-import type { AnalyticsPeriod, PlaysCount, PlaysItem, PlaysReport } from '~~/shared/types/analytics'
+import type { AnalyticsPeriod, FriendPlays, PlaysCount, PlaysItem, PlaysReport } from '~~/shared/types/analytics'
 import type { DbClient } from '../utils/auth'
 import { sharePagePath } from '~~/shared/utils/share-paths'
 import { listPlayRows, type PlayRow } from '../repositories/feedback.repository'
+import { listFriendRows } from '../repositories/friends.repository'
 import { listTargets, periodOf, type AnalyticsPeriodDays, type AnalyticsTarget } from './analytics.service'
 
 /**
@@ -11,15 +12,17 @@ import { listTargets, periodOf, type AnalyticsPeriodDays, type AnalyticsTarget }
  * the numbers are real everywhere, local development included.
  *
  * Visitors' plays and the owner's own are kept apart: the owner listening
- * to their drafts must not look like interest from friends.
+ * to their drafts must not look like interest from friends. A friend signed
+ * in is one listener on all their devices, and is named in `friends`.
  */
 
 /** The plays report for the last `days` days (`today` injectable for tests). */
 export async function getPlaysReport(db: DbClient, userId: string, days: AnalyticsPeriod, today = new Date()): Promise<PlaysReport> {
   const period = periodOf(days, today)
-  // The period's plays and every share page of the user, read together.
-  const [rows, targets] = await Promise.all([listPlayRows(db, userId, period.since), listTargets(db, userId)])
-  return { days, since: period.since, until: period.until, ...summarizePlays(rows, targets, period) }
+  // The period's plays, every share page of the user and their friends' names, read together.
+  const [rows, targets, friends] = await Promise.all([listPlayRows(db, userId, period.since), listTargets(db, userId), listFriendRows(db)])
+  const names = new Map(friends.flatMap(f => (f.user_id ? [[f.user_id, f.name] as const] : [])))
+  return { days, since: period.since, until: period.until, ...summarizePlays(rows, targets, period, names) }
 }
 
 /** No plays: the starting point of every count (a new object each time). */
@@ -48,17 +51,19 @@ export function pagePathOf(row: PlayRow): string {
  * The numbers of a report (pure, for the tests). Rows outside the period
  * are ignored; the owner's own plays only make `ownPlays`. Plays of a page
  * that no longer exists (a deleted playlist) still count in the totals and
- * per day, but have no row in `items`.
+ * per day, but have no row in `items`. `friendNames`: the owner's name for
+ * each friend's account.
  */
 export function summarizePlays(
   rows: PlayRow[],
   targets: AnalyticsTarget[],
   period: AnalyticsPeriodDays,
-): Pick<PlaysReport, 'totals' | 'ownPlays' | 'daily' | 'items'> {
+  friendNames: ReadonlyMap<string, string> = new Map(),
+): Pick<PlaysReport, 'totals' | 'ownPlays' | 'daily' | 'items' | 'friends'> {
   // The rows of the period, by who listened.
   const inPeriod = rows.filter(r => r.played_on >= period.since && r.played_on <= period.until)
-  // Plays by visitors (the rest are the owner's own).
-  const visitors = inPeriod.filter(r => r.listener === 'visitor')
+  // Plays by visitors and friends (the rest are the owner's own).
+  const visitors = inPeriod.filter(r => r.listener !== 'owner')
   const ownPlays = inPeriod.length - visitors.length
 
   // Visitors' plays per day and per share page.
@@ -80,5 +85,24 @@ export function summarizePlays(
     ownPlays,
     daily: period.dates.map(date => ({ date, plays: perDay.get(date) ?? 0 })),
     items,
+    friends: friendsOf(visitors.filter(r => r.listener === 'friend'), friendNames),
   }
+}
+
+/**
+ * Each friend's plays, most first. Friends removed since keep their plays,
+ * pooled in one row without a name: nothing is left to tell them apart by.
+ */
+function friendsOf(rows: PlayRow[], names: ReadonlyMap<string, string>): FriendPlays[] {
+  const perFriend = new Map<string | null, PlayRow[]>()
+  for (const row of rows) {
+    const key = names.has(row.listener_id) ? row.listener_id : null
+    perFriend.set(key, [...(perFriend.get(key) ?? []), row])
+  }
+  return [...perFriend].map(([id, plays]) => ({
+    name: id === null ? null : names.get(id)!,
+    plays: plays.length,
+    completed: plays.filter(p => p.completed).length,
+  }))
+    .sort((a, b) => b.plays - a.plays || Number(a.name === null) - Number(b.name === null) || (a.name ?? '').localeCompare(b.name ?? ''))
 }

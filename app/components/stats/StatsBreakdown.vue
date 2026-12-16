@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * One breakdown of the Statistics page (referrers, countries or devices):
- * a ranked list where each row has its label, a thin horizontal bar
- * proportional to its page views, and the number at the bar's end.
+ * One breakdown of the Statistics page (referrers, countries, devices or
+ * friends): a ranked list where each row has its label, a thin horizontal
+ * bar proportional to its count, and the number at the bar's end.
  * Labels and numbers use text colors; only the bar carries the hue.
  */
 import type { AnalyticsBreakdownRow } from '~~/shared/types/analytics'

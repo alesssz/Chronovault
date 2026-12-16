@@ -313,7 +313,7 @@ isOneToOne: false
                            },
 "get_version_vote":
 { Args: { "p_playlist_id": string,"p_voter_id": string }; Returns: {
-              "comment": string,"is_owner": boolean,"name": string,"open": boolean,"track_id": string
+              "comment": string,"friend_name": string,"is_owner": boolean,"name": string,"open": boolean,"track_id": string
             }[]
                            },
 "hook_before_user_created":
@@ -345,7 +345,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_role": "owner"|"listener","listener_kind": "visitor"|"owner","playlist_purpose": "playlist"|"versions","track_status": "draft"|"final","track_visibility": "private"|"unlisted"|"public"
+            "account_role": "owner"|"listener","listener_kind": "visitor"|"owner"|"friend","playlist_purpose": "playlist"|"versions","track_status": "draft"|"final","track_visibility": "private"|"unlisted"|"public"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -465,7 +465,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_role": ["owner", "listener"],"listener_kind": ["visitor", "owner"],"playlist_purpose": ["playlist", "versions"],"track_status": ["draft", "final"],"track_visibility": ["private", "unlisted", "public"]
+            "account_role": ["owner", "listener"],"listener_kind": ["visitor", "owner", "friend"],"playlist_purpose": ["playlist", "versions"],"track_status": ["draft", "final"],"track_visibility": ["private", "unlisted", "public"]
           }
         }
 } as const

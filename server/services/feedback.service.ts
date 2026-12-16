@@ -54,6 +54,7 @@ export function toVoteState(row: VoteStateRow): VersionVoteState {
     open: row.open,
     isOwner: row.is_owner,
     pick: row.track_id ? { trackId: row.track_id, name: row.name, comment: row.comment } : null,
+    friendName: row.friend_name,
   }
 }
 
