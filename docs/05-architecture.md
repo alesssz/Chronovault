@@ -160,6 +160,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `waveformColors` | `app/lib/theme.ts` | Colors of every waveform, from the current theme (the played part in spectral blue) |
 | `<IconButton>` | component | Every button that shows only an icon: one `label` is both its `aria-label` and its tooltip; all other props go to `UButton` (menu triggers included) |
 | `<TrackAudioProgress>`, `<TrackConversionNote>` | components | A file on its way in (`isAudioStep` in `lib/prepare-audio.ts`): its step and bar, and what the WAV → FLAC step did. The upload list, Replace audio |
+| `<AuthNotice>` | component | A message that stands in for a sign-in form (sign-in, reset password, confirmation, invitation), in the form header's own classes: icon coloured by `tone` (an email on its way, a dead link, a failure), title, text, actions below; `loading` for the spinner while a link is read |
 | `<DialogFooter>` | component | A dialog's footer: Cancel (or `cancel-label`), disabled while `busy`, then the dialog's buttons; more on the left in `#start`. Every dialog with one way out but the leave question |
 | `<ThemeButton>` | component | The light/dark switch with its tooltip, on the public pages; signed in, the theme's three choices are in the account's menu |
 | `useAccount` | composable | The signed-in account's role and a listener's friendships (`GET /api/me`), read once per session and per user: the role middleware, Shared with me, the invitation page |

@@ -108,70 +108,43 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <div
+  <AuthNotice
     v-if="status === 'checking'"
-    class="flex flex-col items-center gap-3 py-6 text-center"
-  >
-    <UIcon
-      name="i-lucide-loader-circle"
-      class="size-8 animate-spin text-primary"
-    />
-    <p class="text-sm text-muted">
-      Checking your link…
-    </p>
-  </div>
+    loading
+    description="Checking your link…"
+  />
 
-  <div
+  <AuthNotice
     v-else-if="status === 'invalid'"
-    class="space-y-6 text-center"
+    icon="i-lucide-link-2-off"
+    title="This link no longer works"
+    description="A reset link works once, and only for a while."
   >
-    <!--
-      Used, expired, or opened without a token: only a new email helps. Its icon, title and text in
-      the classes of UAuthForm's header, like the form it stands in for.
-    -->
-    <div class="flex flex-col">
-      <UIcon
-        name="i-lucide-link-2-off"
-        class="mx-auto mb-2 size-8 text-muted"
-      />
-      <h1 class="text-xl font-semibold text-pretty text-highlighted">
-        This link no longer works
-      </h1>
-      <p class="mt-1 text-base text-pretty text-muted">
-        A reset link works once, and only for a while.
-      </p>
-    </div>
+    <!-- Used, expired, or opened without a token: only a new email helps -->
     <UButton
       label="Get a new link"
       to="/login?forgot"
     />
-  </div>
+  </AuthNotice>
 
-  <div
+  <AuthNotice
     v-else-if="status === 'signed-in' || status === 'sent'"
-    class="space-y-6 text-center"
+    :icon="status === 'sent' ? 'i-lucide-mail-check' : 'i-lucide-mail'"
+    :tone="status === 'sent' ? 'primary' : 'neutral'"
+    :title="status === 'sent' ? 'Check your email' : 'A new password takes an emailed link'"
   >
     <!--
       Signed in, but not through a reset link: the new password comes through the account's
-      email, so a borrowed or stolen session cannot set one. Laid out like the message above.
+      email, so a borrowed or stolen session cannot set one.
     -->
-    <div class="flex flex-col">
-      <UIcon
-        :name="status === 'sent' ? 'i-lucide-mail-check' : 'i-lucide-mail'"
-        class="mx-auto mb-2 size-8 text-muted"
-      />
-      <h1 class="text-xl font-semibold text-pretty text-highlighted">
-        {{ status === 'sent' ? 'Check your email' : 'A new password takes an emailed link' }}
-      </h1>
-      <p class="mt-1 text-base text-pretty text-muted">
-        <template v-if="status === 'sent'">
-          The link to choose a new password is on its way to {{ email }}.
-        </template>
-        <template v-else>
-          To keep your account safe, the password changes only from the link of a reset email, sent to {{ email }}.
-        </template>
-      </p>
-    </div>
+    <template #description>
+      <template v-if="status === 'sent'">
+        The link to choose a new password is on its way to {{ email }}.
+      </template>
+      <template v-else>
+        To keep your account safe, the password changes only from the link of a reset email, sent to {{ email }}.
+      </template>
+    </template>
     <UButton
       v-if="status === 'signed-in'"
       label="Email me a link"
@@ -185,7 +158,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       color="neutral"
       variant="subtle"
     />
-  </div>
+  </AuthNotice>
 
   <UAuthForm
     v-else
