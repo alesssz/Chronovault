@@ -30,5 +30,3 @@ export const profileUpdateSchema = z.object({
 
 /** Validated body of PATCH /api/me. */
 export type ProfileUpdate = z.output<typeof profileUpdateSchema>
-/** What the client sends to PATCH /api/me. */
-export type ProfileUpdateInput = z.input<typeof profileUpdateSchema>

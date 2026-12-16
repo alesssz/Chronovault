@@ -7,7 +7,7 @@ import { safeText } from './track'
  */
 
 /** Longest name the owner can give a friend. */
-export const MAX_FRIEND_NAME = 60
+const MAX_FRIEND_NAME = 60
 
 /** Body of POST /api/friends and PATCH /api/friends/:id: the friend's name. */
 export const friendNameSchema = z.object({
@@ -21,7 +21,7 @@ export type FriendName = z.output<typeof friendNameSchema>
 export const invitationCodeSchema = z.string().regex(/^[0-9a-f]{32}$/)
 
 /** Most friends one item is sent to at once. */
-export const MAX_SEND_FRIENDS = 50
+const MAX_SEND_FRIENDS = 50
 
 /**
  * Body of POST /api/friends/items: the friends (joined ones) to send one

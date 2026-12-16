@@ -20,7 +20,7 @@ export interface DirectUploadOptions {
 }
 
 /** Upload failure; `status` is the HTTP status, or null for network errors and timeouts. */
-export class UploadError extends Error {
+class UploadError extends Error {
   override name = 'UploadError'
   /** @param status HTTP status, or null for network errors and timeouts. */
   constructor(message: string, readonly status: number | null) {

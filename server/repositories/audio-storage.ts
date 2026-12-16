@@ -285,7 +285,7 @@ function xmlValue(xml: string, tag: string): string | null {
 }
 
 /** The `<Contents>` entries of a ListObjectsV2 response. */
-export function parseListedObjects(xml: string): ListedObject[] {
+function parseListedObjects(xml: string): ListedObject[] {
   // One entry per <Contents> element; entries without a key are skipped.
   const objects: ListedObject[] = []
   for (const [, body] of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {

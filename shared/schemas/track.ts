@@ -28,7 +28,7 @@ export const optionalText = (max: number) =>
   safeText().trim().max(max, `At most ${max} characters`).transform(v => (v === '' ? null : v)).nullable()
 
 /** A storage key such as `<userId>/<trackId>.webp`; ownership is checked by the services. */
-export const storagePath = z.string().min(3).max(300)
+const storagePath = z.string().min(3).max(300)
 
 /**
  * PATCH body of an item with a cover (tracks, playlists): any non-empty
