@@ -197,7 +197,7 @@ useLeaveGuard(() => pending.value > 0, {
           <!-- Done: open the new track's editor; waiting or failed: drop it from the list -->
           <UButton
             v-if="item.status === 'done' && item.trackId"
-            :to="`/tracks/${item.trackId}/edit`"
+            :to="`/tracks/${item.trackId}/edit?from=uploads`"
             icon="i-lucide-pencil"
             label="Edit"
             color="neutral"

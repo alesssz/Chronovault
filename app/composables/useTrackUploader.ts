@@ -45,25 +45,40 @@ export interface UploadItem {
  *   4. upload of the cover (resized to WebP) to Supabase Storage, when the tags contain one
  *   5. track registration through POST /api/tracks
  * If step 5 fails, the server removes the uploaded audio and the client the cover.
+ *
+ * The list outlives the page, so that a file's Edit can lead to its editor and the editor
+ * back to the list as it was: it holds the session's uploads until Clear list, a reload,
+ * or another account signing in on this tab. The queue runs only while the page is open:
+ * leaving it (after its question) lets the file in progress finish, and the files not
+ * started yet leave the list, since nothing would upload them.
  */
 export function useTrackUploader() {
   const covers = useCoverStorage()
 
-  /** Every file of the session, in the order it was added (the page renders this list). */
-  const items = ref<UploadItem[]>([])
-  /** True while the queue is being processed (one file at a time). */
-  const running = ref(false)
+  /** Every file of the session, in the order it was added, and whose uploads they are. */
+  const list = useState('upload-list', () => ({ userId: null as string | null, items: [] as UploadItem[] }))
+  // Another account signed in on this tab since: the previous one's files are not theirs to see.
+  if (list.value.userId !== covers.userId.value) list.value = { userId: covers.userId.value, items: [] }
+  /** The files of the list (the page renders them). */
+  const items = computed({
+    get: () => list.value.items,
+    set: (value) => {
+      list.value.items = value
+    },
+  })
+  /** True while the queue is being processed (one file at a time), whichever page started it. */
+  const running = useState('upload-running', () => false)
+  /** The upload page is open: the queue moves on only meanwhile. */
+  const pageOpen = useState('upload-page-open', () => false)
   /** Genre list, loaded once per page to match the genre tag to a genre and subgenre. */
   let genres: Genre[] | null = null
-  /**
-   * The page went away (left after confirming, with files still queued): the
-   * file in progress finishes, but no other starts. Nothing would show their
-   * progress or their errors, and coming back to the page starts a new list,
-   * whose own queue would have run beside this one.
-   */
-  let stopped = false
+
+  onMounted(() => {
+    pageOpen.value = true
+  })
   onBeforeUnmount(() => {
-    stopped = true
+    pageOpen.value = false
+    items.value = items.value.filter(i => i.status !== 'queued')
   })
 
   /** Files still to process or in progress (the page warns before closing while > 0). */
@@ -118,7 +133,7 @@ export function useTrackUploader() {
     try {
       // Always take the first queued item: files added meanwhile are picked up too.
       let item: UploadItem | undefined
-      while (!stopped && (item = items.value.find(i => i.status === 'queued'))) {
+      while (pageOpen.value && (item = items.value.find(i => i.status === 'queued'))) {
         await process(item)
       }
     }

@@ -2,7 +2,8 @@
  * End-to-end, leaving the upload page while files are in progress: going to another page of the
  * app asks first, in the app's own dialog (Stay or Leave), as closing the tab does. Staying keeps
  * everything going; leaving lets the file in progress finish, and the files not started yet are
- * not uploaded, so no queue carries on in the background with nothing showing it.
+ * not uploaded, so no queue carries on in the background with nothing showing it. The list itself
+ * stays for the session: a file's Edit leads to its editor, whose back button returns to it.
  */
 import { expect, test, type Page } from './fixtures'
 import { listTracks, makeWav, signUp } from './helpers'
@@ -78,5 +79,31 @@ test.describe('leaving the upload page', () => {
     await page.waitForTimeout(Math.max(1_000, 3 * preparation))
     expect(uploadUrlRequests, 'upload addresses asked (the first file only)').toHaveLength(1)
     expect(await trackCount(page)).toBe(1)
+
+    // Back on the upload page: the finished file is still listed, the two that never started are not.
+    await page.locator('a[href="/tracks/new"]:visible').first().click()
+    await expect(page).toHaveURL(/\/tracks\/new$/)
+    await expect(page.getByTestId('upload-item')).toHaveCount(1)
+    await expect(page.getByTestId('upload-item')).toHaveAttribute('data-status', 'done')
+  })
+
+  test('a file\'s Edit leads to its editor, and back to the list as it was', async ({ page }) => {
+    await signUp(page)
+    await page.goto('/tracks/new')
+    await page.locator('input[type="file"]').setInputFiles(['first', 'second'].map(name => ({
+      name: `${name}.wav`,
+      mimeType: 'audio/wav',
+      buffer: makeWav(),
+    })))
+    const rows = page.getByTestId('upload-item')
+    await expect(page.locator('[data-testid="upload-item"][data-status="done"]')).toHaveCount(2, { timeout: 30_000 })
+
+    await rows.filter({ hasText: 'first' }).getByRole('link', { name: 'Edit' }).click()
+    await expect(page).toHaveURL(/\/tracks\/[^/]+\/edit\?from=uploads$/)
+    await page.getByRole('link', { name: 'Back to uploads' }).click()
+
+    await expect(page).toHaveURL(/\/tracks\/new$/)
+    await expect(rows).toHaveCount(2)
+    await expect(rows.filter({ hasText: 'second' }).getByRole('link', { name: 'Edit' })).toBeVisible()
   })
 })
