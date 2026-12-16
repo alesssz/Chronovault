@@ -55,21 +55,14 @@ const failure = computed(() => {
 </script>
 
 <template>
-  <div
+  <AuthNotice
     v-if="failure"
-    class="flex flex-col items-center gap-3 py-6 text-center"
+    icon="i-lucide-circle-alert"
+    tone="error"
+    title="Could not sign you in"
+    :description="failure"
     data-testid="confirm-failed"
   >
-    <UIcon
-      name="i-lucide-circle-alert"
-      class="size-8 text-error"
-    />
-    <h1 class="text-xl font-semibold text-highlighted">
-      Could not sign you in
-    </h1>
-    <p class="text-sm text-pretty text-muted">
-      {{ failure }}
-    </p>
     <!-- From an invitation: back to it, where signing up again sends a new link while it still works -->
     <UButton
       v-if="invitation"
@@ -83,17 +76,10 @@ const failure = computed(() => {
       label="Back to sign in"
       to="/login"
     />
-  </div>
-  <div
+  </AuthNotice>
+  <AuthNotice
     v-else
-    class="flex flex-col items-center gap-3 py-6 text-center"
-  >
-    <UIcon
-      name="i-lucide-loader-circle"
-      class="size-8 animate-spin text-primary"
-    />
-    <p class="text-sm text-muted">
-      Confirming your account…
-    </p>
-  </div>
+    loading
+    description="Confirming your account…"
+  />
 </template>

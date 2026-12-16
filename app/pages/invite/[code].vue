@@ -152,18 +152,11 @@ async function signIn() {
 <template>
   <div>
     <!-- Reading the link, or accepting it -->
-    <div
+    <AuthNotice
       v-if="view === 'loading' || view === 'accepting'"
-      class="flex flex-col items-center gap-3 py-6 text-center"
-    >
-      <UIcon
-        name="i-lucide-loader-circle"
-        class="size-8 animate-spin text-primary"
-      />
-      <p class="text-sm text-muted">
-        {{ view === 'accepting' ? 'Accepting the invitation…' : 'Opening the invitation…' }}
-      </p>
-    </div>
+      loading
+      :description="view === 'accepting' ? 'Accepting the invitation…' : 'Opening the invitation…'"
+    />
 
     <!-- The invitation, before sign-in -->
     <div
@@ -259,19 +252,13 @@ async function signIn() {
     </EmailSentNotice>
 
     <!-- Not for an owner, and not anymore -->
-    <div
+    <AuthNotice
       v-else
-      class="flex flex-col items-center gap-3 py-6 text-center"
+      :icon="view === 'owner' ? 'i-lucide-user-round-x' : 'i-lucide-link-2-off'"
+      :title="view === 'owner' ? 'This invitation is for a friend' : view === 'taken' ? 'You are already their friend' : 'This invitation no longer works'"
       :data-testid="`invitation-${view}`"
     >
-      <UIcon
-        :name="view === 'owner' ? 'i-lucide-user-round-x' : 'i-lucide-link-2-off'"
-        class="size-8 text-muted"
-      />
-      <h1 class="text-xl font-semibold text-pretty text-highlighted">
-        {{ view === 'owner' ? 'This invitation is for a friend' : view === 'taken' ? 'You are already their friend' : 'This invitation no longer works' }}
-      </h1>
-      <p class="text-sm text-pretty text-muted">
+      <template #description>
         <template v-if="view === 'owner'">
           You are signed in with the account of a library, which cannot be anyone's friend. Send the link to your friend, or open it in a private window to see what they see.
         </template>
@@ -281,13 +268,13 @@ async function signIn() {
         <template v-else>
           It may have expired, or been used already. Ask the friend who sent it for a new link.
         </template>
-      </p>
+      </template>
       <UButton
         v-if="view === 'owner'"
         variant="link"
         label="Back to library"
         to="/"
       />
-    </div>
+    </AuthNotice>
   </div>
 </template>
