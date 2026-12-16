@@ -7,7 +7,7 @@
  * whether by closing the tab or by going to another page of the app.
  */
 import type { UploadStatus } from '~/composables/useTrackUploader'
-import { conversionLabel } from '~/lib/prepare-audio'
+import { isAudioStep } from '~/lib/prepare-audio'
 import { AUDIO_ACCEPT } from '~~/shared/utils/audio-files'
 
 usePageTitle('Upload tracks')
@@ -158,7 +158,7 @@ useLeaveGuard(() => pending.value > 0, {
             :class="{
               'text-success': item.status === 'done',
               'text-error': item.status === 'error',
-              'text-primary': ['analyzing', 'converting', 'uploading', 'saving'].includes(item.status),
+              'text-primary': isAudioStep(item.status),
               'text-muted': item.status === 'queued',
             }"
           />
@@ -170,19 +170,11 @@ useLeaveGuard(() => pending.value > 0, {
               </p>
               <span class="shrink-0 text-xs text-muted">{{ formatBytes(item.file.size) }}</span>
             </div>
-            <UProgress
-              v-if="item.status === 'uploading'"
-              :model-value="Math.round(item.progress * 100)"
-              size="sm"
-            />
-            <UProgress
-              v-else-if="item.status === 'converting'"
-              :model-value="Math.round(item.conversionProgress * 100)"
-              size="sm"
-            />
-            <UProgress
-              v-else-if="item.status === 'analyzing' || item.status === 'saving'"
-              size="sm"
+            <TrackAudioProgress
+              v-if="isAudioStep(item.status)"
+              :step="item.status"
+              :progress="item.progress"
+              :conversion-progress="item.conversionProgress"
             />
             <p
               v-else-if="item.error"
@@ -197,18 +189,11 @@ useLeaveGuard(() => pending.value > 0, {
               variant="subtle"
               size="sm"
             />
-            <p
-              v-if="item.conversion && item.status !== 'converting'"
-              class="flex items-center gap-1 text-xs"
-              :class="item.conversion.kind === 'flac' ? 'text-success' : 'text-muted'"
+            <TrackConversionNote
+              v-if="item.status !== 'converting'"
+              :conversion="item.conversion"
               data-testid="upload-conversion"
-            >
-              <UIcon
-                :name="item.conversion.kind === 'flac' ? 'i-lucide-shield-check' : 'i-lucide-info'"
-                class="size-3.5 shrink-0"
-              />
-              {{ conversionLabel(item.conversion) }}
-            </p>
+            />
           </div>
           <!-- Done: open the new track's editor; waiting or failed: drop it from the list -->
           <UButton

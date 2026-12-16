@@ -15,6 +15,17 @@ import { formatBytes } from '~~/shared/utils/time'
  * duration, peaks): its tags are the upload's, the track keeps its own.
  */
 
+/** The steps of a file on its way in, in order: an upload's and a replace's statuses while it works. */
+export const AUDIO_STEPS = ['analyzing', 'converting', 'uploading', 'saving'] as const
+
+/** One of AUDIO_STEPS. */
+export type AudioStep = (typeof AUDIO_STEPS)[number]
+
+/** The status is a step still working (not queued, idle, done or failed). */
+export function isAudioStep(status: string): status is AudioStep {
+  return (AUDIO_STEPS as readonly string[]).includes(status)
+}
+
 /** Outcome of the WAV → FLAC step (null for non-WAV files). */
 export type UploadConversion
   = | { kind: 'flac', originalBytes: number, flacBytes: number }
