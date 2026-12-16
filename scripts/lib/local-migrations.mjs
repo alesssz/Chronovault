@@ -24,7 +24,7 @@ export function pendingMigrations(files, applied) {
 }
 
 /** The versions the local database has applied, as the CLI records them. */
-export function appliedMigrations() {
+function appliedMigrations() {
   const out = execFileSync('docker', [
     'exec',
     `supabase_db_${projectId()}`,

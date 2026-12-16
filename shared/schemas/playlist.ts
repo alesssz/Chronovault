@@ -67,14 +67,8 @@ export const playlistListQuerySchema = z.object({
   purpose: z.enum(PLAYLIST_PURPOSES).default('playlist'),
 })
 
-/** Validated query of GET /api/playlists. */
-export type PlaylistListQuery = z.output<typeof playlistListQuerySchema>
-
 /**
  * Body of PUT /api/playlists/:id/tracks (the whole list, in order: reorder
  * and remove) and of POST /api/playlists/:id/tracks (tracks to append).
  */
 export const playlistTracksSchema = z.object({ trackIds })
-
-/** Validated `{ trackIds }` body of PUT/POST /api/playlists/:id/tracks. */
-export type PlaylistTracks = z.output<typeof playlistTracksSchema>

@@ -27,7 +27,7 @@ export type SignedUrls = (path: string | null) => string | null
  * The first tracks that have a cover, for the mosaic: at most MOSAIC_SIZE,
  * in playlist order, without repeating a cover file.
  */
-export function mosaicTracks<T extends { cover_path: string | null }>(tracks: T[]): T[] {
+function mosaicTracks<T extends { cover_path: string | null }>(tracks: T[]): T[] {
   const picked: T[] = []
   for (const track of tracks) {
     if (track.cover_path && !picked.some(p => p.cover_path === track.cover_path)) picked.push(track)
@@ -36,8 +36,8 @@ export function mosaicTracks<T extends { cover_path: string | null }>(tracks: T[
   return picked
 }
 
-/** Cover paths of the mosaic tracks (public pages sign them; link previews use the first). */
-export function mosaicPaths(tracks: { cover_path: string | null }[]): string[] {
+/** Cover paths of the mosaic tracks, for the public pages to sign. */
+function mosaicPaths(tracks: { cover_path: string | null }[]): string[] {
   return mosaicTracks(tracks).map(t => t.cover_path!)
 }
 

@@ -15,8 +15,6 @@
  * the only source of paths; isSafeStorageKey guards the server's signing.
  */
 
-/** Bucket of the audio files (the R2 bucket in production, a local Supabase bucket in development). */
-export const AUDIO_BUCKET = 'audio'
 /** Supabase Storage bucket of track and playlist covers. */
 export const COVERS_BUCKET = 'covers'
 /** Supabase Storage bucket of profile pictures: public, so the invitation page shows one before sign-in. */

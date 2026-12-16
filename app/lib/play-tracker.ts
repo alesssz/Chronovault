@@ -22,7 +22,7 @@ export const COMPLETED_SHARE = 0.9
  * (updates come every animation frame, ~16 ms; a background tab slows them
  * to about one per second). Anything longer is a seek.
  */
-export const MAX_STEP_SECONDS = 1.5
+const MAX_STEP_SECONDS = 1.5
 
 /** What a position update completed: a play, a completed play, or nothing. */
 export type PlayEvent = 'play' | 'completed' | null

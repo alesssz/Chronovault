@@ -58,7 +58,7 @@ function headerNames(cells: ImportCell[]): string[] {
  * does: the import then says there is no title column); the rows are the
  * ones under it, numbered as the sheet numbers them.
  */
-export function fromGrid(grid: ImportCell[][]): MetadataFile {
+function fromGrid(grid: ImportCell[][]): MetadataFile {
   let headerIndex = 0
   let best = 0
   grid.slice(0, HEADER_SEARCH_ROWS).forEach((cells, index) => {

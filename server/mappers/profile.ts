@@ -5,7 +5,7 @@ import type { Person } from '~~/shared/types/friend'
  * there: it is the one origin the Content Security Policy lets images come
  * from besides the app and Supabase.
  */
-export const GOOGLE_PICTURES = 'https://lh3.googleusercontent.com/'
+const GOOGLE_PICTURES = 'https://lh3.googleusercontent.com/'
 
 /** A profile card as the database gives it (get_profile, and the owner's in get_invitation / get_friendships). */
 export interface PersonParts {

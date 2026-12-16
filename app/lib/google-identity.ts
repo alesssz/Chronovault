@@ -9,7 +9,7 @@
  */
 
 /** Google's script: the only one the Content Security Policy lets in from Google's host. */
-export const GOOGLE_IDENTITY_SCRIPT = 'https://accounts.google.com/gsi/client'
+const GOOGLE_IDENTITY_SCRIPT = 'https://accounts.google.com/gsi/client'
 
 /** Past this the script is given up for: the page offers the sign-in through Supabase instead. */
 const LOAD_TIMEOUT_MS = 10_000

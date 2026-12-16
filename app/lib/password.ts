@@ -15,9 +15,9 @@
 import { z } from 'zod'
 
 /** Supabase's minimum length. */
-export const PASSWORD_MIN_LENGTH = 10
+const PASSWORD_MIN_LENGTH = 10
 /** The forms' maximum, in characters. */
-export const PASSWORD_MAX_LENGTH = 64
+const PASSWORD_MAX_LENGTH = 64
 /** Auth's own maximum, in bytes of UTF-8: bcrypt's. */
 const PASSWORD_MAX_BYTES = 72
 
