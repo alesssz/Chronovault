@@ -624,6 +624,16 @@ describe('expired or refused audio sources', () => {
       expect(player.status).toBe('playing')
     })
 
+    it('plays a shared track at once in place of what was playing (its page\'s Play)', async () => {
+      const player = usePlayerStore()
+      await player.playTrack(library[0]!, library)
+      await player.playShared(shared)
+
+      expect(engine.load).toHaveBeenLastCalledWith('https://shared-audio/s')
+      expect(player.queue.map(track => track.id)).toEqual(['s'])
+      expect(player.status).toBe('playing')
+    })
+
     it('refreshes an expired URL of a shared track through the public API', async () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       const player = usePlayerStore()

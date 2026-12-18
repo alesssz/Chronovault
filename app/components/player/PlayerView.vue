@@ -47,7 +47,9 @@ import { STORAGE_KEYS } from '~/lib/storage-keys'
  * and next have nowhere to go, stop only does what a click on the waveform
  * does), and on phones a named Lyrics beside it, in the same place in both
  * views, lit in the lyrics view and pressed again to go back; the page's
- * `track` is shown until the player holds it.
+ * `track` is shown until the player holds it. Music the player already held
+ * (a friend's playlist) goes on until that Play, which starts the page's
+ * track instead: the page never takes the player over by being opened.
  */
 const props = withDefaults(defineProps<{
   /** A share page's visitor (see the file comment). */
@@ -99,11 +101,16 @@ const hasLyrics = computed(() => !!(current.value?.lyricsSynced?.length || curre
 const lyricsChosen = useLocalStorage(STORAGE_KEYS.lyricsView, false)
 /** The phones' lyrics view is showing: chosen, on a phone, for a track that has lyrics. */
 const lyricsView = computed(() => isPhone.value && hasLyrics.value && lyricsChosen.value)
+/**
+ * The player holds other music than the page's track: Play starts the page's track instead of
+ * pausing it. Not while the page's track is the one loading (it is in the queue already).
+ */
+const otherMusic = computed(() => !!own.value && player.displayTrack?.id !== own.value.id)
 /** A page's named Play (see the file comment), spinning while the track loads or waits for data. */
 const playButton = computed(() => ({
-  'icon': player.isPlaying ? 'i-lucide-pause' : 'i-lucide-play',
-  'label': player.isPlaying ? 'Pause' : 'Play',
-  'loading': player.status === 'loading' || player.buffering,
+  'icon': player.isPlaying && !otherMusic.value ? 'i-lucide-pause' : 'i-lucide-play',
+  'label': player.isPlaying && !otherMusic.value ? 'Pause' : 'Play',
+  'loading': !otherMusic.value && (player.status === 'loading' || player.buffering),
   'aria-keyshortcuts': ariaShortcut('toggle-play'),
   'data-testid': 'player-toggle',
 }))
@@ -135,6 +142,12 @@ const meta = computed(() => {
 // Reading along means not touching the phone: the screen stays on while the lyrics view
 // shows and the music plays; paused, or back on the cover, it behaves as usual again.
 useScreenWakeLock(() => props.active && lyricsView.value && player.isPlaying)
+
+/** A page's Play: the page's track from its start while other music plays, otherwise play / pause. */
+function togglePlay() {
+  if (otherMusic.value) void player.playShared(own.value!)
+  else void player.togglePlay()
+}
 
 /** Seeks, only in the loaded track (a line of the page's own track before it is loaded does nothing). */
 function seek(seconds: number) {
@@ -309,7 +322,7 @@ function seek(seconds: number) {
           v-bind="playButton"
           size="xl"
           block
-          @click="player.togglePlay()"
+          @click="togglePlay"
         />
         <UButton
           v-bind="lyricsButton"
@@ -395,7 +408,7 @@ function seek(seconds: number) {
               v-bind="playButton"
               size="lg"
               class="shrink-0"
-              @click="player.togglePlay()"
+              @click="togglePlay"
             />
             <PlayerControls
               v-else
@@ -542,7 +555,7 @@ function seek(seconds: number) {
             v-bind="playButton"
             size="xl"
             block
-            @click="player.togglePlay()"
+            @click="togglePlay"
           />
           <UButton
             v-if="hasLyrics"

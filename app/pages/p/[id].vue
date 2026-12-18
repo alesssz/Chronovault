@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { keepsSharedPlayback } from '~/lib/account'
 import { sharedApi } from '~/services/api'
 
 /**
@@ -75,8 +76,12 @@ const isHere = computed(() => player.sourceKey === `playlist:${id}`)
 /** Playing this playlist right now ("Play all" shows Pause). */
 const isPlaying = computed(() => isHere.value && player.isPlaying)
 
-// Leaving the page stops the music: a shared playlist plays only on its own page.
-onBeforeUnmount(() => player.close())
+// Leaving for a page without the player bar stops the music (keepsSharedPlayback): a friend
+// going back to Shared with me keeps listening.
+const { account } = useAccount()
+onBeforeRouteLeave((to) => {
+  if (!keepsSharedPlayback(account.value?.role ?? null, to.path)) player.close()
+})
 
 /** The track is the one the player is on in this playlist (highlighted row), the queue's while it loads too. */
 function isActive(trackId: string) {

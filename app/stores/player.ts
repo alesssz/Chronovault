@@ -219,9 +219,22 @@ export const usePlayerStore = defineStore('player', () => {
 
   /** Loads a track shared by link without starting it (public share page). */
   async function cueShared(track: SharedTrack): Promise<void> {
+    await loadShared(track, false)
+  }
+
+  /**
+   * Plays a track shared by link from its start: its page's Play, while the
+   * player held something else (a friend's playlist, which it replaces).
+   */
+  async function playShared(track: SharedTrack): Promise<void> {
+    await loadShared(track, true)
+  }
+
+  /** A shared track alone in the queue, loaded, started or not. */
+  async function loadShared(track: SharedTrack, autoplay: boolean): Promise<void> {
     setSource(sharedTrackSource(track))
     playQueue.replace([track])
-    await loadIndex(0, false)
+    await loadIndex(0, autoplay)
   }
 
   /**
@@ -438,7 +451,7 @@ export const usePlayerStore = defineStore('player', () => {
     isActive, displayTrack, hasNext, hasPrevious, queueEditable,
     isPlaying: playback.isPlaying, progress: playback.progress, upcoming: playQueue.upcoming,
     // commands
-    playTrack, playAll, playShuffled, cueShared, playSharedPlaylist, playSharedPlaylistShuffled, togglePlay, next, previous, restoreQueue,
+    playTrack, playAll, playShuffled, cueShared, playShared, playSharedPlaylist, playSharedPlaylistShuffled, togglePlay, next, previous, restoreQueue,
     playNext, addToQueue, playFromQueue, setShuffle, cycleRepeat, setExpanded, setQueueOpen, close, syncTrack, audioReplaced, removeTrack, removeTracks,
     play: playback.play, pause: playback.pause, stop: playback.stop, seek: playback.seek, resumeAfterOffscreenStop: playback.resumeAfterOffscreenStop,
     setVolume: playback.setVolume, setMuted: playback.setMuted, toggleMute: playback.toggleMute, setPlaybackRate: playback.setPlaybackRate,

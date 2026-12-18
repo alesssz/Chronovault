@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { keepsSharedPlayback } from '~/lib/account'
 import { sharedApi } from '~/services/api'
 import { APP_NAME } from '~~/shared/brand'
 
@@ -15,6 +16,9 @@ import { APP_NAME } from '~~/shared/brand'
  * the lyrics beside the cover and a bar of controls), without the owner's
  * tools. So no player bar here (public layout, `playerBar: false`): the
  * track is cued, paused, when the page opens, for its waveform and length.
+ * Unless the player already holds something (a friend's playlist, started
+ * on another share page): that goes on, in the player bar, until the page's
+ * Play starts this track instead.
  *
  * The view picks its layout by the window's width, which the server cannot
  * know: it is drawn in the browser (ClientOnly), the server's HTML holding
@@ -59,12 +63,16 @@ useShareMeta({
 })
 
 // --- Playback ---------------------------------------------------------------------
-// The track ready (waveform and length) before the first Play.
+// The track ready (waveform and length) before the first Play, unless the player holds something.
 onMounted(() => {
-  if (track.value && player.current?.id !== id) void player.cueShared(track.value)
+  if (track.value && !player.isActive) void player.cueShared(track.value)
 })
-// Leaving the page stops the music: a shared track plays only on its own page.
-onBeforeUnmount(() => player.close())
+// Leaving for a page without the player bar stops the music (keepsSharedPlayback): a friend
+// going back to Shared with me keeps listening.
+const { account } = useAccount()
+onBeforeRouteLeave((to) => {
+  if (!keepsSharedPlayback(account.value?.role ?? null, to.path)) player.close()
+})
 </script>
 
 <template>
