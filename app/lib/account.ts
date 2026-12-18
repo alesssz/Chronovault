@@ -8,9 +8,10 @@ export const PROFILE = '/profile'
 
 /**
  * Pages any account may open, whatever its role: the sign-in flow, an
- * invitation, and the public share pages.
+ * invitation, the public share pages, and the player's log (a temporary
+ * diagnostic: a friend's phone is where playback may go wrong).
  */
-const OPEN_TO_ALL = /^\/(?:login|confirm|reset-password|invite|t|p)(?:\/|$)/
+const OPEN_TO_ALL = /^\/(?:login|confirm|reset-password|invite|t|p|player-log)(?:\/|$)/
 
 /**
  * Where an account with this role goes instead of `path`, or null to stay.

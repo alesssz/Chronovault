@@ -63,7 +63,7 @@ Chronovault/
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault"), useSettled (a list's first answer: its placeholders, 5.4)
 │   ├── layouts/                      # default (header + player), auth (sign-in, invitations, the error page's frame for a visitor),
-│   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Sign out)
+│   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Player log, Sign out)
 │   ├── middleware/role.global.ts     # each role its own pages: a listener only Shared with me (7.1)
 │   ├── lib/                          # Browser code without Vue
 │   │   ├── audio-engine.ts           #   the single <audio> element and its events
@@ -120,7 +120,7 @@ Chronovault/
 │   │   ├── shared.vue                # Shared with me: what friends sent, under each sender (7.20)
 │   │   ├── profile.vue               # Profile: what friends see, the last uploads, the account; "As a friend" (7.21)
 │   │   ├── cast-test.vue             # TEMPORARY Cast diagnostic page, signed in, linked from nowhere (16)
-│   │   ├── player-log.vue            # TEMPORARY: the player's log, account menu → Player log (16)
+│   │   ├── player-log.vue            # TEMPORARY: the player's log, account menu → Player log (troubleshooting) (16)
 │   │   ├── t/[id].vue                # Public track page (SSR)
 │   │   └── p/[id].vue                # Public playlist page (SSR)
 │   ├── plugins/                      # 00.storage-keys.client.ts (moves keys saved under the legacy prefix; runs first) · media-session.client.ts · queue-persistence.client.ts · web-analytics.client.ts

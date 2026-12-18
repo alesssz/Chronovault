@@ -6,7 +6,8 @@ import { PROFILE } from '~/lib/account'
  * and in the panel from the bottom (phones): who is signed in, with Edit
  * profile; the theme, three choices at once; for an owner Statistics,
  * Storage, Export & import metadata, the player's log and, with a mouse,
- * the keyboard shortcuts; Sign out. A listener has their profile, the theme and Sign out.
+ * the keyboard shortcuts; Sign out. A listener has their profile, the theme,
+ * the player's log and Sign out.
  * Every choice closes the menu (`close`); Storage opens its dialog, which
  * the menu's owner mounts (`storage`).
  */
@@ -27,14 +28,17 @@ const themes = [
   { label: 'Device', value: 'system', icon: 'i-lucide-monitor-smartphone' },
 ]
 
-/** The owner's entries: pages, and Storage's dialog. */
-const entries = [
+/** The menu's pages, and Storage's dialog; `listener`: a listener's too. */
+const allEntries = [
   { label: 'Statistics', icon: 'i-lucide-chart-column', to: '/stats' },
   { label: 'Storage', icon: 'i-lucide-hard-drive', storage: true },
   { label: 'Export & import metadata', icon: 'i-lucide-file-spreadsheet', to: '/tracks/import' },
   // A temporary diagnostic (pages/player-log.vue): the installed app has no address bar to open it by.
-  { label: 'Player log', icon: 'i-lucide-scroll-text', to: '/player-log' },
+  // A friend's too, since playback can go wrong on their phone as well; named for what it is
+  // for, so a friend does not take it for a feature.
+  { label: 'Player log (troubleshooting)', icon: 'i-lucide-scroll-text', to: '/player-log', listener: true },
 ]
+const entries = computed(() => owner.value ? allEntries : allEntries.filter(entry => entry.listener))
 
 /** The keyboard shortcuts' list, over whatever page is open. */
 function showShortcuts() {
@@ -101,9 +105,8 @@ async function onSignOut() {
 
     <USeparator />
 
-    <!-- The owner's pages and tools -->
+    <!-- The owner's pages and tools (a listener's: the player's log) -->
     <nav
-      v-if="owner"
       class="-mx-2 flex flex-col"
       aria-label="Account"
     >
@@ -132,7 +135,7 @@ async function onSignOut() {
         />
       </template>
       <UButton
-        v-if="finePointer"
+        v-if="owner && finePointer"
         label="Keyboard shortcuts"
         icon="i-lucide-keyboard"
         color="neutral"
@@ -141,7 +144,7 @@ async function onSignOut() {
         @click="showShortcuts"
       />
     </nav>
-    <USeparator v-if="owner" />
+    <USeparator />
 
     <UButton
       label="Sign out"
