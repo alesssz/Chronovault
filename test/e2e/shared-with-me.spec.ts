@@ -8,7 +8,9 @@
  * to the friend again. And the links a friend may pass on: an unlisted track, playlist and group,
  * and an unlisted track of a playlist sent, private or not, copied from Shared with me and the
  * share pages, open for a visitor without an account; a private item or track has no button, nor
- * has the visitor.
+ * has the visitor. A friend who starts a playlist sent to them and goes back to Shared with me
+ * keeps listening, the player bar there too; opening a track sent alone leaves the music on until
+ * that track's Play.
  */
 import { expect, test, type Page } from './fixtures'
 import { createPlaylist, createTrack, inviteFriend, joinedFriend, listTracks, signUp, updateTrack, waitForHydration } from './helpers'
@@ -172,4 +174,56 @@ test('a friend passes on the links of what they were sent, where they work for a
     await expect(visitor.getByTestId('shared-playlist-track')).toHaveCount(2)
     await expect(buttons(visitor)).toHaveCount(0)
   }
+})
+
+test('a friend goes back to Shared with me and keeps listening', async ({ page, browser }) => {
+  test.setTimeout(90_000)
+  await signUp(page)
+  // Long enough to be still playing after the way back.
+  const track = await createTrack(page, 'Long drive', { seconds: 30 })
+  const single = await createTrack(page, 'Short note')
+  const list = await createPlaylist(page, { title: 'Road trip', trackIds: [track] })
+  const friend = await joinedFriend(page, browser, 'Marco')
+  const friends = await (await page.request.get('/api/friends')).json() as Friend[]
+  const marco = friends.find(f => f.name === 'Marco')!
+  expect((await page.request.post('/api/friends/items', { data: { friendIds: [marco.id], playlistId: list } })).status()).toBe(201)
+  expect((await page.request.post('/api/friends/items', { data: { friendIds: [marco.id], trackId: single } })).status()).toBe(201)
+
+  await friend.goto('/shared')
+  await friend.getByTestId('shared-item').filter({ hasText: 'Road trip' }).click()
+  await expect(friend).toHaveURL(new RegExp(`/p/${list}$`))
+  await waitForHydration(friend)
+  await friend.getByTestId('shared-play').click()
+  const bar = friend.getByTestId('player-bar')
+  await expect(bar.getByTestId('player-title')).toHaveText('Long drive')
+  await expect(friend.getByTestId('shared-play')).toHaveAccessibleName('Pause')
+
+  // Back: the music goes on, its bar on Shared with me, the time still moving.
+  await friend.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(friend).toHaveURL(/\/shared$/)
+  await expect(bar.getByTestId('player-title')).toHaveText('Long drive')
+  await expect(bar.getByRole('button', { name: 'Pause' }).first()).toBeVisible()
+  const elapsed = await bar.getByTestId('player-elapsed').innerText()
+  await expect(bar.getByTestId('player-elapsed')).not.toHaveText(elapsed)
+
+  // Their profile has the bar too.
+  await friend.getByRole('button', { name: 'Account' }).click()
+  await friend.getByRole('link', { name: 'Profile', exact: true }).click()
+  await expect(friend).toHaveURL(/\/profile$/)
+  await expect(bar.getByTestId('player-title')).toHaveText('Long drive')
+
+  // A track sent alone: its page leaves the music on, in the bar, until its own Play. Through the
+  // app's links: loading a page anew starts the player afresh.
+  await friend.getByRole('link', { name: 'Chronovault home' }).click()
+  await expect(friend).toHaveURL(/\/shared$/)
+  await friend.getByTestId('shared-item').filter({ hasText: 'Short note' }).click()
+  await expect(friend).toHaveURL(new RegExp(`/t/${single}$`))
+  await waitForHydration(friend)
+  await expect(bar.getByTestId('player-title')).toHaveText('Long drive')
+  const play = friend.getByTestId('shared-expanded-bar').getByTestId('player-toggle')
+  await expect(play).toHaveAccessibleName('Play')
+  await play.click()
+  await expect(play).toHaveAccessibleName('Pause')
+  // The page's track plays: the page is its player, so the bar goes.
+  await expect(bar).toHaveCount(0)
 })

@@ -4,7 +4,9 @@
   player bar at the bottom while something is loaded (started from a shared
   playlist's Play all or a row), its full-screen view in its visitors' mode
   (`shared`: no owner's tools). A page that is a player itself, a shared
-  track's, keeps the bar out (`playerBar: false` in its page meta). `app-bottom` and `has-player` keep room at the end of the
+  track's, keeps the bar out while the player is on its track (`playerBar:
+  false` in its page meta); other music, a friend's playlist going on, keeps
+  its bar there. `app-bottom` and `has-player` keep room at the end of the
   page for the bar while it is shown (main.css), as the default layout does.
   The header, for a visitor without an account, carries the logo with its
   tagline and the theme: these are the pages other people see, so they say
@@ -17,9 +19,11 @@
 -->
 <script setup lang="ts">
 const player = usePlayerStore()
-// A page that is a player itself (a shared track's) keeps the bar out (`playerBar: false`).
+// A page that is a player itself (a shared track's, `playerBar: false`) keeps the bar out while the
+// player is on its track (the queue's, while it loads too); other music keeps its bar.
 const route = useRoute()
-const barShown = computed(() => player.isActive && route.meta.playerBar !== false)
+const pagePlays = computed(() => route.meta.playerBar === false && player.displayTrack?.id === route.params.id)
+const barShown = computed(() => player.isActive && !pagePlays.value)
 
 // Known during server rendering too (the session's cookie), so Back is there from the first paint.
 const user = useSupabaseUser()

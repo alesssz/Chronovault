@@ -63,7 +63,7 @@ Chronovault/
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault"), useSettled (a list's first answer: its placeholders, 5.4)
 │   ├── layouts/                      # default (header + player), auth (sign-in, invitations, the error page's frame for a visitor),
-│   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Player log, Sign out)
+│   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Player log, Sign out, and the player bar for music started on a share page)
 │   ├── middleware/role.global.ts     # each role its own pages: a listener only Shared with me (7.1)
 │   ├── lib/                          # Browser code without Vue
 │   │   ├── audio-engine.ts           #   the single <audio> element and its events
