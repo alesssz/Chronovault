@@ -2,7 +2,8 @@
  * End-to-end, the player's log (a temporary diagnostic, app/lib/player-log.ts): a track that
  * ends by itself and the next one starting are logged, the end, the next track asked for ahead,
  * its load and play() included; an owner opens the log from the account's menu (the installed
- * app has no address bar), reads it newest first, and clears it.
+ * app has no address bar), reads it newest first, and clears it. A listener opens it from their
+ * menu too, in their own layout: a friend's phone is where playback may go wrong as well.
  */
 import { expect, test } from './fixtures'
 import { createTrack, signUp } from './helpers'
@@ -35,4 +36,16 @@ test('a track change is logged, and the log opens from the account menu and clea
 
   await page.getByTestId('player-log-clear').click()
   await expect(page.getByTestId('player-log-empty')).toBeVisible()
+})
+
+test('a listener opens the log from their menu, in their own layout', async ({ page }) => {
+  await signUp(page, { listener: true })
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByRole('link', { name: 'Player log' }).click()
+  // Not sent back to Shared with me.
+  await expect(page).toHaveURL(/\/player-log$/)
+  await expect(page.getByRole('heading', { name: 'Player log' })).toBeVisible()
+  // The listener's layout: the logo leads to Shared with me, and no owner's section is offered.
+  await expect(page.getByRole('link', { name: 'Chronovault home' })).toHaveAttribute('href', '/shared')
+  await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0)
 })

@@ -18,8 +18,8 @@ describe('redirectForRole', () => {
     expect(redirectForRole('owner', LISTENER_HOME)).toBe('/')
   })
 
-  it('lets either role open the sign-in flow, invitations, share pages and their profile', () => {
-    for (const path of ['/login', '/confirm', '/reset-password', '/invite/0123', '/t/1', '/p/2', '/profile']) {
+  it('lets either role open the sign-in flow, invitations, share pages, their profile and the player\'s log', () => {
+    for (const path of ['/login', '/confirm', '/reset-password', '/invite/0123', '/t/1', '/p/2', '/profile', '/player-log']) {
       expect(redirectForRole('listener', path), path).toBeNull()
       expect(redirectForRole('owner', path), path).toBeNull()
     }

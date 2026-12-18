@@ -141,11 +141,12 @@ For Android alone, Capacitor gives the same results on FEAT-12 and casting in a 
 - E) **A native app for listening** (React Native with Expo), described above: the owner's library and the friends' part, on Android and iPhones. Two or three months; a second, smaller interface, its logic shared with the website.
 - F) **A full native rewrite:** the whole interface written again, beside the website that stays anyway. Several months, and every feature twice, for little that E) would not give.
 
-**Recommended.** E), in the steps above. Step 1 can start now: it is useful to the website on its own. Two checks still set the order, not the choice:
-1. **Android:** OPS-10's phone test (due from 2026-12-18) says how badly FEAT-12 gets in the way until the app plays (step 4); if badly, FEAT-12's stock of tracks may still be worth it meanwhile.
-2. **iPhone:** ask the friends on iOS to play a playlist, lock the phone and leave it 10–15 minutes, both from Safari and from the icon on the home screen if they added one (does it keep playing and move on to the next tracks?), and to try AirPlay if they have a device for it. If both work, the iPhone build (step 7) can wait; if one fails, it moves up. First result, on 2026-12-17: a resume from the lock screen fails (FEAT-14).
+**Recommended.** The website first, the app decided afterwards on what is left. Decided on 2026-12-17:
+1. **Fix what can be fixed in the browser:** FEAT-14 (the resume from the lock screen on iPhones), OPS-10's phone test and FEAT-12 (playback with the screen off on Android).
+2. **Then choose, on what they leave unsolved:** C) if Android alone needs it and soon (the car, casting); E) for a real app, practice with React, and iPhones within reach the day the US$99 a year is paid, built for Android first. Without the Apple Developer Program, friends on iPhones stay on the website either way.
+3. **The iPhone check** goes on meanwhile: ask the friends on iOS to play a playlist, lock the phone and leave it 10–15 minutes, both from Safari and from the icon on the home screen if they added one (does it keep playing and move on to the next tracks?), and to try AirPlay if they have a device for it. First result, on 2026-12-17: a resume from the lock screen fails (FEAT-14).
 
-Done when E) is cut into one entry per step, this entry then deleted, and the direction added to 15.2.
+Done when the choice is made: for A), this entry is deleted with a line in 15.1 saying why there is no app; for C) or E), it is cut into one entry per step, this entry then deleted, and the direction added to 15.2.
 
 ### FEAT-14 On an iPhone, playback paused with the screen locked does not start again from the lock screen
 
@@ -162,10 +163,10 @@ Done when E) is cut into one entry per step, this entry then deleted, and the di
 - 2) **iOS refuses `play()`, and the recovery makes it final.** When `play()` is refused, the player loads a fresh signed address from the server and calls `play()` again; after that network round trip iOS no longer counts it as the person's command and refuses it too, and the player ends in an error. The log would show `play received`, then `play() refused: NotAllowedError`. Fixable in the player: retry without waiting on the network first, or leave the track paused and ready instead of in error.
 
 **Options.**
-- A) **The log first:** for a few days, a listener can open the player's log too (an entry in their menu, `/player-log` open to every role). The friend repeats the steps (also from Safari, to compare), opens the log and sends it. Then 1) is recorded as a limit of iPhones in 15.1 and moves FEAT-13's iPhone build up, or 2) is fixed in the player.
+- A) **The log first:** a listener can now open the player's log too (an entry in their menu, `/player-log` open to every role). The friend repeats the steps (also from Safari, to compare), opens the log and sends it. Then 1) is recorded as a limit of iPhones in 15.1 and moves FEAT-13's iPhone build up, or 2) is fixed in the player.
 - B) **Fix 2) blind:** quicker if it is 2), wasted if it is 1).
 
-**Recommended.** A). The log is temporary anyway (OPS-10), so opening it to listeners for a few days costs nothing. Done when the log has shown which explanation holds, and either the resume from the lock screen works on the friend's iPhone or the limit is recorded in 15.1.
+**Recommended.** A). The log is temporary anyway (OPS-10), so opening it to listeners for a few days costs nothing; done, waiting for the friend's log. Done when the log has shown which explanation holds, and either the resume from the lock screen works on the friend's iPhone or the limit is recorded in 15.1.
 
 ## Database (DATA)
 
@@ -231,7 +232,7 @@ Done when E) is cut into one entry per step, this entry then deleted, and the di
 
 **Priority:** medium · **Kind:** phones, playback, diagnostics · **Found:** 2026-12-15
 
-**What is wrong.** Playback that Android's battery saver stopped with the screen off now resumes once the screen is on, with a notice ([7.5](07-data-flows.md#75-playback)): tested in unit and e2e tests, never on a phone, where the stop comes from Android itself. Until it is, the player's log stays in the app (Account menu → *Player log*, [16](16-troubleshooting.md#16-troubleshooting)), a temporary diagnostic that should go once it has told what it can, FEAT-14's iPhone included. The same phone test can also measure what FEAT-12 needs to know: whether Android lets the network back now and then while the screen is off. Due from 2026-12-18, together with OPS-9.
+**What is wrong.** Playback that Android's battery saver stopped with the screen off now resumes once the screen is on, with a notice ([7.5](07-data-flows.md#75-playback)): tested in unit and e2e tests, never on a phone, where the stop comes from Android itself. Until it is, the player's log stays in the app (Account menu → *Player log (troubleshooting)*, [16](16-troubleshooting.md#16-troubleshooting)), a temporary diagnostic that should go once it has told what it can, FEAT-14's iPhone included. The same phone test can also measure what FEAT-12 needs to know: whether Android lets the network back now and then while the screen is off. Due from 2026-12-18, together with OPS-9.
 
 **Where.**
 - The log, with its network probe (`startNetworkProbe`, started from the plugin): [player-log.ts](../app/lib/player-log.ts), [player-log.client.ts](../app/plugins/player-log.client.ts), [player-log.vue](../app/pages/player-log.vue) and its `ssr: false` route in `nuxt.config.ts`, the menu entry in [AccountMenuBody.vue](../app/components/account/AccountMenuBody.vue), its key in [storage-keys.ts](../app/lib/storage-keys.ts), the `logPlayer` calls in playback.ts and [media-session.client.ts](../app/plugins/media-session.client.ts).
