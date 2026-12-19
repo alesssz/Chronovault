@@ -124,6 +124,17 @@ describe('LyricsView', () => {
     })
   })
 
+  it('sets plain lyrics as synced ones: blank lines become a gap between verses, nothing next to a header', async () => {
+    const wrapper = await mountSuspended(LyricsView, {
+      props: { synced: null, plain: '\n[Intro]\n\nOne\nTwo\n\n\nThree\n\n[Verse 1]\nFour\n', currentTime: 0 },
+    })
+    const items = wrapper.findAll('[data-testid="lyrics-plain"] > li')
+    expect(items.map(item => item.text())).toEqual(['Intro', 'One', 'Two', 'Three', 'Verse 1', 'Four'])
+    // A gap above each header and above the verse after a blank line, none just after a header.
+    expect(items.map(item => item.classes().includes('pt-6'))).toEqual([true, false, false, true, true, false])
+    expect(wrapper.find('[data-testid="lyrics-plain"]').classes()).toContain('font-semibold')
+  })
+
   it('shows an empty state when there are no lyrics', async () => {
     const wrapper = await mountSuspended(LyricsView, {
       props: { synced: [], plain: null, currentTime: 0 },

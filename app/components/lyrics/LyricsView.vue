@@ -54,7 +54,7 @@ const emit = defineEmits<{ seek: [seconds: number] }>()
 /** The scrolling box. */
 const container = ref<HTMLElement | null>(null)
 /** The plain text inside it (the synced lines are `listEl`, below): its size changes what is left to scroll. */
-const content = ref<HTMLElement | null>(null)
+const content = ref<HTMLOListElement | null>(null)
 
 /** More of the lyrics below the box's bottom edge: the edge fades out. */
 const moreBelow = ref(false)
@@ -152,23 +152,37 @@ const glossaryTitleId = useId()
 /** The lyrics to show: the glossary at their end appears with them only. */
 const hasLyrics = computed(() => hasSynced.value || !!props.plain)
 
-/** Plain lyrics split in lines, with [Section] lines marked as headers. */
-const plainLines = computed(() =>
-  (props.plain ?? '').split(/\r?\n/).map(text => ({
-    text,
-    section: isSectionHeader(text),
-  })),
-)
+/**
+ * Plain lyrics as lines, [Section] lines marked as headers. Blank lines are
+ * not lines: one between two verses becomes a gap above the next (`gap`), as
+ * a header has; next to a header it adds nothing, the header's own gap is
+ * there already. Synced lyrics have no blank lines either (the sync skips
+ * them): both read the same.
+ */
+const plainLines = computed(() => {
+  const lines: { text: string, section: boolean, gap: boolean }[] = []
+  // A blank line since the last line kept.
+  let blank = false
+  for (const text of (props.plain ?? '').split(/\r?\n/)) {
+    if (!text.trim()) {
+      blank = true
+      continue
+    }
+    const section = isSectionHeader(text)
+    const previous = lines.at(-1)
+    lines.push({ text, section, gap: blank && !section && !!previous && !previous.section })
+    blank = false
+  }
+  return lines
+})
 
 // When the user scrolls manually, auto-scroll pauses for a few seconds.
 const userScrolledAt = ref(0)
 /** Auto-scroll pauses this long (ms) after the user scrolls by hand. */
 const AUTO_SCROLL_PAUSE = 4000
 
-/** Text size of the synced lines. */
-const syncedSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl' })[props.size])
-/** Text size of plain lyrics. */
-const plainSize = computed(() => ({ large: 'text-xl', default: 'text-lg' })[props.size])
+/** Text size of the lines, synced or plain. */
+const lineSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl' })[props.size])
 
 /** Wheel or touch scrolling: remember when, to pause auto-scroll. */
 function onUserScroll() {
@@ -209,7 +223,7 @@ watch(activeIndex, (index) => {
       v-if="hasSynced"
       ref="listEl"
       class="space-y-3 pt-2 pb-4 font-semibold leading-snug"
-      :class="syncedSize"
+      :class="lineSize"
       data-testid="lyrics-synced"
     >
       <li
@@ -257,26 +271,28 @@ watch(activeIndex, (index) => {
       </li>
     </ol>
 
-    <!-- Not synced: the plain text, section headers as titles -->
-    <div
+    <!-- Not synced: the plain text, set as the synced lines are (no line sung, so no colour of its own) -->
+    <ol
       v-else-if="plain"
       ref="content"
-      class="space-y-1 py-4 leading-relaxed"
-      :class="plainSize"
+      class="space-y-3 pt-2 pb-4 font-semibold leading-snug"
+      :class="lineSize"
+      data-testid="lyrics-plain"
     >
-      <template
+      <li
         v-for="(line, i) in plainLines"
         :key="i"
+        :class="{ 'pt-6 first:pt-0': line.section || line.gap }"
       >
         <p
           v-if="line.section"
-          class="pt-4 first:pt-0 text-sm font-semibold uppercase tracking-wide text-primary"
+          class="text-sm font-semibold uppercase tracking-widest text-primary"
         >
           {{ line.text.trim().slice(1, -1) }}
         </p>
         <p
           v-else
-          class="min-h-[1lh] text-default"
+          class="text-toned"
         >
           <template
             v-for="(segment, s) in segmentsOf(line.text)"
@@ -304,8 +320,8 @@ watch(activeIndex, (index) => {
           data-gloss-card
           data-testid="lyrics-gloss-card"
         />
-      </template>
-    </div>
+      </li>
+    </ol>
 
     <!-- Every translation, after the lyrics -->
     <section
