@@ -31,7 +31,7 @@ Chronovault keeps the tracks of the music project of the same name and shares th
 - **Library** of thousands of tracks with search, filters and a virtualised list; metadata, genres and subgenres, draft and final versions.
 - **Upload** of MP3, WAV, FLAC, AAC, Ogg and WebM straight from the browser, tags and cover read on the way; **WAV converted to FLAC losslessly**, verified bit for bit.
 - **Player** that keeps playing across pages: interactive waveform, editable queue saved on the device, shuffle and repeat, lock-screen and media-key controls, Cast and AirPlay.
-- **Synced lyrics**: tap-to-sync editor with a zoomable waveform and draggable markers, LRC import and export, lyrics that follow playback.
+- **Synced lyrics**: tap-to-sync editor with a zoomable waveform and draggable markers, LRC import and export, lyrics that follow playback, and a glossary that translates their words in other languages at a tap.
 - **Sharing** of tracks and playlists through server-rendered public pages with link previews; listeners vote on draft versions and leave comments, with no account.
 - **Downloads with tags written in** (FLAC, MP3, WAV), **bulk metadata** export and import (Excel, CSV, JSON), listening **statistics**, storage clean-up.
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { SyncedLyricLine } from '~~/shared/types/track'
+import type { GlossaryEntry, SyncedLyricLine } from '~~/shared/types/track'
+import { glossaryMatcher } from '~~/shared/utils/glossary'
 import { findActiveLineIndex, isSectionHeader } from '~~/shared/utils/lyrics'
 
 /**
@@ -26,6 +27,14 @@ import { findActiveLineIndex, isSectionHeader } from '~~/shared/utils/lyrics'
  *
  * `shared`: on a share page's full-screen view, a track without lyrics shows
  * "No lyrics" alone: the hint to add some is for the owner, who alone can.
+ *
+ * `glossary`: the words in other languages and their translations. Each one
+ * found in the lyrics is underlined with dots; a tap opens its translation in
+ * a card under the line, a tap again closes it. On a synced line the rest of
+ * the line still seeks: only the word opens the card. Every entry is listed
+ * again at the end of the lyrics, for whoever does not remember which word
+ * was asked about, and for the keyboard: on a synced line the word is part of
+ * the line's button, not a button of its own.
  */
 const props = withDefaults(defineProps<{
   synced: SyncedLyricLine[] | null
@@ -35,7 +44,9 @@ const props = withDefaults(defineProps<{
   size?: 'default' | 'large'
   /** Shown to a share page's visitor: no hint to add lyrics, which only the owner can do. */
   shared?: boolean
-}>(), { size: 'default', shared: false })
+  /** Translations of the lyrics' words in other languages. */
+  glossary?: GlossaryEntry[]
+}>(), { size: 'default', shared: false, glossary: () => [] })
 
 // A line was clicked: jump to its time.
 const emit = defineEmits<{ seek: [seconds: number] }>()
@@ -43,7 +54,7 @@ const emit = defineEmits<{ seek: [seconds: number] }>()
 /** The scrolling box. */
 const container = ref<HTMLElement | null>(null)
 /** The plain text inside it (the synced lines are `listEl`, below): its size changes what is left to scroll. */
-const content = ref<HTMLElement | null>(null)
+const content = ref<HTMLOListElement | null>(null)
 
 /** More of the lyrics below the box's bottom edge: the edge fades out. */
 const moreBelow = ref(false)
@@ -86,23 +97,92 @@ function lineClass(i: number): string {
   return 'text-muted hover:text-toned dark:text-dimmed dark:hover:text-muted'
 }
 
-/** Plain lyrics split in lines, with [Section] lines marked as headers. */
-const plainLines = computed(() =>
-  (props.plain ?? '').split(/\r?\n/).map(text => ({
-    text,
-    section: isSectionHeader(text),
-  })),
-)
+/**
+ * A term in the lyrics: dotted gold underline. The padding widens what a
+ * finger can hit; the negative margin as tall gives that room back, since the
+ * plain lyrics' terms are buttons, laid out as inline blocks, whose padding
+ * would make the line taller than the others. (Not a pseudo-element: the
+ * browser counts one in the synced line's accessible name, with a space.)
+ */
+const GLOSSED = 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4 py-1.5 -my-1.5'
+/** The translation card under a line. */
+const GLOSS_CARD = 'mt-2 mb-1 rounded-lg border border-default bg-elevated px-3 py-2'
+
+/** Splits a line into plain text and glossary terms. */
+const segmentsOf = computed(() => glossaryMatcher(props.glossary))
+
+/** The open translation card: under which line (its index), for which entry. */
+const openGloss = ref<{ line: number, entry: number } | null>(null)
+
+/** A term tapped: its card opens under the line, or closes when it was the one open. */
+function toggleGloss(line: number, entry: number) {
+  const open = openGloss.value
+  openGloss.value = open?.line === line && open.entry === entry ? null : { line, entry }
+  if (openGloss.value) void revealGloss()
+}
+
+/**
+ * Scrolls the box until the card just opened shows whole: under a line near
+ * the bottom it would open behind the faded edge, out of sight. It counts as
+ * the user's own scroll: auto-scroll waits, and does not take the card away
+ * while it is read.
+ */
+async function revealGloss() {
+  await nextTick()
+  const box = container.value
+  const card = box?.querySelector('[data-gloss-card]')
+  if (!box || !card) return
+  userScrolledAt.value = Date.now()
+  // The faded edge is 3rem tall (the box's mask).
+  const fade = 3 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const hidden = card.getBoundingClientRect().bottom - (box.getBoundingClientRect().bottom - fade)
+  if (hidden > 0) box.scrollBy({ top: hidden, behavior: 'smooth' })
+}
+
+/** A synced line clicked: on a term, its card; anywhere else, a jump to the line's time. */
+function onSyncedLineClick(event: MouseEvent, index: number, line: SyncedLyricLine) {
+  const term = (event.target as HTMLElement).closest<HTMLElement>('[data-gloss-entry]')
+  if (term) toggleGloss(index, Number(term.dataset.glossEntry))
+  else emit('seek', line.time)
+}
+
+/** The glossary's heading, which names its section (two views of the lyrics may share a page). */
+const glossaryTitleId = useId()
+
+/** The lyrics to show: the glossary at their end appears with them only. */
+const hasLyrics = computed(() => hasSynced.value || !!props.plain)
+
+/**
+ * Plain lyrics as lines, [Section] lines marked as headers. Blank lines are
+ * not lines: one between two verses becomes a gap above the next (`gap`), as
+ * a header has; next to a header it adds nothing, the header's own gap is
+ * there already. Synced lyrics have no blank lines either (the sync skips
+ * them): both read the same.
+ */
+const plainLines = computed(() => {
+  const lines: { text: string, section: boolean, gap: boolean }[] = []
+  // A blank line since the last line kept.
+  let blank = false
+  for (const text of (props.plain ?? '').split(/\r?\n/)) {
+    if (!text.trim()) {
+      blank = true
+      continue
+    }
+    const section = isSectionHeader(text)
+    const previous = lines.at(-1)
+    lines.push({ text, section, gap: blank && !section && !!previous && !previous.section })
+    blank = false
+  }
+  return lines
+})
 
 // When the user scrolls manually, auto-scroll pauses for a few seconds.
 const userScrolledAt = ref(0)
 /** Auto-scroll pauses this long (ms) after the user scrolls by hand. */
 const AUTO_SCROLL_PAUSE = 4000
 
-/** Text size of the synced lines. */
-const syncedSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl' })[props.size])
-/** Text size of plain lyrics. */
-const plainSize = computed(() => ({ large: 'text-xl', default: 'text-lg' })[props.size])
+/** Text size of the lines, synced or plain. */
+const lineSize = computed(() => ({ large: 'text-2xl sm:text-3xl', default: 'text-xl sm:text-2xl' })[props.size])
 
 /** Wheel or touch scrolling: remember when, to pause auto-scroll. */
 function onUserScroll() {
@@ -143,7 +223,7 @@ watch(activeIndex, (index) => {
       v-if="hasSynced"
       ref="listEl"
       class="space-y-3 pt-2 pb-4 font-semibold leading-snug"
-      :class="syncedSize"
+      :class="lineSize"
       data-testid="lyrics-synced"
     >
       <li
@@ -164,32 +244,111 @@ watch(activeIndex, (index) => {
           class="cursor-pointer transition-colors duration-300"
           :class="['text-left', lineClass(i)]"
           :aria-current="i === activeIndex ? 'true' : undefined"
-          @click="emit('seek', line.time)"
+          @click="onSyncedLineClick($event, i, line)"
         >
-          {{ line.text || '♪' }}
+          <span v-if="!line.text">♪</span>
+          <template
+            v-for="(segment, s) in segmentsOf(line.text)"
+            :key="s"
+          >
+            <span
+              v-if="segment.entry !== undefined"
+              :class="GLOSSED"
+              :data-gloss-entry="segment.entry"
+              data-testid="lyrics-glossed"
+            >{{ segment.text }}</span>
+            <span v-else>{{ segment.text }}</span>
+          </template>
         </button>
+        <LyricsGlossEntry
+          v-if="openGloss?.line === i && glossary[openGloss.entry]"
+          :entry="glossary[openGloss.entry]!"
+          :class="GLOSS_CARD"
+          role="note"
+          data-gloss-card
+          data-testid="lyrics-gloss-card"
+        />
       </li>
     </ol>
 
-    <!-- Not synced: the plain text, section headers as titles -->
-    <div
+    <!-- Not synced: the plain text, set as the synced lines are (no line sung, so no colour of its own) -->
+    <ol
       v-else-if="plain"
       ref="content"
-      class="space-y-1 py-4 leading-relaxed"
-      :class="plainSize"
+      class="space-y-3 pt-2 pb-4 font-semibold leading-snug"
+      :class="lineSize"
+      data-testid="lyrics-plain"
     >
-      <p
+      <li
         v-for="(line, i) in plainLines"
         :key="i"
-        :class="line.section ? 'pt-4 first:pt-0 text-sm font-semibold uppercase tracking-wide text-primary' : 'min-h-[1lh] text-default'"
+        :class="{ 'pt-6 first:pt-0': line.section || line.gap }"
       >
-        {{ line.section ? line.text.trim().slice(1, -1) : line.text }}
-      </p>
-    </div>
+        <p
+          v-if="line.section"
+          class="text-sm font-semibold uppercase tracking-widest text-primary"
+        >
+          {{ line.text.trim().slice(1, -1) }}
+        </p>
+        <p
+          v-else
+          class="text-toned"
+        >
+          <template
+            v-for="(segment, s) in segmentsOf(line.text)"
+            :key="s"
+          >
+            <button
+              v-if="segment.entry !== undefined"
+              type="button"
+              class="cursor-pointer"
+              :class="GLOSSED"
+              :aria-expanded="openGloss?.line === i && openGloss.entry === segment.entry"
+              data-testid="lyrics-glossed"
+              @click="toggleGloss(i, segment.entry)"
+            >
+              {{ segment.text }}
+            </button>
+            <span v-else>{{ segment.text }}</span>
+          </template>
+        </p>
+        <LyricsGlossEntry
+          v-if="openGloss?.line === i && glossary[openGloss.entry]"
+          :entry="glossary[openGloss.entry]!"
+          :class="GLOSS_CARD"
+          role="note"
+          data-gloss-card
+          data-testid="lyrics-gloss-card"
+        />
+      </li>
+    </ol>
+
+    <!-- Every translation, after the lyrics -->
+    <section
+      v-if="hasLyrics && glossary.length"
+      class="mt-6 border-t border-default pt-4 pb-4"
+      :aria-labelledby="glossaryTitleId"
+      data-testid="lyrics-glossary"
+    >
+      <h3
+        :id="glossaryTitleId"
+        class="mb-3 text-sm font-semibold uppercase tracking-widest text-primary"
+      >
+        Glossary
+      </h3>
+      <ul class="space-y-3">
+        <li
+          v-for="(entry, i) in glossary"
+          :key="i"
+        >
+          <LyricsGlossEntry :entry="entry" />
+        </li>
+      </ul>
+    </section>
 
     <!-- No lyrics at all (the hint to add some is for the owner only) -->
     <UEmpty
-      v-else
+      v-if="!hasLyrics"
       icon="i-lucide-mic-off"
       title="No lyrics"
       :description="shared ? undefined : 'Add lyrics from the track\'s edit page.'"

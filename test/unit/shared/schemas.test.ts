@@ -25,6 +25,7 @@ const validMetadata = {
   status: 'final' as const,
   lyrics: '',
   lyricsSynced: null,
+  lyricsGlossary: [],
 }
 
 describe('text with a NUL character (U+0000)', () => {
@@ -34,6 +35,7 @@ describe('text with a NUL character (U+0000)', () => {
     expect(trackUpdateSchema.safeParse({ title: nul }).success).toBe(false)
     expect(trackUpdateSchema.safeParse({ lyrics: nul }).success).toBe(false)
     expect(trackUpdateSchema.safeParse({ lyricsSynced: [{ time: 1, text: nul }] }).success).toBe(false)
+    expect(trackUpdateSchema.safeParse({ lyricsGlossary: [{ term: nul, language: '', translation: 'x', note: '' }] }).success).toBe(false)
     expect(playlistCreateSchema.safeParse({ title: nul }).success).toBe(false)
     expect(versionVoteSchema.safeParse({ voterId: crypto.randomUUID(), trackId: crypto.randomUUID(), comment: nul }).success).toBe(false)
     // Any other character is fine.
@@ -65,6 +67,22 @@ describe('trackMetadataSchema', () => {
   it('validates synced lines', () => {
     expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsSynced: [{ time: 1, text: 'ok' }] }).success).toBe(true)
     expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsSynced: [{ time: -1, text: 'no' }] }).success).toBe(false)
+  })
+
+  it('trims the glossary\'s entries, an empty language or note becoming null', () => {
+    const data = trackMetadataSchema.parse({
+      ...validMetadata,
+      lyricsGlossary: [{ term: ' *wulfaz ', language: '  ', translation: ' wolf ', note: '' }],
+    })
+    expect(data.lyricsGlossary).toEqual([{ term: '*wulfaz', language: null, translation: 'wolf', note: null }])
+  })
+
+  it('needs a word and its translation in every glossary entry, and at most 100 entries', () => {
+    const entry = { term: 'rex', language: 'Latin', translation: 'king', note: '' }
+    expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsGlossary: [{ ...entry, term: ' ' }] }).success).toBe(false)
+    expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsGlossary: [{ ...entry, translation: '' }] }).success).toBe(false)
+    expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsGlossary: Array(100).fill(entry) }).success).toBe(true)
+    expect(trackMetadataSchema.safeParse({ ...validMetadata, lyricsGlossary: Array(101).fill(entry) }).success).toBe(false)
   })
 })
 
