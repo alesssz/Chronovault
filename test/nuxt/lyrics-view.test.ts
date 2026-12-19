@@ -1,6 +1,6 @@
 /**
  * LyricsView in the Nuxt environment: active line, click to seek, section headers, plain lyrics,
- * the empty state (the hint to add lyrics for the owner only), and the auto-scroll following the
+ * the glossary (terms underlined, their card, the list after the lyrics), the empty state (the hint to add lyrics for the owner only), and the auto-scroll following the
  * right line when another track's lyrics replace the ones shown.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -67,6 +67,61 @@ describe('LyricsView', () => {
     expect(wrapper.text()).toContain('Chorus')
     expect(wrapper.text()).not.toContain('[Chorus]')
     expect(wrapper.text()).toContain('La la la')
+  })
+
+  describe('with a glossary', () => {
+    const glossary = [
+      { term: '*wulfaz', language: 'Proto-Germanic', translation: 'wolf', note: null },
+      { term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: 'Augustus' },
+    ]
+
+    it('underlines its terms and keeps the line exactly as written', async () => {
+      const wrapper = await mountSuspended(LyricsView, {
+        props: { synced: null, plain: 'The *wulfaz howls!\nLegiones redde, Vare', currentTime: 0, glossary },
+      })
+      expect(wrapper.findAll('[data-testid="lyrics-glossed"]').map(term => term.text())).toEqual(['*wulfaz', 'Legiones redde'])
+      // No space added around a term (as `text()` would hide, trimming).
+      const line = wrapper.findAll('p').find(p => p.text().startsWith('The'))!
+      expect(line.element.textContent).toBe('The *wulfaz howls!')
+    })
+
+    it('opens a term\'s translation under its line, and closes it on a second tap', async () => {
+      const wrapper = await mountSuspended(LyricsView, {
+        props: { synced: null, plain: 'The *wulfaz howls', currentTime: 0, glossary },
+      })
+      const term = wrapper.find('[data-testid="lyrics-glossed"]')
+      await term.trigger('click')
+      const card = wrapper.find('[data-testid="lyrics-gloss-card"]')
+      expect(card.text()).toContain('wolf')
+      expect(card.text()).toContain('Proto-Germanic')
+      expect(term.attributes('aria-expanded')).toBe('true')
+      await term.trigger('click')
+      expect(wrapper.find('[data-testid="lyrics-gloss-card"]').exists()).toBe(false)
+    })
+
+    it('on a synced line, a term opens its card without seeking; the rest of the line seeks', async () => {
+      const wrapper = await mountSuspended(LyricsView, {
+        props: { synced: [{ time: 3, text: 'Quintili Vare, legiones redde!' }], plain: null, currentTime: 0, glossary },
+      })
+      await wrapper.find('[data-testid="lyrics-glossed"]').trigger('click')
+      expect(wrapper.find('[data-testid="lyrics-gloss-card"]').text()).toContain('give back the legions')
+      expect(wrapper.emitted('seek')).toBeUndefined()
+      await wrapper.find('[data-testid="lyrics-synced"] button').trigger('click')
+      expect(wrapper.emitted('seek')).toEqual([[3]])
+    })
+
+    it('lists every entry after the lyrics, and nothing without lyrics', async () => {
+      const wrapper = await mountSuspended(LyricsView, {
+        props: { synced: null, plain: 'No term here', currentTime: 0, glossary },
+      })
+      const list = wrapper.find('[data-testid="lyrics-glossary"]')
+      expect(list.findAll('[data-testid="gloss-term"]').map(term => term.text())).toEqual(['*wulfaz', 'legiones redde'])
+      expect(list.text()).toContain('Augustus')
+
+      await wrapper.setProps({ plain: null })
+      expect(wrapper.find('[data-testid="lyrics-glossary"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('No lyrics')
+    })
   })
 
   it('shows an empty state when there are no lyrics', async () => {

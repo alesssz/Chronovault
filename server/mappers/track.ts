@@ -1,5 +1,5 @@
 import type { Database, Tables, TablesInsert, TablesUpdate } from '~~/shared/types/database.types'
-import type { LibraryTrack, SharedTrack, SharedTrackContent, SyncedLyricLine, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
+import type { GlossaryEntry, LibraryTrack, SharedTrack, SharedTrackContent, SyncedLyricLine, TrackDetail, TrackMetadata, TrackSummary } from '~~/shared/types/track'
 import type { PlaylistPurpose } from '~~/shared/types/playlist'
 import type { TrackCreate, TrackUpdate } from '~~/shared/schemas/track'
 import { trackCoverUrlOf } from './cover-urls'
@@ -113,6 +113,7 @@ export function toTrackDetail(row: TrackRow): TrackDetail {
     lyrics: row.lyrics,
     // jsonb columns are typed as generic JSON: their shape is guaranteed by the API schemas.
     lyricsSynced: (row.lyrics_synced as SyncedLyricLine[] | null) ?? null,
+    lyricsGlossary: row.lyrics_glossary as unknown as GlossaryEntry[],
     peaks: (row.peaks as number[] | null) ?? null,
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
@@ -130,7 +131,7 @@ export type SharedTrackRow = Database['public']['Functions']['get_shared_track']
  */
 export type SharedContentRow = Pick<SharedTrackRow,
   | 'id' | 'title' | 'composers' | 'album' | 'year' | 'genre' | 'description'
-  | 'lyrics' | 'lyrics_synced' | 'peaks' | 'duration_seconds' | 'status' | 'updated_at' | 'can_share'
+  | 'lyrics' | 'lyrics_synced' | 'lyrics_glossary' | 'peaks' | 'duration_seconds' | 'status' | 'updated_at' | 'can_share'
 >
 
 /**
@@ -152,6 +153,7 @@ export function toSharedTrackContent(row: SharedContentRow, coverUrl: string | n
     description: row.description ?? null,
     lyrics: row.lyrics ?? null,
     lyricsSynced: (row.lyrics_synced as SyncedLyricLine[] | null) ?? null,
+    lyricsGlossary: (row.lyrics_glossary as unknown as GlossaryEntry[] | null) ?? [],
     peaks: (row.peaks as number[] | null) ?? null,
     durationSeconds: row.duration_seconds ?? null,
     // Shown as "Work in progress" on the public pages.
@@ -190,6 +192,7 @@ export function toTrackInsert(userId: string, input: TrackCreate): TablesInsert<
     ...(input.status ? { status: input.status } : {}),
     lyrics: input.lyrics ?? null,
     lyrics_synced: input.lyricsSynced ?? null,
+    lyrics_glossary: input.lyricsGlossary ?? [],
     audio_path: input.audioPath,
     cover_path: input.coverPath ?? null,
     mime_type: input.mimeType,
@@ -220,6 +223,7 @@ export function toTrackUpdate(input: TrackUpdate): TablesUpdate<'tracks'> {
     status: 'status',
     lyrics: 'lyrics',
     lyricsSynced: 'lyrics_synced',
+    lyricsGlossary: 'lyrics_glossary',
     syncNeedsReview: 'sync_needs_review',
     coverPath: 'cover_path',
   }

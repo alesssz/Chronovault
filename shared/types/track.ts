@@ -45,6 +45,23 @@ export interface SyncedLyricLine {
 }
 
 /**
+ * A word or phrase of the lyrics in another language (Latin, Proto-Germanic,
+ * Ancient Greek…) and its translation. Kept apart from the lyrics, which stay
+ * as they are: the lyrics view finds each term in them by itself
+ * (shared/utils/glossary.ts).
+ */
+export interface GlossaryEntry {
+  /** The word or phrase as written in the lyrics, e.g. "legiones redde" or "*wulfaz". */
+  term: string
+  /** Its language, e.g. "Latin", or none. */
+  language: string | null
+  /** What it means. */
+  translation: string
+  /** More about it (a quotation's source, a word's history), or none. */
+  note: string | null
+}
+
+/**
  * A main genre as the API returns it: one of a fixed list (nobody adds one),
  * with its subgenres, the built-in ones and the user's own.
  */
@@ -131,6 +148,8 @@ export interface TrackDetail extends TrackSummary {
   lyrics: string | null
   /** The lyrics synced line by line (the sync editor's result), or none. */
   lyricsSynced: SyncedLyricLine[] | null
+  /** Translations of the lyrics' words in other languages; empty for none. */
+  lyricsGlossary: GlossaryEntry[]
   /** Waveform amplitudes 0..1 (see shared/utils/peaks.ts). */
   peaks: number[] | null
   /** The audio file's type, e.g. `audio/flac` (WAV uploads are stored as FLAC). */
@@ -184,6 +203,8 @@ export interface SharedTrackContent {
   lyrics: string | null
   /** The lyrics synced line by line, or none. */
   lyricsSynced: SyncedLyricLine[] | null
+  /** Translations of the lyrics' words in other languages; empty for none. */
+  lyricsGlossary: GlossaryEntry[]
   /** Waveform amplitudes 0..1, drawn before the audio loads. */
   peaks: number[] | null
   /** Length in seconds, or null when unknown. */

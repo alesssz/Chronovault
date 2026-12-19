@@ -2,7 +2,8 @@
 /**
  * Track editor (client-rendered), in three tabs:
  *   Details → metadata, description, Suno prompt, visibility
- *   Lyrics  → plain lyrics with [Section] headers
+ *   Lyrics  → plain lyrics with [Section] headers, and their glossary (the
+ *             translations of words in other languages)
  *   Sync    → tap-to-sync editor and detailed waveform (LyricsSyncEditor); after
  *             a Replace audio, a warning that the times may be off, until
  *             "Sync checked"
@@ -21,10 +22,11 @@
  * scrolled; from `md` the header keeps Save, as the one-column tablet layout
  * still has room for it there.
  */
-import type { FormSubmitEvent, TabsItem } from '@nuxt/ui'
+import type { FormError, FormSubmitEvent, TabsItem } from '@nuxt/ui'
 import type { TrackDetail } from '~~/shared/types/track'
 import { buildCoverPath } from '~~/shared/utils/storage-paths'
-import { trackMetadataSchema, type TrackMetadata, type TrackMetadataInput } from '~~/shared/schemas/track'
+import { trackMetadataSchema, type GlossaryEntryFields, type TrackMetadata, type TrackMetadataInput } from '~~/shared/schemas/track'
+import { shownLyricLines } from '~~/shared/utils/glossary'
 import { tracksApi } from '~/services/api'
 
 // No tab bar on phones: the bottom is the Save bar's, and the lyrics editor's Stamp line's.
@@ -55,8 +57,9 @@ usePageTitle(() => `${track.value?.title ?? 'Track'} · Edit`)
 // Optional texts are strings in the form ('' = empty): the schema turns them into null.
 /** Optional text fields of the form. */
 type TextField = 'composers' | 'album' | 'description' | 'sunoPrompt' | 'lyrics'
-/** The form's own shape: the schema input, with optional texts as plain strings. */
-type FormState = Omit<TrackMetadataInput, TextField> & Record<TextField, string>
+/** The form's own shape: the schema input, with optional texts as plain strings (the glossary's too). */
+type FormState = Omit<TrackMetadataInput, TextField | 'lyricsGlossary'> & Record<TextField, string>
+  & { lyricsGlossary: GlossaryEntryFields[] }
 
 /** Server data → form state (null texts become ''). */
 function toFormState(t: TrackDetail): FormState {
@@ -74,6 +77,7 @@ function toFormState(t: TrackDetail): FormState {
     status: t.status,
     lyrics: t.lyrics ?? '',
     lyricsSynced: t.lyricsSynced,
+    lyricsGlossary: t.lyricsGlossary.map(entry => ({ ...entry, language: entry.language ?? '', note: entry.note ?? '' })),
   }
 }
 
@@ -162,16 +166,16 @@ async function saveBeforeLeaving(): Promise<boolean> {
   // The values as UForm submits them; an invalid form shows its errors and gives none.
   const values = await trackForm.value?.validate({ nested: true, transform: true }).catch(() => undefined)
   if (!values) {
-    onFormError()
+    onFormError(trackForm.value?.getErrors() ?? [])
     return false
   }
   return save(values as TrackMetadata)
 }
 
 /** Validation failed (UForm): show where. */
-function onFormError() {
-  // Errors may sit in a hidden tab: go back to the details.
-  tab.value = 'details'
+function onFormError(errors: FormError[]) {
+  // Errors may sit in a hidden tab: the glossary's are in Lyrics, every other one in the details.
+  tab.value = errors.some(error => error.name?.startsWith('lyricsGlossary')) ? 'lyrics' : 'details'
   toast.add({ title: 'Check the highlighted fields', color: 'error' })
 }
 
@@ -294,7 +298,7 @@ const isCurrent = computed(() => player.current?.id === id)
         :state="state"
         class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
         @submit="onSubmit"
-        @error="onFormError"
+        @error="onFormError($event.errors)"
       >
         <UTabs
           v-model="tab"
@@ -476,6 +480,11 @@ const isCurrent = computed(() => player.current?.id === id)
                   data-testid="field-lyrics"
                 />
               </UFormField>
+              <LyricsGlossaryEditor
+                v-model="state.lyricsGlossary"
+                :lines="shownLyricLines(state.lyricsSynced, state.lyrics || null)"
+                class="mt-8"
+              />
             </div>
           </template>
 

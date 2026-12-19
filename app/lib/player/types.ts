@@ -41,5 +41,5 @@ export type QueueItem = Pick<TrackSummary, 'id' | 'title' | 'composers' | 'album
  * the most specific): visitors cannot look a `genreId` or `subgenreId` up in
  * the owner's genre list.
  */
-export type PlayerTrack = QueueItem & Pick<TrackDetail, 'lyrics' | 'lyricsSynced' | 'peaks' | 'description'>
+export type PlayerTrack = QueueItem & Pick<TrackDetail, 'lyrics' | 'lyricsSynced' | 'lyricsGlossary' | 'peaks' | 'description'>
   & { genre?: string | null }

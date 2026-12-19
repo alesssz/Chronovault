@@ -18,7 +18,7 @@ function track(hasSyncedLyrics: boolean): TrackDetail {
     id: 't1', title: 'Montgisard', composers: null, album: null, year: null, genreId: null, subgenreId: null,
     mastered: false, visibility: 'private', status: 'draft', durationSeconds: 180, hasLyrics: hasSyncedLyrics,
     hasSyncedLyrics, syncNeedsReview: false, coverUrl: null, createdAt: '', updatedAt: '', description: null,
-    sunoPrompt: null, lyrics: null, lyricsSynced: hasSyncedLyrics ? [{ time: 1, text: 'Crowned at thirteen' }] : null,
+    sunoPrompt: null, lyrics: null, lyricsSynced: hasSyncedLyrics ? [{ time: 1, text: 'Crowned at thirteen' }] : null, lyricsGlossary: [],
     peaks: null, mimeType: 'audio/flac', sizeBytes: 1, audioPath: 'u/t1.flac', coverPath: null,
   }
 }

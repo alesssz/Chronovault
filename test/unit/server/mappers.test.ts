@@ -28,6 +28,7 @@ const row: TrackRow = {
   status: 'draft',
   lyrics: 'lyrics',
   lyrics_synced: [{ time: 1, text: 'lyrics' }],
+  lyrics_glossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }],
   has_lyrics: true,
   has_synced_lyrics: true,
   audio_path: `${USER}/${TRACK}.mp3`,
@@ -53,6 +54,7 @@ describe('toTrackDetail', () => {
       hasLyrics: true,
       hasSyncedLyrics: true,
       lyricsSynced: [{ time: 1, text: 'lyrics' }],
+      lyricsGlossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }],
       peaks: [0.1, 1],
       coverUrl: `/api/covers/tracks/${TRACK}?v=${Date.parse(row.updated_at).toString(36)}`,
       audioPath: `${USER}/${TRACK}.mp3`,
@@ -82,14 +84,14 @@ describe('toSharedTrack', () => {
     // A shared track built from a get_shared_track() row (which still carries the audio path).
     const shared = toSharedTrack({
       id: TRACK, title: 'Night', composers: 'A, B', album: null, year: 2026, genre: 'Ambient',
-      description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }],
+      description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }], lyrics_glossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }],
       duration_seconds: 180.5, peaks: [0.1, 1], cover_path: `${USER}/${TRACK}.webp`,
       audio_path: `${USER}/${TRACK}.mp3`, visibility: 'public', status: 'draft', updated_at: '2026-10-18T11:00:00Z', can_share: true,
     }, 'https://signed/cover')
 
     expect(Object.keys(shared).sort()).toEqual([
       'album', 'canShare', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
-      'lyrics', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'visibility', 'year',
+      'lyrics', 'lyricsGlossary', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'visibility', 'year',
     ])
     expect(shared).toMatchObject({ genre: 'Ambient', visibility: 'public', coverUrl: 'https://signed/cover' })
     // The path, which holds the owner's id, stays on the server.
@@ -102,14 +104,14 @@ describe('toSharedPlaylistTrack', () => {
     // A playlist track built from a get_shared_playlist_tracks() row, covers signed by a fake.
     const shared = toSharedPlaylistTrack({
       id: TRACK, title: 'Night', composers: 'A, B', album: null, year: 2026, genre: 'Ambient',
-      description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }],
+      description: 'desc', lyrics: 'lyrics', lyrics_synced: [{ time: 1, text: 'lyrics' }], lyrics_glossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }],
       duration_seconds: 180.5, peaks: [0.1, 1], cover_path: `${USER}/${TRACK}.webp`,
       position: 3, status: 'draft', updated_at: '2026-10-18T11:00:00Z', can_share: true,
     }, path => (path ? `https://signed/${path}` : null))
 
     expect(Object.keys(shared).sort()).toEqual([
       'album', 'canShare', 'composers', 'coverUrl', 'description', 'durationSeconds', 'genre', 'id',
-      'lyrics', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'year',
+      'lyrics', 'lyricsGlossary', 'lyricsSynced', 'peaks', 'status', 'title', 'updatedAt', 'year',
     ])
     expect(shared).toMatchObject({ status: 'draft', coverUrl: `https://signed/${USER}/${TRACK}.webp` })
   })
@@ -148,6 +150,7 @@ describe('toTrackInsert', () => {
       composers: null,
       cover_path: null,
       peaks: null,
+      lyrics_glossary: [],
     })
     // No status: the database default makes a new upload a draft.
     expect(insert).not.toHaveProperty('status')
@@ -169,6 +172,10 @@ describe('toTrackUpdate', () => {
       subgenre_id: null,
       cover_path: null,
     })
+  })
+
+  it('maps the glossary to its column', () => {
+    expect(toTrackUpdate({ lyricsGlossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }] })).toEqual({ lyrics_glossary: [{ term: 'legiones redde', language: 'Latin', translation: 'give back the legions', note: null }] })
   })
 
   it('maps the draft/final status', () => {

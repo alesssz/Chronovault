@@ -217,7 +217,7 @@ export function createPlayQueue() {
 /** The TrackSummary part of a TrackDetail (to refresh a queue item after an edit). */
 function pickSummary(detail: TrackDetail): TrackSummary {
   const {
-    description: _d, sunoPrompt: _s, lyrics: _l, lyricsSynced: _ls, peaks: _p,
+    description: _d, sunoPrompt: _s, lyrics: _l, lyricsSynced: _ls, lyricsGlossary: _lg, peaks: _p,
     mimeType: _m, sizeBytes: _sb, audioPath: _a, coverPath: _c, ...summary
   } = detail
   return summary

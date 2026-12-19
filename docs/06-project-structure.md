@@ -19,7 +19,8 @@ Chronovault/
 │   │   ├── player/                   # PlayerBar, PlayerExpanded (the full-screen dialog) around PlayerView (the view itself, a shared
 │   │   │                             #   track's page too), PlayerQueue + PlayerQueueList (Up next),
 │   │   │                             #   PlayerWaveform, PlayerControls, PlayerVolume, PlayerCastButton
-│   │   ├── lyrics/                   # LyricsView, LyricsSyncEditor (tap to sync: the screen around lib/lyrics-sync.ts),
+│   │   ├── lyrics/                   # LyricsView (+ LyricsGlossEntry, a translation), LyricsGlossaryEditor (the editor's glossary),
+│   │   │                             #   LyricsSyncEditor (tap to sync: the screen around lib/lyrics-sync.ts),
 │   │   │                             #   LyricsSyncTimeline (markers), LyricsLrcDialog (LRC import / export),
 │   │   │                             #   LyricsSyncClock (the editor's playback time, rendered alone)
 │   │   ├── playlist/                 # PlaylistCover (custom or mosaic), PlaylistCreateDialog,
@@ -147,7 +148,7 @@ Chronovault/
 │   ├── brand.ts                      # Name, tagline, colours, fallback cover, the mark's geometry (5.6)
 │   ├── schemas/                      # track.ts · playlist.ts · analytics.ts · feedback.ts · friend.ts · profile.ts (Zod)
 │   ├── types/                        # track.ts · playlist.ts · friend.ts (accounts, friends, invitations) · storage.ts · analytics.ts · database.types.ts (generated)
-│   └── utils/                        # lyrics (LRC) · peaks · storage-paths · share-paths (/t/, /p/) · audio-files · time · text · numbers · arrays
+│   └── utils/                        # lyrics (LRC) · glossary (its terms found in the lyrics) · peaks · storage-paths · share-paths (/t/, /p/) · audio-files · time · text · numbers · arrays
 │                                     #   · metadata-import (columns, cells, matching by title: 7.18)
 ├── supabase/
 │   ├── config.toml                   # Local stack (ports, auth settings, S3 protocol)
@@ -155,11 +156,11 @@ Chronovault/
 │   ├── seed.sql                      # Local demo user
 │   ├── templates/recovery.html       # The reset email (also pasted into the Supabase project, 13.4)
 │   ├── templates/confirmation.html   # A new account's confirmation email, back to its invitation (also in the Supabase project, 13.4)
-│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · friends.test.sql (invitations, approval) · sign_up_hook.test.sql (who may make an account) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres)
+│   └── tests/database/               # pgTAP: rls.test.sql · listener_role.test.sql (owners and listeners) · friends.test.sql (invitations, approval) · sign_up_hook.test.sql (who may make an account) · playlists.test.sql · plays_votes.test.sql · function_privileges.test.sql · feedback_seen.test.sql · write_caps.test.sql · storage_paths.test.sql · playlist_track_rules.test.sql · track_genres.test.sql (genres and subgenres) · lyrics_glossary.test.sql
 ├── test/
 │   ├── unit/                         # Vitest in Node: app/, server/, shared/, scripts/, config/ (nuxt.config.ts, brand checks, pnpm and Node versions of the Dockerfile)
 │   ├── nuxt/                         # Vitest in a Nuxt environment: components and composables
-│   └── e2e/                          # Playwright: auth, listener, password-reset, library, sharing, playlists, queue, persistent-queue, cover-cache, cover-crop, download, lrc-transfer, storage, stats, versions, feedback, feedback-badge, share-player, library-virtual-scroll, track-change, track-registration, upload-leave, text-input, unsaved-changes, playlist-writes, lyrics-scroll, sync-tab, keyboard, streaming, keepalive, security-headers, theme-contrast, lyrics-readability, desktop-layout, loading, responsive (phone + tablet)
+│   └── e2e/                          # Playwright: auth, listener, password-reset, library, sharing, playlists, queue, persistent-queue, cover-cache, cover-crop, download, lrc-transfer, storage, stats, versions, feedback, feedback-badge, share-player, library-virtual-scroll, track-change, track-registration, upload-leave, text-input, unsaved-changes, playlist-writes, lyrics-scroll, sync-tab, keyboard, streaming, keepalive, security-headers, theme-contrast, lyrics-readability, lyrics-glossary, desktop-layout, loading, responsive (phone + tablet)
 │                                     #   · fixtures.ts (the specs' test/expect: a test fails on any CSP violation; the contexts it opens close with it)
 │                                     #   · helpers.ts (tracks, playlists and friends through the API, accounts, generated WAVs)
 │                                     #   · test-accounts.ts (deletes the test accounts before and after a run)

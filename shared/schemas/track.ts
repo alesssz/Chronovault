@@ -48,6 +48,20 @@ export const syncedLyricLineSchema = z.object({
   section: z.boolean().optional(),
 })
 
+/** Most entries a track's glossary holds (the database checks the same). */
+export const MAX_GLOSSARY_ENTRIES = 100
+
+/** One glossary entry: a word or phrase of the lyrics and its translation. */
+export const glossaryEntrySchema = z.object({
+  term: safeText().trim().min(1, 'Word or phrase is required').max(200, 'At most 200 characters'),
+  language: optionalText(60),
+  translation: safeText().trim().min(1, 'Translation is required').max(500, 'At most 500 characters'),
+  note: optionalText(1000),
+})
+
+/** A glossary entry as the edit form holds it: every field a string, empty for none (the schema makes those null). */
+export type GlossaryEntryFields = Record<keyof z.input<typeof glossaryEntrySchema>, string>
+
 /** Every editable field of a track (edit page form). */
 export const trackMetadataSchema = z.object({
   title: safeText().trim().min(1, 'Title is required').max(200, 'At most 200 characters'),
@@ -65,6 +79,7 @@ export const trackMetadataSchema = z.object({
   status: z.enum(TRACK_STATUSES),
   lyrics: optionalText(20_000),
   lyricsSynced: z.array(syncedLyricLineSchema).max(2000).nullable(),
+  lyricsGlossary: z.array(glossaryEntrySchema).max(MAX_GLOSSARY_ENTRIES, `At most ${MAX_GLOSSARY_ENTRIES} words`),
 })
 
 /** What the edit form holds before validation (texts may be empty strings). */
