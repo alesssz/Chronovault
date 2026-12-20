@@ -72,16 +72,16 @@ export function toLibraryTrack(row: LibraryTrackRow): LibraryTrack {
   }
 }
 
-/** Columns read for the metadata export and import: the editable fields, no synced lines, peaks or files. */
+/** Columns read for the metadata and glossary exports and imports: the editable fields, no synced lines, peaks or files. */
 export const TRACK_METADATA_COLUMNS = [
   'id', 'title', 'composers', 'album', 'year', 'genre_id', 'subgenre_id', 'mastered', 'status', 'visibility',
-  'description', 'suno_prompt', 'lyrics', 'has_synced_lyrics',
+  'description', 'suno_prompt', 'lyrics', 'has_synced_lyrics', 'lyrics_glossary',
 ].join(',')
 
 /** The columns TRACK_METADATA_COLUMNS reads. */
 export type TrackMetadataRow = Pick<TrackRow,
   | 'id' | 'title' | 'composers' | 'album' | 'year' | 'genre_id' | 'subgenre_id' | 'mastered' | 'status' | 'visibility'
-  | 'description' | 'suno_prompt' | 'lyrics' | 'has_synced_lyrics'
+  | 'description' | 'suno_prompt' | 'lyrics' | 'has_synced_lyrics' | 'lyrics_glossary'
 >
 
 /** Metadata row → the export's view. */
@@ -101,6 +101,7 @@ export function toTrackMetadata(row: TrackMetadataRow): TrackMetadata {
     sunoPrompt: row.suno_prompt,
     lyrics: row.lyrics,
     hasSyncedLyrics: row.has_synced_lyrics ?? false,
+    lyricsGlossary: row.lyrics_glossary as unknown as GlossaryEntry[],
   }
 }
 

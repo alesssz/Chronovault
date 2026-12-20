@@ -21,8 +21,10 @@ test.describe('metadata import', () => {
 
     await page.goto('/')
     await page.getByRole('button', { name: 'Account' }).click()
-    await page.getByRole('link', { name: 'Export & import metadata' }).click()
+    await page.getByRole('link', { name: 'Export & import' }).click()
     await expect(page).toHaveURL(/\/tracks\/import$/)
+    // The metadata's tab first.
+    await expect(page.getByRole('tab', { name: 'Metadata' })).toHaveAttribute('aria-selected', 'true')
 
     // --- The CSV template: the library's titles, the list's values ---
     const download = page.waitForEvent('download')
@@ -42,7 +44,7 @@ test.describe('metadata import', () => {
       'Nowhere;Someone;;;;;;;;;',
       'Night drive 2;;;soon;;;;;;;',
     ].join('\r\n')
-    await page.locator('input[type="file"]').setInputFiles({ name: 'filled.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await page.getByTestId('import-dropzone').setInputFiles({ name: 'filled.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
 
     // The preview: nothing saved yet.
     const preview = page.getByTestId('import-preview')
@@ -98,7 +100,7 @@ test.describe('metadata import', () => {
       lyrics: '[Verse]\nTra l\'ombra e la luce\nil mio pennello',
       mastered: true,
     }))
-    await page.locator('input[type="file"]').setInputFiles({ name: 'chronovault-metadata.json', mimeType: 'application/json', buffer: Buffer.from(json) })
+    await page.getByTestId('import-dropzone').setInputFiles({ name: 'chronovault-metadata.json', mimeType: 'application/json', buffer: Buffer.from(json) })
     await expect(page.getByTestId('import-summary')).toContainText('0 tracks to update')
     await expect(page.getByTestId('import-summary')).toContainText('2 unchanged')
     await expect(page.getByTestId('import-apply')).toBeDisabled()

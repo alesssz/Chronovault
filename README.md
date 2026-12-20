@@ -33,7 +33,7 @@ Chronovault keeps the tracks of the music project of the same name and shares th
 - **Player** that keeps playing across pages: interactive waveform, editable queue saved on the device, shuffle and repeat, lock-screen and media-key controls, Cast and AirPlay.
 - **Synced lyrics**: tap-to-sync editor with a zoomable waveform and draggable markers, LRC import and export, lyrics that follow playback, and a glossary that translates their words in other languages at a tap.
 - **Sharing** of tracks and playlists through server-rendered public pages with link previews; listeners vote on draft versions and leave comments, with no account.
-- **Downloads with tags written in** (FLAC, MP3, WAV), **bulk metadata** export and import (Excel, CSV, JSON), listening **statistics**, storage clean-up.
+- **Downloads with tags written in** (FLAC, MP3, WAV), **bulk metadata** and glossary export and import (Excel, CSV, JSON), listening **statistics**, storage clean-up.
 
 All of it, area by area: [1. Features](docs/01-features.md).
 

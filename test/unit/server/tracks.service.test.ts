@@ -117,9 +117,10 @@ describe('listTracks', () => {
 })
 
 describe('listTrackMetadata', () => {
-  it('gives every metadata field of every track, long texts included', async () => {
+  it('gives every metadata field of every track, long texts and glossary included', async () => {
+    const glossary = [{ term: 'One', language: 'English', translation: 'uno', note: null }]
     vi.mocked(tracksRepo.listTrackMetadataRows).mockResolvedValue([
-      makeRow({ status: 'draft', composers: 'Ada', genre_id: 'g1', subgenre_id: 's1', description: 'About', suno_prompt: 'rock', lyrics: 'One', has_synced_lyrics: true }),
+      makeRow({ status: 'draft', composers: 'Ada', genre_id: 'g1', subgenre_id: 's1', description: 'About', suno_prompt: 'rock', lyrics: 'One', has_synced_lyrics: true, lyrics_glossary: glossary }),
     ])
 
     expect(await listTrackMetadata(db, USER)).toEqual([{
@@ -137,6 +138,7 @@ describe('listTrackMetadata', () => {
       sunoPrompt: 'rock',
       lyrics: 'One',
       hasSyncedLyrics: true,
+      lyricsGlossary: glossary,
     }])
     expect(tracksRepo.listTrackMetadataRows).toHaveBeenCalledWith(db, USER)
   })

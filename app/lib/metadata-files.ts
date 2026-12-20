@@ -19,6 +19,9 @@
  *   that write decimals with a comma, saves) or a tab. The download is UTF-8
  *   with a byte-order mark, so Excel reads its accents right.
  * - JSON (.json): a list of objects, or `{ "tracks": [...] }`.
+ *
+ * The glossary's files (app/lib/glossary-files.ts) are read by the same
+ * functions, given their own columns (a FileKind).
  */
 import type { Genre, TrackMetadata } from '~~/shared/types/track'
 import { IMPORT_COLUMNS, IMPORT_COLUMN_HELP, columnOf, yesNo, type ImportCell, type ImportColumn, type ImportRow } from '~~/shared/utils/metadata-import'
@@ -31,6 +34,16 @@ export interface MetadataFile {
 
 /** The formats, by what the page offers. */
 export type MetadataFormat = 'xlsx' | 'csv' | 'json'
+
+/** What a file holds, for the readers: the headers it knows, and the JSON's name for its list and for one item. */
+export interface FileKind {
+  known: (header: string) => boolean
+  listKey: string
+  item: string
+}
+
+/** The metadata file: one row per track. */
+export const METADATA_FILE: FileKind = { known: header => columnOf(header) !== null, listKey: 'tracks', item: 'track' }
 
 /** The file extensions the import takes (the file picker's `accept`). */
 export const METADATA_FILE_ACCEPT = '.xlsx,.csv,.tsv,.txt,.json'
@@ -58,11 +71,11 @@ function headerNames(cells: ImportCell[]): string[] {
  * does: the import then says there is no title column); the rows are the
  * ones under it, numbered as the sheet numbers them.
  */
-function fromGrid(grid: ImportCell[][]): MetadataFile {
+function fromGrid(grid: ImportCell[][], kind: FileKind): MetadataFile {
   let headerIndex = 0
   let best = 0
   grid.slice(0, HEADER_SEARCH_ROWS).forEach((cells, index) => {
-    const known = headerNames(cells).filter(name => columnOf(name) !== null).length
+    const known = headerNames(cells).filter(kind.known).length
     if (known > best) {
       best = known
       headerIndex = index
@@ -140,6 +153,12 @@ function csvCell(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
+/** A CSV download: a header line, then one line per row (long texts on several lines in a quoted cell); UTF-8 with a byte-order mark. */
+export function csvBlob<Column extends string>(columns: readonly Column[], rows: Record<Column, string>[]): Blob {
+  const lines = [columns.join(','), ...rows.map(row => columns.map(column => csvCell(row[column])).join(','))]
+  return new Blob([`\uFEFF${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' })
+}
+
 // --- Reading ----------------------------------------------------------------------------
 
 /** A JSON value as a cell (objects and lists are not cells: as text, so the row's check names them). */
@@ -148,8 +167,8 @@ function jsonCell(value: unknown): ImportCell {
   return JSON.stringify(value)
 }
 
-/** A JSON file's rows: a list of objects, or an object whose `tracks` is one. Throws a message for anything else. */
-export function parseJson(text: string): MetadataFile {
+/** A JSON file's rows: a list of objects, or an object whose `tracks` (`glossary`…) is one. Throws a message for anything else. */
+export function parseJson(text: string, kind: FileKind = METADATA_FILE): MetadataFile {
   let data: unknown
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''))
@@ -157,9 +176,9 @@ export function parseJson(text: string): MetadataFile {
   catch {
     throw new Error('This is not valid JSON.')
   }
-  const list = Array.isArray(data) ? data : (data as { tracks?: unknown } | null)?.tracks
+  const list = Array.isArray(data) ? data : (data as Record<string, unknown> | null)?.[kind.listKey]
   if (!Array.isArray(list) || list.some(item => typeof item !== 'object' || item === null || Array.isArray(item))) {
-    throw new Error('The JSON must be a list of objects, one per track (or { "tracks": [ … ] }).')
+    throw new Error(`The JSON must be a list of objects, one per ${kind.item} (or { "${kind.listKey}": [ … ] }).`)
   }
   const objects = list as Record<string, unknown>[]
   // Every key met, in the order met.
@@ -174,10 +193,10 @@ export function parseJson(text: string): MetadataFile {
 }
 
 /** Reads a filled-in file, by its extension. Throws a message the page shows. */
-export async function readMetadataFile(file: File): Promise<MetadataFile> {
+export async function readMetadataFile(file: File, kind: FileKind = METADATA_FILE): Promise<MetadataFile> {
   const format = formatOf(file.name)
-  if (format === 'json') return parseJson(await file.text())
-  if (format === 'csv') return fromGrid(parseCsv(await file.text()))
+  if (format === 'json') return parseJson(await file.text(), kind)
+  if (format === 'csv') return fromGrid(parseCsv(await file.text()), kind)
   if (format === 'xlsx') {
     // Loaded only here: the import page is the only one that reads Excel.
     const { readSheet } = await import('read-excel-file/universal')
@@ -188,7 +207,7 @@ export async function readMetadataFile(file: File): Promise<MetadataFile> {
     catch {
       throw new Error('This Excel file could not be read. Save it again as .xlsx, or as CSV.')
     }
-    return fromGrid(grid)
+    return fromGrid(grid, kind)
   }
   throw new Error('Use an Excel (.xlsx), CSV or JSON file.')
 }
@@ -242,10 +261,9 @@ export function templateRows(library: TrackMetadata[], genreName: NameOf, subgen
     }))
 }
 
-/** The CSV download: a header line, then one line per track (lyrics on several lines in a quoted cell); UTF-8 with a byte-order mark. */
+/** The CSV download: one line per track. */
 export function templateCsv(rows: TemplateRow[]): Blob {
-  const lines = [IMPORT_COLUMNS.join(','), ...rows.map(row => IMPORT_COLUMNS.map(column => csvCell(row[column])).join(','))]
-  return new Blob([`\uFEFF${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8' })
+  return csvBlob(IMPORT_COLUMNS, rows)
 }
 
 /** The JSON download: a list of objects; the year a number, mastered a boolean, an empty value null. */
@@ -260,8 +278,8 @@ export function templateJson(rows: TemplateRow[]): Blob {
   return new Blob([`${JSON.stringify(objects, null, 2)}\n`], { type: 'application/json' })
 }
 
-/** The brand's colours (app/assets/css/main.css), for the Excel download. */
-const COLOURS = {
+/** The brand's colours (app/assets/css/main.css), for the Excel downloads. */
+export const COLOURS = {
   night900: '#0b1024',
   night800: '#182041',
   night700: '#323b5c',

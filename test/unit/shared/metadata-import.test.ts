@@ -25,6 +25,7 @@ function track(id: string, title: string, extra: Partial<TrackMetadata> = {}): T
     sunoPrompt: null,
     lyrics: null,
     hasSyncedLyrics: false,
+    lyricsGlossary: [],
     ...extra,
   }
 }

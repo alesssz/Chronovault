@@ -236,7 +236,7 @@ useLeaveGuard(() => pending.value > 0, {
       <ULink
         to="/tracks/import"
         class="text-primary underline-offset-2 hover:underline"
-      >Export & import metadata</ULink>.
+      >Export & import</ULink>.
     </p>
   </UContainer>
 </template>

@@ -133,7 +133,7 @@ Logic that more than one page, component or service needs lives in one place. Ch
 | `useAsyncTask` | composable | Every button that calls the API: a `running` flag for the spinner, failures as an error toast |
 | `usePlaylistList(purpose)` | composable | The cached list of playlists or of groups of versions, kept in sync by the pages that change them (`remember`, `forget`); a curated playlist's change is also published (`usePlaylistMembership`) for the library's playlist filter |
 | `<PlaylistEditor>`, `<PlaylistGrid>` | components | Owner page and card grid of both purposes: Playlists and Versions |
-| `mapSettled` | `app/lib/concurrency.ts` | Requests sent per track, five at a time: the library's bulk Mark final and Delete, the metadata import |
+| `mapSettled` | `app/lib/concurrency.ts` | Requests sent per track, five at a time: the library's bulk Mark final and Delete, the metadata and glossary imports |
 | `readLibrary` | `app/lib/library-request.ts` | The library list (`GET /api/tracks`): the library page and the saved-queue restore share the read made while the app opens (until the first page is shown), later only a read in progress |
 | `useEditForm` | composable | Track editor, playlist details: form state, "unsaved changes" and the question before leaving them (`useLeaveGuard`, with Save and leave) |
 | `useLeaveGuard(active, question, save?)` | composable | The question before leaving a page while `active` holds work leaving would lose: for another page of the app, the app's LeaveDialog (Stay, Leave, and Save and leave given `save`); for a reload or a closed tab, the browser's own. The edit forms, the upload page, Replace audio |
