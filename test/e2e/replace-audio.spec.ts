@@ -3,7 +3,7 @@
  * before mastering gets a new file from its editor's File section. Its
  * metadata and lyrics stay, the duration is the new file's, the old file is
  * deleted (no orphan left in the Storage report), and the synced lyrics are
- * flagged for checking: the Sync tab's badge and warning, the library's icon
+ * flagged for checking: the Sync tab's warning icon and the warning inside it, the library's icon
  * in the warning colour, until "Sync checked".
  */
 import { expect, test } from './fixtures'
@@ -42,9 +42,15 @@ test.describe('Replace audio', () => {
     await expect(file).toContainText('0:05')
     await expect(page.getByTestId('field-title')).toHaveValue('Montgisard')
 
-    // The sync is flagged: a badge on the tab, the warning inside it.
-    const syncTab = page.getByRole('tab', { name: /Sync/ })
-    await expect(syncTab).toContainText('Check')
+    // The sync is flagged: a warning icon on the tab (its words for screen readers), the warning inside it.
+    const syncTab = page.getByRole('tab', { name: 'Sync to check' })
+    await expect(syncTab.locator('[data-slot="leadingIcon"]')).toHaveClass(/text-warning/)
+    await expect(syncTab.locator('[data-slot="trailingBadge"]')).toHaveClass(/sr-only/)
+    // The three tabs across the form, an equal share each.
+    const widths = await Promise.all(['Details', 'Lyrics', 'Sync to check'].map(async name => (await page.getByRole('tab', { name }).boundingBox())!.width))
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1)
+    const form = (await page.locator('#track-form').boundingBox())!
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBeGreaterThan(form.width - 24)
     await syncTab.click()
     const alert = page.getByTestId('sync-check-alert')
     await expect(alert).toContainText('Audio file replaced')
@@ -54,12 +60,12 @@ test.describe('Replace audio', () => {
     const row = page.getByTestId('track-row').filter({ hasText: 'Montgisard' })
     await expect(row.getByTestId('track-lyrics-icon')).toHaveClass(/text-warning/)
 
-    // "Sync checked" clears it: no warning, no badge, the usual icon.
+    // "Sync checked" clears it: no warning, the usual icons.
     await page.goto(`/tracks/${id}/edit`)
     await page.getByRole('tab', { name: /Sync/ }).click()
     await page.getByTestId('sync-check-alert').getByRole('button', { name: 'Sync checked' }).click()
     await expect(page.getByTestId('sync-check-alert')).toBeHidden()
-    await expect(page.getByRole('tab', { name: /Sync/ })).not.toContainText('Check')
+    await expect(page.getByRole('tab', { name: 'Sync', exact: true })).toBeVisible()
     await page.goto('/')
     await expect(page.getByTestId('track-row').filter({ hasText: 'Montgisard' }).getByTestId('track-lyrics-icon')).toHaveClass(/text-primary/)
 
