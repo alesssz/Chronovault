@@ -111,9 +111,11 @@ const tab = ref('details')
 const syncToCheck = computed(() => !!track.value?.syncNeedsReview && track.value.hasSyncedLyrics)
 
 /**
- * The three tabs; `slot` names the template block that renders each one. The
- * Sync tab carries a "Check" badge while its sync is to be checked: the
- * warning inside it is out of sight from the other tabs.
+ * The three tabs; `slot` names the template block that renders each one. While
+ * its sync is to be checked, the Sync tab's icon becomes a warning: the warning
+ * inside it is out of sight from the other tabs. A badge would not do on a pill:
+ * on the active one it fades into the gold, and on a phone it cuts "Sync" short.
+ * Its words stay for screen readers alone.
  */
 const tabs = computed<TabsItem[]>(() => [
   { label: 'Details', value: 'details', slot: 'details', icon: 'i-lucide-list' },
@@ -122,8 +124,13 @@ const tabs = computed<TabsItem[]>(() => [
     label: 'Sync',
     value: 'sync',
     slot: 'sync',
-    icon: 'i-lucide-timer',
-    ...(syncToCheck.value ? { badge: { label: 'Check', color: 'warning' as const, variant: 'subtle' as const } } : {}),
+    ...(syncToCheck.value
+      ? {
+          icon: 'i-lucide-triangle-alert',
+          badge: 'to check',
+          ui: { leadingIcon: 'text-warning group-data-[state=active]:text-inverted', trailingBadge: 'sr-only' },
+        }
+      : { icon: 'i-lucide-timer' }),
   },
 ])
 
@@ -304,8 +311,10 @@ const isCurrent = computed(() => player.current?.id === id)
           v-model="tab"
           :items="tabs"
           :unmount-on-hide="false"
-          variant="link"
+          variant="pill"
+          size="sm"
           class="w-full"
+          :ui="{ trigger: 'basis-0' }"
         >
           <!--
             Details tab. A grid of six columns from `sm`, so each row is full: title and composers

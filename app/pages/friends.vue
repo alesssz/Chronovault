@@ -234,15 +234,15 @@ async function confirm(): Promise<void> {
     />
 
     <template v-else>
-      <!-- Phones: the whole row, an equal share each (`basis-0`), as the share pages' buttons; from `sm` as wide as their names -->
+      <!-- Across the content, an equal share each: as wide as the list, not ending after the last name -->
       <UTabs
         v-model="tab"
         :items="tabs"
         :content="false"
         variant="pill"
         size="sm"
-        class="mb-4 sm:w-fit"
-        :ui="{ trigger: 'basis-0 sm:basis-auto' }"
+        class="mb-4 w-full"
+        :ui="{ trigger: 'basis-0' }"
         aria-label="Friends page view"
       />
 

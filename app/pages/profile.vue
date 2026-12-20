@@ -79,7 +79,7 @@ const fill = { root: 'flex flex-col', body: 'flex flex-1 flex-col' }
       <h1 class="sr-only">
         Profile
       </h1>
-      <!-- Back to where the account starts, and the owner's two views -->
+      <!-- Back to where the account starts, and the owner's two views across the rest of the row, half each -->
       <div class="mb-4 flex items-center justify-between gap-3">
         <IconButton
           icon="i-lucide-arrow-left"
@@ -95,6 +95,8 @@ const fill = { root: 'flex flex-col', body: 'flex flex-1 flex-col' }
           :content="false"
           variant="pill"
           size="sm"
+          class="flex-1"
+          :ui="{ trigger: 'basis-0' }"
           aria-label="Profile view"
         />
       </div>
