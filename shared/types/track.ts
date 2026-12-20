@@ -163,14 +163,15 @@ export interface TrackDetail extends TrackSummary {
 }
 
 /**
- * Every metadata field of a track, for the metadata export and import
- * (GET /api/tracks/metadata): the library's fields plus the long texts, and
- * whether it has synced lyrics (not the lines themselves), without peaks,
- * file details or cover. Only ever returned to the owner.
+ * Every metadata field of a track, for the metadata and glossary exports and
+ * imports (GET /api/tracks/metadata): the library's fields plus the long
+ * texts and the glossary, and whether it has synced lyrics (not the lines
+ * themselves), without peaks, file details or cover. Only ever returned to
+ * the owner.
  */
 export type TrackMetadata = Pick<TrackDetail,
   | 'id' | 'title' | 'composers' | 'album' | 'year' | 'genreId' | 'subgenreId' | 'mastered' | 'status' | 'visibility'
-  | 'description' | 'sunoPrompt' | 'lyrics' | 'hasSyncedLyrics'
+  | 'description' | 'sunoPrompt' | 'lyrics' | 'hasSyncedLyrics' | 'lyricsGlossary'
 >
 
 /**

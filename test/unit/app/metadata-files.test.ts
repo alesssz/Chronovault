@@ -80,6 +80,7 @@ describe('templates', () => {
     sunoPrompt: null,
     lyrics: null,
     hasSyncedLyrics: false,
+    lyricsGlossary: [],
     ...extra,
   })
   const library = [

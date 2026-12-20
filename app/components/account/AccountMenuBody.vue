@@ -5,7 +5,7 @@ import { PROFILE } from '~/lib/account'
  * What the account's menu holds, the same in the popover (tablet, desktop)
  * and in the panel from the bottom (phones): who is signed in, with Edit
  * profile; the theme, three choices at once; for an owner Statistics,
- * Storage, Export & import metadata, the player's log and, with a mouse,
+ * Storage, Export & import, the player's log and, with a mouse,
  * the keyboard shortcuts; Sign out. A listener has their profile, the theme,
  * the player's log and Sign out.
  * Every choice closes the menu (`close`); Storage opens its dialog, which
@@ -32,7 +32,7 @@ const themes = [
 const allEntries = [
   { label: 'Statistics', icon: 'i-lucide-chart-column', to: '/stats' },
   { label: 'Storage', icon: 'i-lucide-hard-drive', storage: true },
-  { label: 'Export & import metadata', icon: 'i-lucide-file-spreadsheet', to: '/tracks/import' },
+  { label: 'Export & import', icon: 'i-lucide-file-spreadsheet', to: '/tracks/import' },
   // A temporary diagnostic (pages/player-log.vue): the installed app has no address bar to open it by.
   // A friend's too, since playback can go wrong on their phone as well; named for what it is
   // for, so a friend does not take it for a feature.
