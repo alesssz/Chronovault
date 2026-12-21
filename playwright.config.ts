@@ -30,7 +30,9 @@ export default defineConfig({
   globalTeardown: './test/e2e/test-accounts.ts',
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // On CI each test on a line of the log with its duration (`list`), where the slow ones show;
+  // `github` adds the failures as annotations on the run, `html` the report kept on a failure.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL,
     locale: 'en-US',
