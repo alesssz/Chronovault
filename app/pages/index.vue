@@ -24,7 +24,7 @@
 import type { LibraryTrack, TrackStatus, TrackSummary } from '~~/shared/types/track'
 import { playlistsApi, tracksApi } from '~/services/api'
 import { feedbackPlaylistTitle } from '~/lib/feedback-playlist'
-import { filterLibrary, playlistFilterOptions, withPlaylistMembership } from '~/lib/library-filter'
+import { withPlaylistMembership } from '~/lib/library-filter'
 import { readLibrary } from '~/lib/library-request'
 import { mapSettled } from '~/lib/concurrency'
 
@@ -32,7 +32,7 @@ usePageTitle('Library')
 
 const player = usePlayerStore()
 const toast = useToast()
-const { genres, trackGenreLabel, trackGenrePath } = useGenres()
+const { trackGenreLabel, trackGenrePath } = useGenres()
 
 // The library (newest first); empty while it loads. Shared with the saved-queue restore when both ask at once.
 const { data: tracks, status, error, refresh } = await useAsyncData('tracks', () => readLibrary(), {
@@ -40,43 +40,26 @@ const { data: tracks, status, error, refresh } = await useAsyncData('tracks', ()
 })
 
 // --- Search and filters ----------------------------------------------------------
-const search = ref('')
-/** Genre id, or 'all'. */
-const genreFilter = ref<string>('all')
-/** Subgenre id (one of the chosen genre's), or 'all'. */
-const subgenreFilter = ref<string>('all')
-// Another genre: the subgenre chosen belonged to the old one.
-watch(genreFilter, () => {
-  subgenreFilter.value = 'all'
-})
-/** Mastered tracks only, not mastered only, or both. */
-const masteredFilter = ref<'all' | 'yes' | 'no'>('all')
-/** Final versions only, drafts only, or both. */
-const statusFilter = ref<'all' | TrackStatus>('all')
-/** A playlist's id, the tracks in no playlist (NO_PLAYLIST), or 'all'. */
-const playlistFilter = ref<string>('all')
-/** Newest first (as the API returns them) or by title. */
-const sort = ref<'recent' | 'title'>('recent')
+const {
+  search,
+  genre: genreFilter,
+  subgenre: subgenreFilter,
+  mastered: masteredFilter,
+  status: statusFilter,
+  playlist: playlistFilter,
+  sort,
+  genreOptions,
+  subgenreOptions,
+  playlistOptions,
+  filtered,
+  hasFilters,
+  countLabel,
+  activeChoices,
+  clearChoices,
+  resetFilters,
+} = useLibraryFilters(tracks)
 
-/** Only genres that at least one track uses. */
-const genreOptions = computed(() => [
-  { label: 'All genres', value: 'all' },
-  ...genres.value
-    .filter(g => tracks.value.some(t => t.genreId === g.id))
-    .map(g => ({ label: g.name, value: g.id })),
-])
-
-/** The chosen genre's subgenres that at least one track uses ("All subgenres" alone without a genre). */
-const subgenreOptions = computed(() => [
-  { label: 'All subgenres', value: 'all' },
-  ...(genres.value.find(g => g.id === genreFilter.value)?.subgenres ?? [])
-    .filter(s => tracks.value.some(t => t.subgenreId === s.id))
-    .map(s => ({ label: s.name, value: s.id })),
-])
-
-const { playlists, addToPlaylistMenu } = usePlaylists()
-/** "All playlists", "In no playlist", then the playlists holding tracks, by title. */
-const playlistOptions = computed(() => playlistFilterOptions(playlists.value, tracks.value))
+const { addToPlaylistMenu } = usePlaylists()
 // A playlist gained or lost tracks while the library is open ("Add to playlist", a new playlist):
 // the filter follows without a reload. `sync`: two additions answering at once are both applied.
 watch(usePlaylistMembership(), (change) => {
@@ -89,31 +72,6 @@ function genreOf(track: TrackSummary) {
   return label ? { label, path: trackGenrePath(track) ?? label } : null
 }
 
-/** Tracks matching the search (title, composers, album) and filters, in the chosen order. */
-const filtered = computed(() => filterLibrary(tracks.value, {
-  search: search.value,
-  genre: genreFilter.value,
-  subgenre: subgenreFilter.value,
-  mastered: masteredFilter.value,
-  status: statusFilter.value,
-  playlist: playlistFilter.value,
-  sort: sort.value,
-}))
-
-/** A filter is active: the empty state offers to clear them. */
-const hasFilters = computed(() => !!search.value || [genreFilter.value, masteredFilter.value, statusFilter.value, playlistFilter.value].some(v => v !== 'all'))
-
-/** "Clear filters" (the sort order is kept). */
-function resetFilters() {
-  search.value = ''
-  clearChoices()
-}
-
-/** "12 of 24 tracks" while the search or a filter hides some, else "24 tracks". */
-const countLabel = computed(() => hasFilters.value
-  ? `${filtered.value.length} of ${pluralize(tracks.value.length, 'track')}`
-  : pluralize(tracks.value.length, 'track'))
-
 // --- Filters panel (phones) --------------------------------------------------------
 /** The Filters panel is open. */
 const filtersOpen = ref(false)
@@ -121,18 +79,6 @@ const filtersOpen = ref(false)
 useCloseOnBack(filtersOpen, () => {
   filtersOpen.value = false
 })
-
-/** How many of genre, subgenre, mastering, version and playlist filter the list (the number on the Filters button). */
-const activeChoices = computed(() => [genreFilter.value, subgenreFilter.value, masteredFilter.value, statusFilter.value, playlistFilter.value].filter(v => v !== 'all').length)
-
-/** The panel's "Clear": genre, subgenre, mastering, version and playlist back to all (the search and the sort order stay). */
-function clearChoices() {
-  genreFilter.value = 'all'
-  subgenreFilter.value = 'all'
-  masteredFilter.value = 'all'
-  statusFilter.value = 'all'
-  playlistFilter.value = 'all'
-}
 
 // --- Actions ---------------------------------------------------------------------
 /** Plays (or toggles) a track; "next"/"previous" follow what is on screen. */
@@ -163,34 +109,7 @@ async function setStatus(ids: string[], status: TrackStatus) {
 }
 
 // --- Selection mode ----------------------------------------------------------------
-/** Checkboxes are shown. */
-const selecting = ref(false)
-/** Ids of the ticked tracks. */
-const selectedIds = ref<string[]>([])
-/**
- * The selection bar's actions: on phones an icon over a short name, centred in a column of their
- * own. From `sm` a row, each icon beside its name: the short one ("Final", "Playlist",
- * "Feedback") up to `lg`, the full one ("Mark final"…) from `lg` (the `lg:hidden` and
- * `hidden lg:inline` spans of each button): on a tablet (820px) the full names would wrap over two
- * lines and squeeze the count to "2 sel…". While selecting, the page leaves room at the bottom
- * (`pb-32`) for the bar fixed there on phones, which would cover the last rows.
- */
-const SELECTION_ACTION = 'max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-xs'
-
-// Only visible tracks stay selected: actions never touch tracks hidden by a filter.
-watch(filtered, (list) => {
-  const visible = new Set(list.map(t => t.id))
-  selectedIds.value = selectedIds.value.filter(id => visible.has(id))
-})
-
-/**
- * The ticked ids as a set: looking each track up in the array (`includes`) would
- * cost millions of comparisons after "Select all" on a few thousand tracks, again
- * at every tick.
- */
-const selectedSet = computed(() => new Set(selectedIds.value))
-/** The ticked tracks, in library order. */
-const selectedTracks = computed(() => filtered.value.filter(t => selectedSet.value.has(t.id)))
+const { selecting, selectedIds, selectedTracks, selectAllState, toggleAll, stopSelecting, selectByLongPress } = useTrackSelection(filtered)
 
 /** Titles named in the bulk delete question; the rest are counted. */
 const DELETE_NAMED = 3
@@ -203,36 +122,6 @@ const deleteDescription = computed(() => {
   const rest = selectedTracks.value.length - DELETE_NAMED
   return `${named}${rest > 0 ? ` and ${pluralize(rest, 'other track')}` : ''} will be permanently deleted, with their files.`
 })
-
-/** Every visible track is ticked (drives the "select all" checkbox). */
-const allSelected = computed(() => filtered.value.length > 0 && selectedIds.value.length === filtered.value.length)
-
-/**
- * The "select all" checkbox's state: ticked, empty, or partly ticked (a dash)
- * when some tracks are. Nuxt UI's checkbox takes the partial state as its
- * value, 'indeterminate' (it has no `indeterminate` prop).
- */
-const selectAllState = computed<boolean | 'indeterminate'>(() => {
-  if (allSelected.value) return true
-  return selectedIds.value.length > 0 ? 'indeterminate' : false
-})
-
-/** "Select all" checkbox: ticks every visible track (from empty or partly ticked), or none. */
-function toggleAll() {
-  selectedIds.value = allSelected.value ? [] : filtered.value.map(t => t.id)
-}
-
-/** Leaves selection mode, unticking everything. */
-function stopSelecting() {
-  selecting.value = false
-  selectedIds.value = []
-}
-
-/** A long press on a row (touch screens): selection mode on, with that track ticked. */
-function selectByLongPress(track: TrackSummary) {
-  selecting.value = true
-  if (!selectedSet.value.has(track.id)) selectedIds.value = [...selectedIds.value, track.id]
-}
 
 // The Versions page's list, which "Share for feedback" adds to.
 const versionGroups = usePlaylistList('versions')
@@ -514,110 +403,18 @@ async function confirmDelete() {
         </template>
       </USlideover>
 
-      <!--
-        Selection bar: count, select all, and the actions on the ticked tracks. From `sm` it stays
-        under the header while scrolling, the actions named beside their icons (short names up
-        to `lg`, see SELECTION_ACTION). On phones it is fixed at the bottom of the screen (above
-        the player bar), within reach of the thumb, in the tab bar's place (`data-replaces-tab-bar`,
-        main.css: both at once would leave little of the list), each action an icon over a short name:
-        tooltips do not open on touch, and bare icons would leave "Mark final" and "Share for
-        feedback" to be guessed.
-      -->
-      <div
+      <LibrarySelectionBar
         v-if="selecting"
-        class="fixed inset-x-0 bottom-(--above-player) z-20 flex flex-col gap-1 border-t border-default bg-default/95 px-3 pt-2 pb-1 backdrop-blur sm:sticky sm:top-14 sm:bottom-auto sm:mb-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:rounded-lg sm:border sm:py-2"
-        data-replaces-tab-bar
-        data-testid="selection-bar"
-      >
-        <div class="flex min-w-0 items-center gap-3">
-          <!-- Ends selection mode, like "Done" in the header, but within reach on phones -->
-          <IconButton
-            icon="i-lucide-x"
-            color="neutral"
-            variant="ghost"
-            label="End selection"
-            class="-ml-1.5"
-            data-testid="selection-close"
-            @click="stopSelecting"
-          />
-          <UCheckbox
-            :model-value="selectAllState"
-            aria-label="Select all"
-            @update:model-value="toggleAll"
-          />
-          <!--
-            Never cut: it keeps its width (`shrink-0`, one line) and the actions give way, their
-            short names up to `lg` leaving it room. With `truncate` a tablet would read "2 sel…".
-          -->
-          <span
-            class="shrink-0 whitespace-nowrap text-sm"
-            data-testid="selection-count"
-          >{{ selectedIds.length }} selected</span>
-        </div>
-        <!--
-          Four equal columns on phones, a row of buttons from `sm`. Each button names itself twice:
-          the short name up to `lg`, the full one from `lg` (see SELECTION_ACTION); Delete is short
-          enough as it is. `aria-label` keeps the full name for screen readers at every width.
-        -->
-        <div class="grid grid-cols-4 sm:flex sm:items-center sm:gap-1">
-          <UButton
-            icon="i-lucide-circle-check"
-            color="neutral"
-            variant="ghost"
-            :class="SELECTION_ACTION"
-            :disabled="!selectedIds.length"
-            aria-label="Mark as final"
-            data-testid="bulk-final"
-            @click="setStatus(selectedIds, 'final')"
-          >
-            <span class="lg:hidden">Final</span>
-            <span class="hidden lg:inline">Mark final</span>
-          </UButton>
-          <UDropdownMenu
-            :items="selectionPlaylistMenu"
-            :content="{ align: 'end' }"
-            :disabled="!selectedIds.length"
-          >
-            <UButton
-              icon="i-lucide-list-plus"
-              color="neutral"
-              variant="ghost"
-              :class="SELECTION_ACTION"
-              :disabled="!selectedIds.length"
-              aria-label="Add to playlist"
-            >
-              <span class="lg:hidden">Playlist</span>
-              <span class="hidden lg:inline">Add to playlist</span>
-            </UButton>
-          </UDropdownMenu>
-          <UButton
-            icon="i-lucide-messages-square"
-            color="neutral"
-            variant="ghost"
-            :class="SELECTION_ACTION"
-            :loading="sharing.running"
-            :disabled="!selectedIds.length"
-            aria-label="Share for feedback"
-            data-testid="bulk-feedback"
-            @click="shareForFeedback"
-          >
-            <span class="lg:hidden">Feedback</span>
-            <span class="hidden lg:inline">Share for feedback</span>
-          </UButton>
-          <UButton
-            icon="i-lucide-trash-2"
-            color="error"
-            variant="ghost"
-            :class="SELECTION_ACTION"
-            :disabled="!selectedIds.length"
-            aria-label="Delete selected"
-            data-testid="bulk-delete"
-            @click="bulkDeleteOpen = true"
-          >
-            Delete
-          </UButton>
-        </div>
-      </div>
+        :count="selectedIds.length"
+        :select-all="selectAllState"
+        :playlist-menu="selectionPlaylistMenu"
+        :sharing="sharing.running"
+        @close="stopSelecting"
+        @toggle-all="toggleAll"
+        @final="setStatus(selectedIds, 'final')"
+        @feedback="shareForFeedback"
+        @delete="bulkDeleteOpen = true"
+      />
 
       <UCard
         :ui="{ body: 'p-0 sm:p-0' }"
