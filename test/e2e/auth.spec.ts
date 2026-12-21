@@ -6,6 +6,10 @@ import { expect, test } from './fixtures'
 import { signIn, signUp } from './helpers'
 
 test.describe('authentication', () => {
+  // In order on one worker, whatever fullyParallel says: two of these tests use the seeded demo
+  // account, the only one any two tests share.
+  test.describe.configure({ mode: 'default' })
+
   test('without a session the library redirects to sign-in', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/login/)

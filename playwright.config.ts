@@ -14,12 +14,14 @@ const baseURL = `http://localhost:${PORT}`
 
 export default defineConfig({
   testDir: 'test/e2e',
-  // Two spec files at a time, sharing one local database and one server: each test signs up its
-  // own account, whose data no other test can reach (RLS), and the only shared account (auth.spec's
-  // demo) stays in one file, whose tests run in order on one worker. More would starve the CPU of
-  // a 4-core runner, where the browsers, the server and Supabase all run.
-  fullyParallel: false,
-  workers: 2,
+  // Tests one by one across the workers, not whole files: each test signs up its own account,
+  // whose data no other test can reach (RLS), so any two can run at once. Whole files left the
+  // run waiting on the longest (the responsive specs, a third of the time, each on one worker).
+  // The only shared account, auth.spec's demo, keeps that file's tests in order (its own
+  // `mode: 'default'`). Four on CI's 4-core runner for a public repository, two on a laptop,
+  // where the editor and Docker take their share.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : 2,
   retries: process.env.CI ? 1 : 0,
   // A local database missing a migration stops the run first (migrations.ts). The accounts the
   // tests sign up are deleted, with their tracks and files, before and after a run; during it they
