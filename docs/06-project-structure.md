@@ -13,6 +13,7 @@ Chronovault/
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
 │   │   ├── SaveBar.vue · LibraryFilters.vue  # the editors' Save bar below 768px · the library's filters and sort
+│   │   ├── LibrarySelectionBar.vue   # the library's selection bar: count, select all, the actions on the ticked tracks
 │   │   ├── HelpAccordion.vue · GenreReference.vue  # a closed help panel (Nuxt UI accordion) · the genres and
 │   │   │                             #   subgenres in one, searchable (the metadata import page, 7.18)
 │   │   ├── OwnSubgenres.vue          # the user's own subgenres, to rename or delete (top of GenreReference)
@@ -49,6 +50,7 @@ Chronovault/
 │   │                                 #   the upload list, Replace audio)
 │   ├── composables/                  # useTrackUploader (upload queue), useAudioReplace (Replace audio, 7.19),
 │   │                                 #   useGenres, usePlaylists, useShareLink,
+│   │                                 #   useLibraryFilters (the library's search, filters and counts), useTrackSelection (its selection mode),
 │   │                                 #   useQueueActions (Play next / Add to queue with toasts), useTrackDownload,
 │   │                                 #   useAsyncTask, useEditForm, useLeaveGuard (LeaveDialog: unsaved work, 7.8),
 │   │                                 #   useCoverEditor, useCoverStorage, useSortableList,
