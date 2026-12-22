@@ -88,9 +88,8 @@ jobs:
 
   # The end-to-end tests in two halves (Playwright's --shard), each on its own machine with its
   # own Supabase and production build: the tests are most of the time, the setup (about a
-  # minute and a half) the only part paid twice. Playwright splits them by count; the second
-  # half, which holds the responsive specs' short tests, is the lighter, so the database
-  # checks run there.
+  # minute and a half) the only part paid twice. Playwright splits them by count, and the
+  # halves take about as long; the database checks (ten seconds) run on the second.
   e2e:
     name: End-to-end tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
