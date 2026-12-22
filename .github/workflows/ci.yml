@@ -1,15 +1,17 @@
-# Continuous integration: two jobs of checks side by side, then, on main only, the
-# production database's migrations.
+# Continuous integration: the checks side by side, then, on main only, the production
+# database's migrations.
 #   already-tested    main only: whether the merged code is the code its branch already tested
 #   quality           lint, typecheck, Vitest with the coverage floors (no database needed)
-#   database-and-e2e  local Supabase in the runner, schema checks, pgTAP, Playwright
-#   migrate           main only, once both passed or were skipped: the migrations production
-#                     lacks, applied
+#   e2e               the end-to-end tests in two halves, each on its own machine with local
+#                     Supabase; the second half also runs the schema checks and pgTAP
+#   database-and-e2e  the two halves' result, as one check
+#   migrate           main only, once quality and database-and-e2e passed or were skipped:
+#                     the migrations production lacks, applied
 #
 # Runs on every push to any branch, not only main. A branch reaches main (which
-# deploys to production) only through a pull request GitHub merges once these
-# two jobs pass: main's ruleset requires them by name, so renaming a job means
-# updating the ruleset too. `pnpm merge:main` # opens the pull request and waits.
+# deploys to production) only through a pull request GitHub merges once quality and
+# database-and-e2e pass: main's ruleset requires them by name, so renaming either means
+# updating the ruleset too. `pnpm merge:main` opens the pull request and waits.
 # The pull request reads this push's results: no second run on pull_request.
 #
 # Actions are pinned to a full commit hash, the release in the comment beside
@@ -84,14 +86,23 @@ jobs:
       # Vitest with coverage: fails when a folder drops below its floor (vitest.config.ts).
       - run: pnpm test:coverage
 
-  database-and-e2e:
-    name: Database and end-to-end tests
+  # The end-to-end tests in two halves (Playwright's --shard), each on its own machine with its
+  # own Supabase and production build: the tests are most of the time, the setup (about a
+  # minute and a half) the only part paid twice. Playwright splits them by count, and the
+  # halves take about as long; the database checks (ten seconds) run on the second.
+  e2e:
+    name: End-to-end tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     # Beside quality, not after it: waiting for it saved runner time when lint failed, but
     # held every run back a minute and a half.
     needs: already-tested
     if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
+    strategy:
+      # A failing half leaves the other running: every failure of the run comes in one go.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       # Same checkout and setup as the quality job (each job runs on a fresh machine).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,12 +127,15 @@ jobs:
       # the production build the end-to-end tests run reads it.
       - run: pnpm env:local
       # Schema checks, each failing the run: SQL functions' types, Supabase's security and
-      # performance advisors, and the committed TypeScript types against the migrations.
-      - run: pnpm db:lint
-      - run: pnpm db:advisors
-      - run: pnpm db:types:check
+      # performance advisors, and the committed TypeScript types against the migrations. Then
       # pgTAP (supabase/tests/database): RLS, privileges, sharing functions, caps, storage paths.
-      - run: pnpm test:db
+      - name: Schema checks and pgTAP
+        if: matrix.shard == 2
+        run: |
+          pnpm db:lint
+          pnpm db:advisors
+          pnpm db:types:check
+          pnpm test:db
 
       # The browser the tests run, headless Chromium ("--only-shell": they never open the full
       # browser), kept between runs for this Playwright version; the system libraries it needs
@@ -138,31 +152,50 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       # Downloads the browser only when the cache missed; installs the system libraries every time.
       - run: pnpm exec playwright install --with-deps --only-shell chromium
-      # Playwright on a production build (playwright.config.ts). CI=true: a failed test is retried
-      # once, the report is written for GitHub (annotations) and as HTML, and the server is always
-      # built fresh instead of reusing one already running.
-      - run: pnpm test:e2e
+      # This machine's half of the tests, on a production build (playwright.config.ts). CI=true:
+      # a failed test is retried once, each test is logged with its duration, the report is
+      # written for GitHub (annotations) and as HTML, and the server is always built fresh.
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
         env:
           CI: true
 
-      # On failure, keep the Playwright report, traces and screenshots for a week.
+      # On failure, keep this half's Playwright report, traces and screenshots for a week.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           retention-days: 7
 
+  # The one check main's ruleset requires for the end-to-end tests, under the job name it had
+  # before they were split: it passes once both halves passed, or once both were skipped
+  # because the branch had tested the same code (already-tested). It runs even when a half
+  # failed or the run was cancelled, and fails then: a required check that is skipped counts
+  # as passed.
+  database-and-e2e:
+    name: Database and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: e2e
+    if: always()
+    steps:
+      - name: Both halves passed
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "End-to-end tests: $RESULT"
+          [ "$RESULT" = success ] || [ "$RESULT" = skipped ]
+
   # Production's database brought up to the commit just checked: the migrations in
   # supabase/migrations that it has not applied yet (none, most of the time). On main
-  # only, and only once both jobs above passed on main itself, or were skipped because
-  # the branch had tested the same code (already-tested), so a migration reaches
-  # production only after the merged code was tested against it. Vercel builds main at
-  # the same moment; its Deployment Checks wait for this job before the new code goes
-  # live, so the schema always comes first. Migrations must still suit the code already
-  # live for those minutes: add first, remove later.
+  # only, and only once quality and database-and-e2e passed on main itself, or were
+  # skipped because the branch had tested the same code (already-tested),
+  # so a migration reaches production only after the merged code was tested against it.
+  # Vercel builds main at the same moment; its Deployment Checks wait for this job before
+  # the new code goes live, so the schema always comes first. Migrations must still suit
+  # the code already live for those minutes: add first, remove later.
   # The job's name is what Vercel waits for: renaming it means updating Vercel too.
   # On branches it shows as skipped, which a pull request counts as passed.
   migrate:
