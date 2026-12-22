@@ -35,5 +35,7 @@ const route = useRoute()
     <FriendSendDialog />
     <!-- The list of keyboard shortcuts (the ? key, or the account menu) -->
     <KeyboardShortcutsDialog />
+    <!-- The install steps, from the account menu or the banner, where the browser has no install dialog -->
+    <InstallAppDialog />
   </div>
 </template>

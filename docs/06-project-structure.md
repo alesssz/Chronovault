@@ -11,6 +11,7 @@ Chronovault/
 │   │   ├── AppHeader.vue · AppTabBar.vue (the sections on phones) · InvitationGreeting.vue (the top of an invitation) · PersonAvatar.vue (an account's picture, else the default one) · DialogFooter.vue (a dialog's Cancel and buttons) · ConfirmDialog.vue · LeaveDialog.vue · StorageDialog.vue · CoverCropDialog.vue · CoverViewer.vue · DragHandle.vue · SkeletonRows.vue (a list's placeholder rows, 5.4) · AuthNotice.vue (a message standing in for a sign-in form: icon, title, text, actions; or a spinner) · EmailSentNotice.vue ("Check your email" after a link is sent) · PasswordField.vue (a new password's input: its strength as a line under it, its rules ticked below) · GoogleSignIn.vue ("Continue with Google": Google's own button, or the round trip through Supabase)
 │   │   ├── AppLogo.vue · AppMark.vue  # the Chronovault logo (mark + name + tagline) · the mark alone (5.6)
 │   │   ├── KeyboardShortcutsDialog.vue  # the list of the player's keyboard shortcuts (the ? key)
+│   │   ├── InstallAppBanner.vue · InstallAppDialog.vue  # the invitation to install, once, on touch screens · the menu steps where the browser has no install dialog (7.21)
 │   │   ├── IconButton.vue · ThemeButton.vue  # icon-only buttons with their tooltip · light/dark switch
 │   │   ├── SaveBar.vue · LibraryFilters.vue  # the editors' Save bar below 768px · the library's filters and sort
 │   │   ├── LibrarySelectionBar.vue   # the library's selection bar: count, select all, the actions on the ticked tracks
@@ -65,6 +66,7 @@ Chronovault/
 │   │                                 #   useSendToFriends (which item Send to… sends: the dialog lives in the layout, 7.20), useSentItems (what was sent, one list for Send to… and the Friends page),
 │   │                                 #   useVersionFeedback (a group's feedback on its owner page, the visit recorded: 7.17),
 │   │                                 #   useKeyboardShortcuts (useKeyboardClaim, useShortcutsHelp: 7.5),
+│   │                                 #   useInstallApp (whether and how the app can be installed here: 7.21),
 │   │                                 #   usePageTitle (browser tab titles: "Library · Chronovault"), useSettled (a list's first answer: its placeholders, 5.4)
 │   ├── layouts/                      # default (header + player), auth (sign-in, invitations, the error page's frame for a visitor),
 │   │                                 #   public (share pages + full-screen view, Back for a signed-in visitor), listener (a friend's account: logo, theme, Player log, Sign out, and the player bar for music started on a share page)
@@ -98,6 +100,7 @@ Chronovault/
 │   │   ├── password-strength.ts      #   how hard a new password is to guess (zxcvbn-ts, imported on demand)
 │   │   ├── reset-session.ts          #   whether a session may choose a new password: opened by a reset link a moment ago
 │   │   ├── storage-keys.ts           #   every localStorage key, and the move of keys under the legacy chronoplayer: prefix
+│   │   ├── install-app.ts            #   running as the installed app; the browsers that install from their own menu (7.21)
 │   │   ├── player-log.ts             #   TEMPORARY: the player's log, kept in this browser (16)
 │   │   ├── save-file.ts              #   hands a file built in the browser to the user
 │   │   ├── metadata-files.ts         #   metadata export and import: reads and writes Excel, CSV and JSON (7.18)
@@ -132,6 +135,7 @@ Chronovault/
 │   │                                 #   · offscreen-resume.client.ts (a track the network cut with the screen off, loaded again on screen)
 │   │                                 #   · player-log.client.ts (TEMPORARY: fills the player's log, 16)
 │   │                                 #   · play-counter.client.ts (reports plays, 7.16) · keyboard-shortcuts.client.ts (7.5)
+│   │                                 #   · install-app.client.ts (the browser's install offer, kept from the start, 7.21)
 │   ├── services/api.ts               # Typed API client (the only place that knows the URLs)
 │   ├── stores/player.ts              # Player store: puts together the parts in lib/player/ behind one API
 │   └── utils/                        # errors (human-readable messages) · clipboard · visibility (labels, icons) · playlist-purpose
@@ -164,7 +168,7 @@ Chronovault/
 ├── test/
 │   ├── unit/                         # Vitest in Node: app/, server/, shared/, scripts/, config/ (nuxt.config.ts, brand checks, pnpm and Node versions of the Dockerfile)
 │   ├── nuxt/                         # Vitest in a Nuxt environment: components and composables
-│   └── e2e/                          # Playwright: auth, listener, password-reset, library, sharing, playlists, queue, persistent-queue, cover-cache, cover-crop, download, lrc-transfer, storage, stats, versions, feedback, feedback-badge, share-player, library-virtual-scroll, track-change, track-registration, upload-leave, text-input, unsaved-changes, playlist-writes, lyrics-scroll, sync-tab, keyboard, streaming, keepalive, security-headers, theme-contrast, lyrics-readability, lyrics-glossary, desktop-layout, loading, responsive (phone + tablet)
+│   └── e2e/                          # Playwright: auth, listener, password-reset, library, sharing, playlists, queue, persistent-queue, cover-cache, cover-crop, download, lrc-transfer, storage, stats, versions, feedback, feedback-badge, share-player, library-virtual-scroll, track-change, track-registration, upload-leave, text-input, unsaved-changes, playlist-writes, lyrics-scroll, sync-tab, keyboard, streaming, keepalive, security-headers, theme-contrast, lyrics-readability, lyrics-glossary, install-app, desktop-layout, loading, responsive (phone + tablet)
 │                                     #   · fixtures.ts (the specs' test/expect: a test fails on any CSP violation; the contexts it opens close with it)
 │                                     #   · helpers.ts (tracks, playlists and friends through the API, accounts, generated WAVs)
 │                                     #   · test-accounts.ts (deletes the test accounts before and after a run)

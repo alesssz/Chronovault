@@ -6,8 +6,9 @@ import { PROFILE } from '~/lib/account'
  * and in the panel from the bottom (phones): who is signed in, with Edit
  * profile; the theme, three choices at once; for an owner Statistics,
  * Storage, Export & import, the player's log and, with a mouse,
- * the keyboard shortcuts; Sign out. A listener has their profile, the theme,
- * the player's log and Sign out.
+ * the keyboard shortcuts; Install app while it can be installed; Sign out. A
+ * listener has their profile, the theme, the player's log, Install app and
+ * Sign out.
  * Every choice closes the menu (`close`); Storage opens its dialog, which
  * the menu's owner mounts (`storage`).
  */
@@ -44,6 +45,13 @@ const entries = computed(() => owner.value ? allEntries : allEntries.filter(entr
 function showShortcuts() {
   emit('close')
   shortcutsOpen.value = true
+}
+
+/** The browser's install dialog, or the steps where it has none (useInstallApp). */
+const { available: canInstall, install } = useInstallApp()
+function onInstall() {
+  emit('close')
+  install()
 }
 
 async function onSignOut() {
@@ -142,6 +150,15 @@ async function onSignOut() {
         variant="ghost"
         class="justify-start"
         @click="showShortcuts"
+      />
+      <UButton
+        v-if="canInstall"
+        label="Install app"
+        icon="i-lucide-download"
+        color="neutral"
+        variant="ghost"
+        class="justify-start"
+        @click="onInstall"
       />
     </nav>
     <USeparator />

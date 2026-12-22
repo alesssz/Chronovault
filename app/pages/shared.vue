@@ -55,6 +55,9 @@ const waitingFor = computed(() => {
 
 <template>
   <UContainer class="py-6 sm:py-8">
+    <!-- On a phone or tablet, once: the invitation to install the app -->
+    <InstallAppBanner />
+
     <h1 class="mb-6 text-2xl font-semibold tracking-tight">
       Shared with me
     </h1>
