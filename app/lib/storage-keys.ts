@@ -30,6 +30,8 @@ export const STORAGE_KEYS = {
   listenerId: `${PREFIX}listener-id`,
   /** The player's log, a temporary diagnostic (app/lib/player-log.ts). */
   playerLog: `${PREFIX}player-log`,
+  /** The install banner, closed for good (app/composables/useInstallApp.ts). */
+  installBannerDismissed: `${PREFIX}install-banner-dismissed`,
 } as const
 
 /**

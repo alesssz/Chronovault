@@ -79,5 +79,7 @@ function back(): void {
     <PlayerExpanded shared />
     <!-- The list of keyboard shortcuts (the ? key: the share pages have no account menu) -->
     <KeyboardShortcutsDialog />
+    <!-- The install steps, from the account menu or the banner, where the browser has no install dialog -->
+    <InstallAppDialog />
   </div>
 </template>

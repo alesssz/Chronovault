@@ -218,6 +218,9 @@ async function confirmDelete() {
     class="py-6 sm:py-8"
     :class="{ 'max-sm:pb-32': selecting }"
   >
+    <!-- On a phone or tablet, once: the invitation to install the app -->
+    <InstallAppBanner />
+
     <!-- Title, track count, Upload and the selection mode switch -->
     <div class="mb-6 flex items-end justify-between gap-4">
       <div>
