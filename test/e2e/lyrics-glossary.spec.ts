@@ -5,7 +5,8 @@
  * - a visitor with the link sees each word underlined in the synced lyrics: a tap opens its
  *   translation under the line without moving the track (the rest of the line still seeks), a
  *   tap again closes it; every entry is listed after the lyrics;
- * - on plain lyrics, where the terms are buttons, a line with terms is as tall as the others.
+ * - on plain lyrics, a line with terms is as tall as the others, and on a phone a long phrase
+ *   wraps as the words around it do.
  */
 import { expect, test } from './fixtures'
 import { clickAndWaitForApi, createTrack, signUp, updateTrack, waitForHydration } from './helpers'
@@ -106,9 +107,38 @@ test('a plain lyrics line with underlined words is as tall as the others', async
   await visitor.goto(`/t/${id}`)
   await waitForHydration(visitor)
   const lyrics = visitor.getByTestId('shared-lyrics')
-  // Plain lyrics: the terms are buttons, laid out as inline blocks.
   await expect(lyrics.getByRole('button', { name: 'wiz standam samana' })).toBeVisible()
   const heights = await lyrics.locator('p').evaluateAll(lines => lines.slice(0, 3).map(line => line.getBoundingClientRect().height))
   expect(heights[0]).toBe(heights[1])
   expect(heights[1]).toBe(heights[2])
+})
+
+test('on a phone, a long underlined phrase of plain lyrics wraps as the words around it do', async ({ page, browser }) => {
+  await signUp(page)
+  const id = await createTrack(page, 'Imperium')
+  const phrase = 'Ex ferro et sanguine, imperium surrexit'
+  await updateTrack(page, id, {
+    visibility: 'unlisted',
+    lyrics: `${phrase}!`,
+    lyricsGlossary: [{ term: phrase, language: 'Latin', translation: 'from iron and blood, an empire rose', note: '' }],
+  })
+
+  const visitor = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage()
+  await visitor.goto(`/t/${id}`)
+  await waitForHydration(visitor)
+  await visitor.getByTestId('player-lyrics-toggle').tap()
+  const term = visitor.getByTestId('shared-lyrics-view').getByRole('button', { name: phrase })
+  // Two lines of the phrase, the second starting at the left edge, and the "!" right after it
+  // (a box of its own would wrap inside itself, centred, the "!" alone on a third line).
+  const layout = await term.evaluate((span) => {
+    const rects = [...span.getClientRects()]
+    const line = span.parentElement!.getBoundingClientRect()
+    return { pieces: rects.length, lastLeft: rects.at(-1)!.left - line.left, lastBottom: rects.at(-1)!.bottom, lineBottom: line.bottom }
+  })
+  expect(layout.pieces).toBeGreaterThan(1)
+  expect(layout.lastLeft).toBeLessThan(1)
+  expect(layout.lineBottom - layout.lastBottom).toBeLessThan(10)
+
+  await term.tap()
+  await expect(visitor.getByTestId('lyrics-gloss-card')).toContainText('from iron and blood, an empire rose')
 })

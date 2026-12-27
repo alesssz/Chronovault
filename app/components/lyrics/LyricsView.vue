@@ -99,12 +99,11 @@ function lineClass(i: number): string {
 
 /**
  * A term in the lyrics: dotted gold underline. The padding widens what a
- * finger can hit; the negative margin as tall gives that room back, since the
- * plain lyrics' terms are buttons, laid out as inline blocks, whose padding
- * would make the line taller than the others. (Not a pseudo-element: the
- * browser counts one in the synced line's accessible name, with a space.)
+ * finger can hit without making the line taller, as the term is an inline
+ * span. (Not a pseudo-element: the browser counts one in the synced line's
+ * accessible name, with a space.)
  */
-const GLOSSED = 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4 py-1.5 -my-1.5'
+const GLOSSED = 'underline decoration-dotted decoration-2 decoration-primary underline-offset-4 py-1.5'
 /** The translation card under a line. */
 const GLOSS_CARD = 'mt-2 mb-1 rounded-lg border border-default bg-elevated px-3 py-2'
 
@@ -298,17 +297,21 @@ watch(activeIndex, (index) => {
             v-for="(segment, s) in segmentsOf(line.text)"
             :key="s"
           >
-            <button
+            <!-- Not a <button>: a browser lays one out as an inline block, so a long phrase would wrap inside its own box, centred, its punctuation pushed to the next line -->
+            <span
               v-if="segment.entry !== undefined"
-              type="button"
+              role="button"
+              tabindex="0"
               class="cursor-pointer"
               :class="GLOSSED"
               :aria-expanded="openGloss?.line === i && openGloss.entry === segment.entry"
               data-testid="lyrics-glossed"
               @click="toggleGloss(i, segment.entry)"
+              @keydown.enter.prevent="toggleGloss(i, segment.entry)"
+              @keydown.space.prevent="toggleGloss(i, segment.entry)"
             >
               {{ segment.text }}
-            </button>
+            </span>
             <span v-else>{{ segment.text }}</span>
           </template>
         </p>
