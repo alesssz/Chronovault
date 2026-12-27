@@ -99,6 +99,18 @@ describe('LyricsView', () => {
       expect(wrapper.find('[data-testid="lyrics-gloss-card"]').exists()).toBe(false)
     })
 
+    it('opens and closes a plain line\'s term from the keyboard, as a button would', async () => {
+      const wrapper = await mountSuspended(LyricsView, {
+        props: { synced: null, plain: 'The *wulfaz howls', currentTime: 0, glossary },
+      })
+      const term = wrapper.find('[data-testid="lyrics-glossed"]')
+      expect(term.attributes()).toMatchObject({ role: 'button', tabindex: '0' })
+      await term.trigger('keydown', { key: 'Enter' })
+      expect(wrapper.find('[data-testid="lyrics-gloss-card"]').text()).toContain('wolf')
+      await term.trigger('keydown', { key: ' ' })
+      expect(wrapper.find('[data-testid="lyrics-gloss-card"]').exists()).toBe(false)
+    })
+
     it('on a synced line, a term opens its card without seeking; the rest of the line seeks', async () => {
       const wrapper = await mountSuspended(LyricsView, {
         props: { synced: [{ time: 3, text: 'Quintili Vare, legiones redde!' }], plain: null, currentTime: 0, glossary },
