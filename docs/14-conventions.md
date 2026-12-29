@@ -12,6 +12,8 @@ git push -u origin feat/<name>     # CI runs on the branch; Vercel builds a prev
 pnpm merge:main                    # or: make merge: pull request, CI, merge, clean-up
 ```
 
+**Commits carry the GitHub noreply address only**, as author and committer: the repository is public, and a computer's global identity may be a work address. The clone's identity and the hook that refuses any other are set up in [0.3](00-setup.md#03-getting-the-code) (`make setup` turns the hook on); the address lives in `scripts/lib/commit-identity.mjs`, which `pnpm merge:main` and `pnpm run doctor` read, and in the hook itself, a test keeping the two equal. Never `git commit --no-verify`: it skips the hook.
+
 **Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org/): a type, then an imperative subject (`feat: add an editable play queue`; `fix:`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`), a body when the why is not obvious.
 
 **Nothing reaches `main` without a green CI.** `main` deploys to production as soon as it changes, and the database and end-to-end tests run only on GitHub (`.github/workflows/ci.yml`, on every pushed branch). So a branch goes in through a pull request that GitHub merges only once CI passes; `main`'s ruleset refuses a direct push and a merge with red or missing checks ([13.8](13-deployment.md#138-the-github-repository)). `pnpm merge:main` does it all from the terminal, with `gh` (GitHub's command line, signed in once: [0.3](00-setup.md#03-getting-the-code)). Follow CI at any time with `gh run watch`, or on GitHub (the Actions tab, the pull request's Checks); GitHub emails you when a run fails.
@@ -21,7 +23,7 @@ pnpm merge:main                    # or: make merge: pull request, CI, merge, cl
 | Situation | What happens |
 |---|---|
 | You are on `main` | "Already on main", nothing else |
-| `gh` missing or signed out, or this clone's commit email is not the GitHub noreply address | Stops before anything else (the merge commit would carry that email into a public repository) |
+| `gh` missing or signed out, or this clone's commit email is not the repository's GitHub noreply address | Stops before anything else (the merge commit would carry that email into a public repository) |
 | Uncommitted changes | Stops: commit (and push) or stash them first |
 | The branch was never pushed, or has local commits not pushed | Stops: push first |
 | GitHub has commits on the branch you don't have | Stops: pull first |

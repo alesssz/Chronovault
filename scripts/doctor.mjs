@@ -10,7 +10,8 @@
  * Required (✖, exit code 1): a supported Node, pnpm, Docker running,
  * dependencies installed. Recommended (⚠): host.docker.internal for the
  * Docker mode, Playwright's Chromium for e2e tests, the GitHub CLI signed in
- * for merging, GNU Make. Informative
+ * for merging, the commit identity hook active and this clone's commit email
+ * the GitHub noreply address, GNU Make. Informative
  * (ℹ): the local Supabase stack and the .env file.
  *
  * It only reads: nothing is installed or changed.
@@ -23,6 +24,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dockerIsRunning, supabaseStatus, tryRun } from './lib/local-stack.mjs'
 import {
+  commitChecks,
   fixFor,
   headlessShellFolder,
   parseVersion,
@@ -115,6 +117,15 @@ if (!tryRun('gh --version', 10_000)) report('warn', 'GitHub CLI (gh) not found (
 // It asks GitHub whether the token still works: offline, it reads as signed out.
 else if (!tryRun('gh auth status', 15_000)) report('warn', 'GitHub CLI not signed in, or GitHub not reachable (pnpm merge:main needs it)', fixFor('gh-signed-out', platform))
 else report('ok', 'GitHub CLI signed in')
+
+// --- Commit identity ---------------------------------------------------------------------
+// Git resolves both values as a commit would; a downloaded copy without .git skips the check.
+const gitHere = command => tryRun(`git -C "${root}" ${command}`, 10_000)?.trim() || null
+for (const { level, label, fix } of commitChecks({
+  clone: gitHere('rev-parse --git-dir') !== null,
+  hooksPath: gitHere('config --get core.hooksPath'),
+  email: gitHere('config --get user.email'),
+})) report(level, label, fix)
 
 // --- GNU Make (optional) -----------------------------------------------------------------
 if (tryRun('make --version', 10_000)) report('ok', 'GNU Make')

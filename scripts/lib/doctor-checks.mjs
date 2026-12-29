@@ -8,6 +8,10 @@
  * on a machine whose Node is exactly what is wrong.
  */
 import { join } from 'node:path'
+import { isCommitEmail, SET_COMMIT_EMAIL } from './commit-identity.mjs'
+
+/** The folder of the repository's git hooks, as `make setup` sets `core.hooksPath`. */
+export const HOOKS_PATH = '.githooks'
 
 /** `"24.11.0"` or `"v24.11.0"` → `[24, 11, 0]` (missing parts count as 0). */
 export function parseVersion(version) {
@@ -114,9 +118,32 @@ export function fixFor(problem, platform, details = {}) {
       return windows
         ? 'Optional: winget install ezwinports.make (from Git Bash), or use the pnpm commands (pnpm local, pnpm docker, pnpm run doctor…)'
         : 'Optional: xcode-select --install (macOS) or your package manager; every make target has a pnpm equivalent'
+    case 'hooks':
+      return `make setup does it, or: git config core.hooksPath ${HOOKS_PATH}`
+    case 'commit-email':
+      return `${SET_COMMIT_EMAIL}   (this clone only: the global identity stays as it is)`
     case 'supabase':
       return 'pnpm local (or pnpm db:start) starts it; the first time it downloads a few GB of Docker images'
     default:
       return ''
   }
+}
+
+/**
+ * What the doctor reports about this clone's commits, from what git answers:
+ * whether the pre-commit hook that refuses another identity is active, and the
+ * email commits would carry (git's own resolution, so the global one when the
+ * clone sets none). `hooksPath` and `email` are null when git has no value.
+ * The email is never repeated: it may be the computer's work address.
+ */
+export function commitChecks({ clone, hooksPath, email }) {
+  if (!clone) return [{ level: 'info', label: 'Not a git clone: commit identity not checked' }]
+  return [
+    hooksPath === HOOKS_PATH
+      ? { level: 'ok', label: 'Commit identity hook active' }
+      : { level: 'warn', label: 'Commit identity hook not active: a commit from another email would be accepted', fix: fixFor('hooks') },
+    isCommitEmail(email)
+      ? { level: 'ok', label: 'Commit email is the GitHub noreply address' }
+      : { level: 'warn', label: `This clone commits with ${email ? 'another email' : 'no email'}, which the hook refuses (the repository is public)`, fix: fixFor('commit-email') },
+  ]
 }
