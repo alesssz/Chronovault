@@ -7,7 +7,7 @@
 
 SHELL := bash
 .DEFAULT_GOAL := help
-.PHONY: help local docker stop docker-stop docker-logs phone-setup phone phone-mirror responsive setup install env dev build preview \
+.PHONY: help local docker stop docker-stop docker-logs phone-setup phone phone-mirror responsive setup hooks install env dev build preview \
         db-start db-stop db-status db-reset db-reset-database storage-clean db-migrate db-types db-types-check db-migration db-lint db-advisors db-test db-studio \
         db-link db-push lint lint-fix typecheck test test-unit test-nuxt test-e2e test-coverage \
         check ci clean clean-all merge doctor audit github-check r2-check urls
@@ -112,10 +112,14 @@ responsive: ## Responsively App: the pages at several phone and tablet sizes sid
 doctor: ## Check this computer's prerequisites (Node, pnpm, Docker…) and print the fixes
 	node scripts/doctor.mjs
 
-setup: install db-start env db-types ## First run: dependencies, local DB, .env, types
+setup: hooks install db-start env db-types ## First run: commit hook, dependencies, local DB, .env, types
 	@echo ""
 	@echo $(OK)" Ready. Start the app with: make dev (Nuxt, pages + API; Supabase is already up)"
 	@echo "  Demo user: demo@chronovault.local / chronovault"
+
+# The hook refuses a commit from any email but the GitHub noreply one: the repository is public.
+hooks: ## Turn on the repository's git hooks (.githooks)
+	git config core.hooksPath .githooks
 
 install: ## Install dependencies
 	$(PNPM) install

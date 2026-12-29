@@ -16,14 +16,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { COMMIT_EMAIL } from '../../../scripts/lib/commit-identity.mjs'
 import { buildMergeMessage } from '../../../scripts/lib/merge-message.mjs'
 import { buildPullRequest, describeChecks, summarizeChecks } from '../../../scripts/lib/pull-request.mjs'
 
 // The script under test, and the stand-in for gh it is given.
 const SCRIPT = fileURLToPath(new URL('../../../scripts/merge-main.mjs', import.meta.url))
 const FAKE_GH = fileURLToPath(new URL('./fake-gh.mjs', import.meta.url))
-/** The identity of the working copy: a GitHub noreply address, as the script requires. */
-const NOREPLY = '1+test@users.noreply.github.com'
+/** The identity of the working copy: the repository's GitHub noreply address, as the script requires. */
+const NOREPLY = COMMIT_EMAIL
 
 describe('buildMergeMessage', () => {
   it('uses the subject of a single commit as the title', () => {
@@ -392,12 +393,15 @@ describe('merge-main script', () => {
     expect(output).toContain('gh auth login')
   })
 
-  it('stops when the commit email is not the GitHub noreply address', () => {
+  it.each([
+    ['another address', 'someone@example.com'],
+    ['another account\'s noreply address', '1+someone@users.noreply.github.com'],
+  ])('stops when the commit email is %s', (_, email) => {
     pushedBranch()
-    git(work, 'config', 'user.email', 'someone@example.com')
+    git(work, 'config', 'user.email', email)
     const { code, output } = runScript('--yes')
     expect(code).toBe(1)
-    expect(output).toContain('noreply')
+    expect(output).toContain(`git config user.email "${COMMIT_EMAIL}"`)
     expect(callsOf('pr', 'create')).toHaveLength(0)
   })
 

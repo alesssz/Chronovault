@@ -45,6 +45,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { isCommitEmail, SET_COMMIT_EMAIL } from './lib/commit-identity.mjs'
 import { buildMergeMessage } from './lib/merge-message.mjs'
 import { buildPullRequest, describeChecks, summarizeChecks } from './lib/pull-request.mjs'
 
@@ -302,8 +303,8 @@ async function run() {
   }
   // The email the merge commit will carry: the clone's own identity.
   const email = gitSucceeds('config', 'user.email') ? git('config', 'user.email') : ''
-  if (!email.endsWith('@users.noreply.github.com')) {
-    throw new Stop(`This clone's commit email (${email || 'none'}) is not your GitHub noreply address, and the merge commit would carry it into a public repository. Set it first: git config user.email "<id>+<user>@users.noreply.github.com"`)
+  if (!isCommitEmail(email)) {
+    throw new Stop(`This clone's commit email (${email || 'none'}) is not your GitHub noreply address, and the merge commit would carry it into a public repository. Set it first: ${SET_COMMIT_EMAIL}`)
   }
 
   // --- Is the branch ready? -----------------------------------------------------------

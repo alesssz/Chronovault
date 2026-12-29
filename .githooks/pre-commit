@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses any commit whose author or committer is not the GitHub noreply
+# address: this computer's global identity may be another one, and the history
+# is public. The same address is in scripts/lib/commit-identity.mjs, which a
+# test keeps equal to this one.
+ALLOWED="32982604+alesssz@users.noreply.github.com"
+for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
+  case "$ident" in
+    *"<$ALLOWED>"*) ;;
+    *) echo "pre-commit: refused, identity is '$ident' (expected <$ALLOWED>)" >&2; exit 1 ;;
+  esac
+done

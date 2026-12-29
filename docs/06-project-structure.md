@@ -184,10 +184,11 @@ Chronovault/
 │   ├── gen-types.mjs                 # pnpm db:types
 │   ├── check-r2.mjs                  # pnpm r2:check
 │   ├── urls.mjs                      # pnpm urls: the main addresses · lib/project-urls.mjs
-│   ├── doctor.mjs                    # pnpm run doctor (prerequisites check) · lib/doctor-checks.mjs
+│   ├── doctor.mjs                    # pnpm run doctor (prerequisites check, the commit identity included) · lib/doctor-checks.mjs
 │   ├── phone-setup.mjs               # pnpm phone:setup (what the phone commands need, 11.8) · lib/phone-tools.mjs
 │   ├── merge-main.mjs                # pnpm merge:main (pull request, CI, merge, clean-up)
 │   ├── lib/merge-message.mjs         # cumulative merge commit message
+│   ├── lib/commit-identity.mjs       # the one email commits may carry (merge:main and doctor check it)
 │   ├── lib/pull-request.mjs          # the pull request's title, reading its checks
 │   └── generate-brand.mjs            # pnpm generate:brand (favicon, PWA icons, fallback cover, loading screen)
 ├── brand/chronovault.jpg             # The Chronovault artwork: source of the fallback cover
@@ -201,6 +202,7 @@ Chronovault/
 ├── .nvmrc · .nuxtrc                  # Node 24 (nvm) · the @nuxt/test-utils setup
 ├── nuxt.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.mjs · tsconfig.json
 ├── .env.example · .env.r2.example    # Templates (the real .env files are git-ignored)
+├── .githooks/pre-commit             # refuses a commit whose author or committer is not the GitHub noreply address (make setup turns it on, 0.3)
 └── .github/                          # workflows/ci.yml (checks, 12; production migrations, 13.5) · workflows/audit.yml (dependency audit: weekly and on every branch that changes them, 11.6)
                                       #   · workflows/database-size.yml (production database size, weekly, 13.9) · actions/setup (the setup every job shares, 12) · dependabot.yml (weekly GitHub Actions updates, 11.6)
 ```

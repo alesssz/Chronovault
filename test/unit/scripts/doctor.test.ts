@@ -1,10 +1,13 @@
 /**
  * Pure helpers of `pnpm run doctor` (scripts/doctor.mjs): Node version ranges, the pinned pnpm
- * version, where Playwright keeps its browsers on each OS, and the fixes it suggests.
+ * version, where Playwright keeps its browsers on each OS, the clone's commit identity, and the
+ * fixes it suggests.
  */
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { COMMIT_EMAIL } from '../../../scripts/lib/commit-identity.mjs'
 import {
+  commitChecks,
   fixFor,
   headlessShellFolder,
   parseVersion,
@@ -96,5 +99,31 @@ describe('fixFor', () => {
 
   it('pins the project pnpm version', () => {
     expect(fixFor('pnpm', 'win32', { version: '12.14.0' })).toContain('npm i -g pnpm@12.14.0 --allow-scripts=pnpm')
+  })
+})
+
+describe('commitChecks', () => {
+  it('passes with the hook active and the noreply address', () => {
+    expect(commitChecks({ clone: true, hooksPath: '.githooks', email: COMMIT_EMAIL }).map(check => check.level)).toEqual(['ok', 'ok'])
+  })
+
+  it('warns about an inactive hook, with the command that turns it on', () => {
+    for (const hooksPath of [null, '.husky']) {
+      const [hook] = commitChecks({ clone: true, hooksPath, email: COMMIT_EMAIL })
+      expect(hook).toMatchObject({ level: 'warn', fix: expect.stringContaining('git config core.hooksPath .githooks') })
+    }
+  })
+
+  it('warns about another email or none, with the command for this clone only, never repeating the address', () => {
+    for (const email of ['someone@example.com', '1+someone@users.noreply.github.com', null]) {
+      const [, identity] = commitChecks({ clone: true, hooksPath: '.githooks', email })
+      expect(identity).toMatchObject({ level: 'warn', fix: expect.stringContaining(`git config user.email "${COMMIT_EMAIL}"`) })
+      expect(identity!.fix).not.toContain('--global')
+      if (email) expect(identity!.label).not.toContain(email)
+    }
+  })
+
+  it('only informs outside a git clone (a downloaded copy)', () => {
+    expect(commitChecks({ clone: false, hooksPath: null, email: null })).toEqual([{ level: 'info', label: expect.any(String) }])
   })
 })

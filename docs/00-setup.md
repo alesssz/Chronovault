@@ -101,15 +101,16 @@ git clone https://github.com/alesssz/Chronovault.git
 cd Chronovault
 ```
 
-**Set who your commits are from, before the first one.** The repository is public, so every commit shows its author's email, and Vercel refuses to deploy a commit whose author is not on the GitHub account ([16](16-troubleshooting.md#16-troubleshooting)). Give this clone its own identity, with the private address GitHub offers under *Settings → Emails* (`<id>+<user>@users.noreply.github.com`), whatever the computer's global one is:
+**Set who your commits are from, before the first one.** The repository is public, so every commit shows its author's email, and Vercel refuses to deploy a commit whose author is not on the GitHub account ([16](16-troubleshooting.md#16-troubleshooting)). Give this clone its own identity, the account's private address from GitHub's *Settings → Emails*, whatever the computer's global one is (a work address, say), and turn on the hook that holds to it:
 
 ```bash
 git config user.name "<your name>"
-git config user.email "<id>+<user>@users.noreply.github.com"
-git config user.email      # check: prints that address
+git config user.email "32982604+alesssz@users.noreply.github.com"
+git config core.hooksPath .githooks    # make setup does it too
+git config user.email                  # check: prints that address
 ```
 
-It applies to this clone only, so every new clone needs it again. `pnpm merge:main` checks it too: GitHub's merge commit carries this address, and the script stops on any other.
+Both apply to this clone only, so every new clone needs them again; the global identity stays as it is. The hook (`.githooks/pre-commit`) then refuses any commit whose author or committer is another address, an `-c user.email=…` or a `GIT_AUTHOR_EMAIL` included. `pnpm run doctor` warns when the hook is off or the clone's email is another one, with the command that fixes it, and `pnpm merge:main` stops on any other address: GitHub's merge commit carries this one.
 
 **Sign the GitHub CLI in**, once per computer (it keeps its token in the system's keychain):
 

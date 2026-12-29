@@ -47,7 +47,7 @@ Docker Desktop is never started automatically: when it is not running, the comma
 | `pnpm r2:check [origin…]` | Check the Cloudflare R2 setup in `.env.r2`: upload (on an address signed for that file, and a file of another size refused), range streaming, size check, CORS, delete |
 | `pnpm urls [site]` | Print the main addresses: the local app, Supabase Studio and Mailpit (ports read from `supabase/config.toml`); the site and the dashboards of Supabase (the project `supabase link` recorded), Cloudflare R2, Vercel and GitHub (from the git remote). Read-only, needs nothing running |
 | `pnpm generate:brand` | Regenerate the brand images in `public/` (favicon, PWA icons, fallback cover) and the loading screen (`app/spa-loading-template.html`) from `shared/brand.ts` and `brand/chronovault.jpg` ([5.6](05-architecture.md#56-brand-and-theme)) |
-| `pnpm run doctor` | Check this computer's prerequisites (Node, pnpm, Docker, dependencies, `host.docker.internal`, Playwright's Chromium, the GitHub CLI signed in, Make, local stack) and print the fix for each missing one, on macOS, Windows or Linux. Read-only; works before `pnpm install` as `node scripts/doctor.mjs`. With `run`: pnpm's own `pnpm doctor` checks pnpm itself |
+| `pnpm run doctor` | Check this computer's prerequisites (Node, pnpm, Docker, dependencies, `host.docker.internal`, Playwright's Chromium, the GitHub CLI signed in, the commit hook active and this clone's commit email, Make, local stack) and print the fix for each missing one, on macOS, Windows or Linux. Read-only; works before `pnpm install` as `node scripts/doctor.mjs`. With `run`: pnpm's own `pnpm doctor` checks pnpm itself |
 | `pnpm merge:main [--yes] [--no-checks]` | Run `pnpm check` on the current (pushed) branch, open its pull request, wait for CI and get it merged into `main` (auto-merge, or from the terminal), then delete the branch locally and on GitHub and end on an up-to-date `main`; needs `gh` signed in ([14.1](14-conventions.md#141-git-workflow)) |
 | `pnpm github:check` | Compare the repository's settings on GitHub (ruleset, Actions, security features) with the decided ones, and report open alerts, whether the scheduled workflows are still enabled, and the last runs on `main`; read-only, needs `gh` ([13.8](13-deployment.md#138-the-github-repository)) |
 
@@ -58,7 +58,8 @@ Docker Desktop is never started automatically: when it is not running, the comma
 | Target | What it does |
 |---|---|
 | `make local` · `make docker` · `make stop` · `make docker-stop` · `make docker-logs` | The whole stack (see 3.1) |
-| `make setup` | First run, step by step: install → `db-start` → `.env` → DB types |
+| `make setup` | First run, step by step: the commit hook (`make hooks`) → install → `db-start` → `.env` → DB types |
+| `make hooks` | `git config core.hooksPath .githooks`: turns on the hook that refuses a commit from any email but the GitHub noreply address ([0.3](00-setup.md#03-getting-the-code)) |
 | `make install` · `make env` · `make dev` · `make build` · `make preview` | Single steps |
 | `make db-start` · `db-stop` · `db-status` | Local Supabase stack |
 | `make db-migrate` | Apply new migrations locally, keeping the data |
