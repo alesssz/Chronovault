@@ -70,7 +70,7 @@ So developing means **Supabase in Docker, Nuxt on your computer**: `pnpm local` 
 | Piece | `pnpm local` (develop) | `pnpm docker` (try the build) | Production |
 |---|---|---|---|
 | Nuxt: pages + API (`server/api`) | Dev server on the host, :3100, hot reload | Compose service `app` (project `chronovault`), :8180, rebuilt by each `pnpm docker` | Vercel |
-| Postgres, Auth, Storage (covers) | Supabase CLI containers (:54321) | Same Supabase containers, reached via `host.docker.internal` | Supabase Cloud |
+| Postgres, Auth, Storage (covers) | Supabase CLI containers (:54321, on this computer only) | Same Supabase containers, reached via `host.docker.internal` | Supabase Cloud |
 | Audio files | Supabase's local S3 endpoint, bucket `audio` | Same | Cloudflare R2, bucket `chronovault-audio` |
 | Config file | `.env` | `.env.docker` | Vercel environment variables |
 

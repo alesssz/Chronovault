@@ -31,7 +31,7 @@ Docker Desktop is never started automatically: when it is not running, the comma
 | `pnpm test:db` | pgTAP database tests (local Supabase must be running); stops first when the local database lacks a migration |
 | `pnpm test:e2e` · `pnpm test:e2e:ui` | Playwright end-to-end tests · in UI mode |
 | `pnpm check` | lint + typecheck + test:coverage (the tests, with the coverage floors) |
-| `pnpm db:start` · `db:stop` · `db:status` | Start / stop the local Supabase stack · print its URLs and keys |
+| `pnpm db:start` · `db:stop` · `db:status` | Start the local Supabase stack, its ports open on this computer only ([11.4](11-local-development.md#114-local-services)) / stop it (the data is kept) · print its URLs and keys |
 | `pnpm db:migrate` | **Apply new migrations to the local database, keeping its data** |
 | `pnpm db:check-migrations` | Fail, naming them, when the local database lacks migrations of `supabase/migrations/`; changes nothing. `pnpm local`, `pnpm docker`, `pnpm test:db`, `pnpm db:types` (and `:check`) and the e2e tests run it first (`scripts/lib/local-migrations.mjs`) |
 | `pnpm db:reset` | Start the local data afresh: the stack is stopped without a backup (its Docker volumes deleted) and started again, so the database comes back from the migrations and the seed and the storage comes back empty. It **deletes every local account, track and uploaded file**, and asks first (`--yes` answers) (`scripts/reset-local.mjs`) |

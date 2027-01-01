@@ -4,6 +4,7 @@
  */
 import { execSync, spawn } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { ensureLoopbackNetwork } from './local-network.mjs'
 
 /**
  * Runs a command and returns its stdout, or null when it fails or takes longer
@@ -73,8 +74,13 @@ export function supabaseStatus() {
   }
 }
 
-/** Starts the local Supabase stack unless it is already running; returns its status. */
+/**
+ * Starts the local Supabase stack unless it is already running; returns its
+ * status. The network is checked first, so a stack already running on every
+ * address is refused as well, not only one about to start.
+ */
 export async function ensureSupabase() {
+  ensureLoopbackNetwork()
   let status = supabaseStatus()
   if (status) {
     console.log('✔ Supabase is already running')
