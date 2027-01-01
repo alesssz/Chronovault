@@ -25,6 +25,7 @@ import {
   tryRun,
   writeEnvFile,
 } from './lib/local-stack.mjs'
+import { ensureLoopbackNetwork } from './lib/local-network.mjs'
 import { deleteFiles, findOrphans, listFiles, listObjects, projectId, storageRoot } from './lib/local-storage.mjs'
 
 /** `--yes` (or `-y`): answer yes to the confirmation question. */
@@ -58,6 +59,8 @@ function counts(id) {
 async function database() {
   await ensureDocker()
   requireSupabase()
+  // The reset starts the database's container again, on the network it finds.
+  ensureLoopbackNetwork()
   const id = projectId()
   console.log(`The local database (${counts(id)}) is rebuilt from the migrations and the seed.`)
   console.log('The uploaded files stay on disk, unreachable: `pnpm storage:clean` deletes them.')
@@ -95,6 +98,8 @@ async function all() {
   let code = await runInherited('pnpm exec supabase stop --no-backup')
   if (code !== 0) return code
   console.log('▸ Starting Supabase afresh: migrations and seed…')
+  // The stop removed the CLI's own network (one from before this check), never this one.
+  ensureLoopbackNetwork()
   code = await runInherited('pnpm exec supabase start')
   const status = supabaseStatus()
   if (code !== 0 || !status) throw new Error('Supabase could not be started (see the output above).')

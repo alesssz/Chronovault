@@ -13,6 +13,10 @@
  *   pnpm docker   piece 1 in Docker, piece 2 built for production in a container
  *                 (to try the build, http://localhost:8180; no hot reload)
  *   pnpm stop     stops the app container and Supabase (data is kept)
+ *   pnpm db:start piece 1 alone
+ *
+ * Supabase answers on this computer only (127.0.0.1), never on the network it
+ * is on: see lib/local-network.mjs.
  *
  * The same commands are available as `make local`, `make docker`, `make stop`.
  */
@@ -110,6 +114,13 @@ async function docker() {
   return 0
 }
 
+/** `pnpm db:start`: Supabase alone, on this computer only, as the other commands start it. */
+async function supabase() {
+  await ensureDocker()
+  await ensureSupabase()
+  return 0
+}
+
 /** `pnpm stop`: removes the app container and stops Supabase (its Docker volumes, i.e. the data, are kept). */
 async function stop() {
   if (!dockerIsRunning()) {
@@ -123,11 +134,11 @@ async function stop() {
 }
 
 // Dispatch on the first argument (`node scripts/stack.mjs local`).
-const commands = { local, docker, stop }
+const commands = { local, docker, stop, supabase }
 const command = commands[process.argv[2]]
 
 if (!command) {
-  console.error('Usage: node scripts/stack.mjs <local|docker|stop>')
+  console.error('Usage: node scripts/stack.mjs <local|docker|stop|supabase>')
   process.exit(1)
 }
 

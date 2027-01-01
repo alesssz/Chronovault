@@ -3,7 +3,7 @@
  * database points to, and the refusal when the disk's layout is not the expected one.
  */
 import { describe, expect, it } from 'vitest'
-import { findOrphans } from '../../../scripts/lib/local-storage.mjs'
+import { findOrphans, storageRootFrom } from '../../../scripts/lib/local-storage.mjs'
 
 const IN_USE = 'audio/u1/t1.flac/v1'
 const COVER = 'covers/u1/t1.webp/v2'
@@ -29,5 +29,20 @@ describe('findOrphans', () => {
 
   it('refuses when objects exist but no file matches one (another layout on disk)', () => {
     expect(() => findOrphans(['audio/u1/t1.flac'], new Set([IN_USE]))).toThrow(/layout/)
+  })
+})
+
+describe('storageRootFrom', () => {
+  it('reads the settings of a recent Supabase CLI\'s storage container', () => {
+    expect(storageRootFrom('STORAGE_BACKEND=file\nSTORAGE_FILE_BACKEND_PATH=/mnt\nTENANT_ID=stub\nSTORAGE_S3_BUCKET=stub\n')).toBe('/mnt/stub/stub')
+  })
+
+  it('reads the older names too, kept by a container created before the CLI changed them', () => {
+    expect(storageRootFrom('STORAGE_BACKEND=file\nFILE_STORAGE_BACKEND_PATH=/mnt\nTENANT_ID=stub\nGLOBAL_S3_BUCKET=stub\n')).toBe('/mnt/stub/stub')
+  })
+
+  it('refuses a container that does not keep its files on disk', () => {
+    expect(() => storageRootFrom('STORAGE_BACKEND=s3\nTENANT_ID=stub\n', 'supabase_storage_x')).toThrow('supabase_storage_x does not keep its files on disk (STORAGE_BACKEND=s3)')
+    expect(() => storageRootFrom('STORAGE_BACKEND=file\n')).toThrow(/does not keep its files on disk/)
   })
 })

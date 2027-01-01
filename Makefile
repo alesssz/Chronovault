@@ -140,8 +140,8 @@ preview: build ## Run the production build locally (http://localhost:3100)
 
 # --- Database (local Supabase, requires Docker) -------------------------------
 
-db-start: ## Start Postgres, Auth and Storage in Docker
-	$(SUPABASE) start
+db-start: ## Start Postgres, Auth and Storage in Docker (this computer only)
+	$(PNPM) db:start
 
 db-stop: ## Stop the local Supabase stack
 	$(SUPABASE) stop

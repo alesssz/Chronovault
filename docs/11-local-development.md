@@ -21,7 +21,7 @@ The two pieces of [5.3](05-architecture.md#53-where-everything-runs), one after 
 
 ```bash
 pnpm install
-pnpm db:start        # first time: pulls the Supabase Docker images (a few minutes)
+pnpm db:start        # on this computer only (11.4); first time: pulls the Supabase Docker images (a few minutes)
 pnpm env:local       # writes .env from `supabase status`
 pnpm db:types        # optional: regenerate database types
 pnpm dev             # http://localhost:3100
@@ -37,6 +37,8 @@ Supabase always runs in the containers managed by the Supabase CLI; only the sec
 
 Inside a container `127.0.0.1` is the container itself, so the app reaches Supabase through `host.docker.internal`. The browser uses the same URLs (including the presigned audio URLs), so the host must resolve that name too: Docker Desktop on Windows adds it to the hosts file, on macOS it has to be added once by hand (see [Troubleshooting](16-troubleshooting.md#16-troubleshooting)). The script writes them to `.env.docker`.
 
+**Checked on macOS with Docker Desktop only.** Supabase's ports are open on this computer only (11.4), and Docker Desktop still reaches them through `host.docker.internal`, from the container and from the Mac alike. On Linux with Docker Engine, `host-gateway` is the Docker bridge's own address, where a port open on 127.0.0.1 does not answer: there the app container cannot reach Supabase, and `pnpm local` is the way to run the app. Windows' Docker Desktop is expected to behave as the Mac's, untested.
+
 ## 11.4 Local services
 
 | Service | URL |
@@ -48,6 +50,8 @@ Inside a container `127.0.0.1` is the container itself, so the app reaches Supab
 | Postgres (direct) | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` |
 
 `pnpm db:status` prints all URLs and keys.
+
+**On this computer only.** Docker publishes a container's ports on every address of the computer unless its network says otherwise, and `supabase/config.toml` has no setting for it: on a shared Wi-Fi anyone could open Studio, which asks for no password, or the database with its default password. So every command that starts Supabase (`pnpm local`, `pnpm docker`, `pnpm db:start`, `pnpm db:reset`; `scripts/lib/local-network.mjs`) first creates the network the CLI would create, `supabase_network_chronovault`, with Docker's option to publish on `127.0.0.1` (`com.docker.network.bridge.host_binding_ipv4`), and `supabase start` uses it. Created without the CLI's labels, it outlives `supabase stop`; `supabase db reset` keeps it. A network found without the option is the CLI's own, from a start made before this check or by a bare `pnpm exec supabase start`: the command stops and asks for `pnpm db:stop` first (the data is kept), since the running stack would otherwise stay open. The app container is published on `127.0.0.1:8180` too (`compose.yaml`). `make phone` is unaffected: `adb reverse` carries the phone's ports over the USB cable to this computer's own 127.0.0.1. CI starts Supabase its own way, on a throwaway machine.
 
 The app's ports are the common defaults plus 100, so they do not collide with other local projects that keep 3000 or 8080: **3100** dev, **8180** Docker, **3200** e2e. To change one, update every place it is written:
 

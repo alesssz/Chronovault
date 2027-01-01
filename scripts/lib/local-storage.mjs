@@ -24,18 +24,27 @@ function docker(args, input) {
 }
 
 /**
- * The folder holding the buckets inside the storage container, from the container's own
- * settings (backend path, tenant, bucket) rather than a fixed path: `/mnt/stub/stub` today.
+ * The folder holding the buckets, from the storage container's settings (`env`'s output:
+ * backend path, tenant, bucket) rather than a fixed path: `/mnt/stub/stub` today. Recent
+ * Supabase CLIs name two of them `STORAGE_FILE_BACKEND_PATH` and `STORAGE_S3_BUCKET`, older
+ * ones `FILE_STORAGE_BACKEND_PATH` and `GLOBAL_S3_BUCKET`; a stack keeps its container's
+ * names until it is started again, so both are read.
  */
-export function storageRoot(container) {
-  const env = Object.fromEntries(docker(['exec', container, 'env']).split('\n').map((line) => {
+export function storageRootFrom(envOutput, container = 'the storage container') {
+  const env = Object.fromEntries(envOutput.split('\n').filter(Boolean).map((line) => {
     const at = line.indexOf('=')
     return [line.slice(0, at), line.slice(at + 1)]
   }))
-  if (env.STORAGE_BACKEND !== 'file' || !env.FILE_STORAGE_BACKEND_PATH) {
+  const path = env.STORAGE_FILE_BACKEND_PATH || env.FILE_STORAGE_BACKEND_PATH
+  if (env.STORAGE_BACKEND !== 'file' || !path) {
     throw new Error(`${container} does not keep its files on disk (STORAGE_BACKEND=${env.STORAGE_BACKEND ?? 'unset'}).`)
   }
-  return [env.FILE_STORAGE_BACKEND_PATH, env.TENANT_ID, env.GLOBAL_S3_BUCKET].filter(Boolean).join('/')
+  return [path, env.TENANT_ID, env.STORAGE_S3_BUCKET || env.GLOBAL_S3_BUCKET].filter(Boolean).join('/')
+}
+
+/** The folder holding the buckets inside a running storage container. */
+export function storageRoot(container) {
+  return storageRootFrom(docker(['exec', container, 'env']), container)
 }
 
 /** Every file under `root` in the container, as paths relative to it (`audio/<user>/<track>.flac/<version>`). */

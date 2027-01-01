@@ -177,6 +177,7 @@ Chronovault/
 ├── scripts/
 │   ├── stack.mjs                     # pnpm local / docker / stop
 │   ├── lib/local-stack.mjs           # Docker check, Supabase status, .env writing
+│   ├── lib/local-network.mjs         # Supabase's Docker network, its ports on this computer only (11.4)
 │   ├── check-migrations.mjs          # pnpm db:check-migrations · lib/local-migrations.mjs (the migrations the local database lacks)
 │   ├── reset-local.mjs               # pnpm db:reset / db:reset:database / storage:clean (11.5)
 │   ├── lib/local-storage.mjs         # the local Storage's files on disk, and which ones no row points to
