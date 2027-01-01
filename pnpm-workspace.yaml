@@ -66,29 +66,29 @@ overrides:
 auditConfig:
   ignoreGhsas:
     # glob 9 to 14.0.1, AbortSignal cancellation bypass (moderate). Fixed in
-    # glob 14 only; workbox-build 7 (glob 11, the PWA's build) and
-    # js-beautify 2 (glob 13, under @vue/test-utils), both at their latest,
-    # walk the project's own files with no abort signal.
-    # Remove once they move to glob 14.0.2 or later.
+    # glob 14 only; workbox-build 7 (glob 11, the PWA's build), at its latest,
+    # walks the project's own files with no abort signal.
+    # Remove once it moves to glob 14.0.2 or later.
     - GHSA-3g3m-2fjr-6pw4
     # minimatch <11.0.1, denial of service through crafted patterns
-    # (moderate). Fixed in minimatch 11 only; glob, filelist (under jake),
-    # editorconfig (under js-beautify) and readdir-glob (under archiver),
-    # build and test tools, use 5 and 10 with the project's own patterns,
-    # never one from a user. Remove once they move to 11.0.1.
+    # (moderate). Fixed in minimatch 11 only; glob 11 (under workbox-build) and
+    # readdir-glob (under archiver, in Nitro), build tools, use 10 with their
+    # own patterns, never one from a user. Remove once they move to 11.0.1.
     - GHSA-g3hv-75wg-m249
-    # glob up to 14.0.5, absolute ignore patterns skipped when the root path has
-    # braces (moderate). The same glob 11 and 13: their ignore patterns are the
-    # tools' own and relative (**/node_modules/**).
-    # Remove once workbox-build and js-beautify move to 14.0.6 or later.
-    - GHSA-c6wh-w8c3-cv3g
-    # glob 13.0.5 to 14.0.5, denial of service through a crafted ignore pattern
-    # (moderate). Only js-beautify's command line calls glob 13, with fixed
-    # patterns, and nothing here runs it. Remove once it moves to 14.0.6 or later.
-    - GHSA-qxr8-q827-836c
     # minimatch 7.4 to 11.0.7, escape() output matching more or less than the
-    # text (moderate). Of the packages on minimatch 10 (glob, editorconfig,
-    # readdir-glob), only editorconfig calls it, on a folder's path, under
-    # js-beautify's command line, which nothing here runs.
+    # text (moderate). Neither package still on minimatch 10 (glob 11 under
+    # workbox-build, readdir-glob) calls escape().
     # Remove once they move to 11.0.8 or later.
     - GHSA-c859-jr93-m5j4
+    # glob 10.4 to 15.0.4, an ignore pattern built from an unescaped folder
+    # name with includeChildMatches: false (moderate). Fixed in glob 15 only;
+    # workbox-build (glob 11) and @vercel/nft (glob 14, Nitro's file tracing),
+    # both at their latest, never pass that option.
+    # Remove once they move to 15.0.5 or later.
+    - GHSA-ph72-6qx5-m2gq
+    # glob 9.2 to 15.0.13, ignore patterns skipped under a literal path prefix
+    # (low). The same two: their ignore patterns are their own
+    # (**/node_modules/**), over the project's own build files, so at worst a
+    # build traces or precaches a file it meant to skip.
+    # Remove once they move to 15.0.14 or later.
+    - GHSA-w4g8-mp59-hhc3

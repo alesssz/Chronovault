@@ -83,11 +83,11 @@ Plus the `Makefile` help texts, the README and these docs. The dev port goes on 
 
 | Advisory | Package | Why it is left out | Remove when |
 |---|---|---|---|
-| GHSA-3g3m-2fjr-6pw4 (moderate) | `glob` 11 and 13, via `workbox-build` (the PWA's build) and `js-beautify` (under `@vue/test-utils`) | Build and test tools walking the project's own files, with no abort signal; fixed in `glob` 14 only, and both are at their latest | they move to `glob` ≥14.0.2 |
-| GHSA-g3hv-75wg-m249 (moderate) | `minimatch` 5 and 10, via `glob`, `filelist` (under `jake`), `editorconfig` (under `js-beautify`), `readdir-glob` (under `archiver`) | Build and test tools matching the project's own patterns, never a user's; fixed in `minimatch` 11 only | they move to `minimatch` ≥11.0.1 |
-| GHSA-c6wh-w8c3-cv3g (moderate) | `glob` 11 and 13, as above | The ignore patterns are the tools' own and relative; only absolute ones are affected | they move to `glob` ≥14.0.6 |
-| GHSA-qxr8-q827-836c (moderate) | `glob` 13, via `js-beautify` | Only its command line calls `glob`, with fixed patterns, and nothing here runs it | it moves to `glob` ≥14.0.6 |
-| GHSA-c859-jr93-m5j4 (moderate) | `minimatch` 10, via `glob`, `editorconfig`, `readdir-glob` | Only `editorconfig` calls the affected `escape()`, under `js-beautify`'s command line, which nothing here runs | they move to `minimatch` ≥11.0.8 |
+| GHSA-3g3m-2fjr-6pw4 (moderate) | `glob` 11, via `workbox-build` (the PWA's build) | A build tool walking the project's own files, with no abort signal; fixed in `glob` 14 only, and it is at its latest | it moves to `glob` ≥14.0.2 |
+| GHSA-g3hv-75wg-m249 (moderate) | `minimatch` 10, via `glob` 11 (under `workbox-build`) and `readdir-glob` (under `archiver`, in Nitro) | Build tools matching their own patterns, never a user's; fixed in `minimatch` 11 only | they move to `minimatch` ≥11.0.1 |
+| GHSA-c859-jr93-m5j4 (moderate) | `minimatch` 10, as above | Neither calls the affected `escape()` | they move to `minimatch` ≥11.0.8 |
+| GHSA-ph72-6qx5-m2gq (moderate) | `glob` 11 and 14, via `workbox-build` and `@vercel/nft` (Nitro's file tracing) | Only an ignore pattern used with `includeChildMatches: false` is affected, an option neither passes; fixed in `glob` 15 only, and both are at their latest | they move to `glob` ≥15.0.5 |
+| GHSA-w4g8-mp59-hhc3 (low) | `glob` 11 and 14, as above | Their ignore patterns are their own (`**/node_modules/**`), over the project's own build files: at worst a build traces or precaches a file it meant to skip | they move to `glob` ≥15.0.14 |
 
 None of these packages reaches the production build (`.output`).
 
